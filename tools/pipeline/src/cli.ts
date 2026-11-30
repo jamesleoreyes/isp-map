@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { runBuild } from "./build/run.ts";
+import { printReport } from "./report.ts";
 import { parseStates } from "./states.ts";
 
 const USAGE = `Usage: pnpm pipeline <command> [options]
@@ -10,6 +11,8 @@ Commands
             --zips <dir>     read zips from here (never deleted) instead of data/downloads
             --name <name>    the build's folder under data/builds (default: dev)
             --keep           keep each state's Parquet, and the pipeline's own zips
+  report    Print a build's sizes and checks
+            --name <name>    which build (default: dev)
 `;
 
 async function main(argv: string[]): Promise<void> {
@@ -33,6 +36,10 @@ async function main(argv: string[]): Promise<void> {
       name,
       keep: values.keep ?? false,
     });
+    return;
+  }
+  if (command === "report") {
+    await printReport(name);
     return;
   }
   console.log(USAGE);
