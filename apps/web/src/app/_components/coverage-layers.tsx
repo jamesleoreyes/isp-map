@@ -1,32 +1,46 @@
 "use client";
 
 import { Layer, Source } from "react-map-gl/mapbox";
+import {
+  CELLS_LAYER,
+  COPIES,
+  type Copy,
+  type CopyState,
+  type CoverageBuffer,
+  copyIds,
+  copyState,
+} from "../_lib/coverage-buffer";
 import { fillColor, type MapColors } from "../_lib/map-colors";
 
-export const COVERAGE_SOURCE = "coverage";
-/** The layer every tile carries (mvt.ts in the API). */
-export const CELLS_LAYER = "cells";
-export const FILL_LAYER = "coverage-fill";
-
 const IS_HOVERED = ["boolean", ["feature-state", "hover"], false];
+// A copy goes on show only once its tiles are in, so it appears at once
+// rather than fading in over the one it replaces.
+const AT_ONCE = { duration: 0, delay: 0 };
 
 /**
- * The coverage cells: filled by share, outlined at street zooms, and
- * outlined strongly under the pointer. Changing the tiles' address makes
- * Mapbox fetch the new tiles in place.
+ * One copy of the coverage cells: filled by share, outlined at street
+ * zooms, and outlined strongly under the pointer. A copy loading out of
+ * sight is drawn fully transparent, which still has Mapbox load its tiles;
+ * an idle one is hidden, which stops it loading any.
  */
-export function CoverageLayers({
+function CoverageCopy({
+  copy,
   tiles,
+  state,
   colors,
   beforeId,
 }: {
+  copy: Copy;
   tiles: string;
+  state: CopyState;
   colors: MapColors;
   beforeId: string | undefined;
 }) {
+  const ids = copyIds(copy);
+  const shown = state === "front";
   return (
     <Source
-      id={COVERAGE_SOURCE}
+      id={ids.source}
       type="vector"
       tiles={[tiles]}
       minzoom={3}
@@ -34,28 +48,25 @@ export function CoverageLayers({
       promoteId={{ [CELLS_LAYER]: "h3" }}
     >
       <Layer
-        id={FILL_LAYER}
+        id={ids.fill}
         type="fill"
         source-layer={CELLS_LAYER}
         beforeId={beforeId}
+        layout={{ visibility: state === "idle" ? "none" : "visible" }}
         paint={{
           "fill-color": fillColor(colors) as never,
-          "fill-opacity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            4,
-            0.85,
-            12,
-            0.6,
-          ],
+          "fill-opacity": shown
+            ? ["interpolate", ["linear"], ["zoom"], 4, 0.85, 12, 0.6]
+            : 0,
+          "fill-opacity-transition": AT_ONCE,
         }}
       />
       <Layer
-        id="coverage-outline"
+        id={ids.outline}
         type="line"
         source-layer={CELLS_LAYER}
         beforeId={beforeId}
+        layout={{ visibility: shown ? "visible" : "none" }}
         paint={{
           "line-color": [
             "case",
@@ -78,4 +89,29 @@ export function CoverageLayers({
       />
     </Source>
   );
+}
+
+/** Both copies of the coverage cells: the one on show, and the one out of sight. */
+export function CoverageLayers({
+  buffer,
+  colors,
+  beforeId,
+}: {
+  buffer: CoverageBuffer;
+  colors: MapColors;
+  beforeId: string | undefined;
+}) {
+  return COPIES.map((copy) => {
+    const tiles = buffer.tiles[copy];
+    return tiles ? (
+      <CoverageCopy
+        key={copy}
+        copy={copy}
+        tiles={tiles}
+        state={copyState(buffer, copy)}
+        colors={colors}
+        beforeId={beforeId}
+      />
+    ) : null;
+  });
 }

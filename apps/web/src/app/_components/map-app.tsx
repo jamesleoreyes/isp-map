@@ -6,8 +6,8 @@ import { type ReactNode, useState } from "react";
 import { ispsQuery, metaQuery, tileUrl } from "../_lib/api";
 import { describeFilter } from "../_lib/describe";
 import { MAPBOX_TOKEN } from "../_lib/settings";
+import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useFilter } from "../_lib/use-filter";
-import type { HoveredCell } from "./coverage-map";
 import { FilterBar } from "./filter-bar";
 import { Legend } from "./legend";
 

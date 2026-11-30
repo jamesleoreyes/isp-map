@@ -1,4 +1,4 @@
-import type { HoveredCell } from "./coverage-map";
+import type { HoveredCell } from "../_lib/use-cell-hover";
 
 const DATE = new Intl.DateTimeFormat("en-US", {
   month: "long",
