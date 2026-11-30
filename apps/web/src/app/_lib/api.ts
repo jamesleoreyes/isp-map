@@ -1,7 +1,12 @@
 import { type Filter, filterQuery } from "@isp-map/core";
 import {
+  type CellAnswer,
+  cellAnswer,
   type IspsAnswer,
   ispsAnswer,
+  type LookupAnswer,
+  type LookupBody,
+  lookupAnswer,
   type MetaAnswer,
   metaAnswer,
 } from "@isp-map/validation";
@@ -9,13 +14,23 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/mini";
 import { API_URL } from "./settings";
 
+/** An answer the API gave instead of the data, such as a 429. */
+export class ApiFailure extends Error {
+  readonly status: number;
+  constructor(status: number, path: string) {
+    super(`The API answered ${status} for ${path}`);
+    this.status = status;
+  }
+}
+
 /** Reads an answer through its schema, so a newer or older API can't break the page. */
 async function read<S extends z.core.$ZodType>(
   path: string,
   schema: S,
+  init?: RequestInit,
 ): Promise<z.output<S>> {
-  const res = await fetch(`${API_URL}${path}`);
-  if (!res.ok) throw new Error(`The API answered ${res.status} for ${path}`);
+  const res = await fetch(`${API_URL}${path}`, init);
+  if (!res.ok) throw new ApiFailure(res.status, path);
   return z.parse(schema, await res.json());
 }
 
@@ -34,3 +49,28 @@ export const ispsQuery = (vintage: string) =>
 export function tileUrl(vintage: string, filter: Filter): string {
   return `${API_URL}/v1/${vintage}/tiles/{z}/{x}/{y}.mvt?${filterQuery(filter)}`;
 }
+
+/** A cell of the map, for its panel. */
+export const cellQuery = (vintage: string, h3: string, filter: Filter) =>
+  queryOptions<CellAnswer>({
+    queryKey: ["cell", vintage, h3, filterQuery(filter)],
+    queryFn: () =>
+      read(`/v1/${vintage}/cells/${h3}?${filterQuery(filter)}`, cellAnswer),
+  });
+
+/**
+ * What each provider reports at a point. The point goes in a POST's body,
+ * so it never lands in an address; the place's name never leaves the page.
+ */
+export const lookupQuery = (vintage: string, point: LookupBody) =>
+  queryOptions<LookupAnswer>({
+    queryKey: ["lookup", vintage, point.lat, point.lng],
+    queryFn: () =>
+      read(`/v1/${vintage}/lookup`, lookupAnswer, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(point),
+      }),
+    retry: (count, error) =>
+      count < 1 && !(error instanceof ApiFailure && error.status === 429),
+  });
