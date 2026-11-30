@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import {
   ALL_SLOTS_MASK,
+  bestDownTier,
   matchesProfile,
   type Offer,
   profileFromOffers,
@@ -105,7 +106,7 @@ test("the pipeline's SQL makes the same profiles as core", async () => {
   }
 });
 
-test("bb_match agrees with core's matchesProfile", async () => {
+test("bb_match and bb_best agree with core", async () => {
   const masks = [
     TERRESTRIAL_SLOT_MASK,
     ALL_SLOTS_MASK,
@@ -115,7 +116,9 @@ test("bb_match agrees with core's matchesProfile", async () => {
   ];
   const rows = await queryRows(
     duck,
-    `SELECT l.profile, m.mask, d.d, u.u, bb_match(l.profile, m.mask, d.d, u.u) AS ok
+    `SELECT l.profile, m.mask, d.d, u.u,
+       bb_match(l.profile, m.mask, d.d, u.u) AS ok,
+       bb_best(l.profile, m.mask, u.u) AS best
      FROM (SELECT DISTINCT profile FROM locations) AS l,
        (VALUES ${masks.map((m) => `(${m})`).join(", ")}) AS m(mask),
        range(0, 7) AS d(d),
@@ -130,5 +133,10 @@ test("bb_match agrees with core's matchesProfile", async () => {
       Number(row.u),
     );
     assert.equal(row.ok, expected, JSON.stringify(row));
+    assert.equal(
+      Number(row.best),
+      bestDownTier(Number(row.profile), Number(row.mask), Number(row.u)),
+      JSON.stringify(row),
+    );
   }
 });

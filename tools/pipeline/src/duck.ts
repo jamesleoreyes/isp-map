@@ -6,7 +6,7 @@ import {
   DuckDBInstance,
   type DuckDBValue,
 } from "@duckdb/node-api";
-import { bbMatchMacro } from "./fragments.ts";
+import { bbMacros } from "./fragments.ts";
 import { SQL_DIR } from "./paths.ts";
 
 export type Duck = {
@@ -16,7 +16,7 @@ export type Duck = {
 
 /**
  * An in-memory DuckDB that spills to disk when it must, with the h3
- * extension and bb_match loaded. Half the machine's memory, and all but two
+ * extension and the bb_match and bb_best macros loaded. Half the machine's memory, and all but two
  * of its cores, so the machine stays usable while a state builds.
  */
 export async function openDuck(
@@ -35,7 +35,7 @@ export async function openDuck(
     await connection.run("INSTALL h3 FROM community");
     await connection.run("LOAD h3");
   }
-  await connection.run(bbMatchMacro());
+  for (const macro of bbMacros()) await connection.run(macro);
   return {
     connection,
     close: () => {
