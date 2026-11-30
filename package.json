@@ -10,6 +10,9 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "pipeline": "pnpm --filter @isp-map/pipeline pipeline",
+    "db:generate": "pnpm --filter @isp-map/db db:generate",
+    "db:migrate": "pnpm --filter @isp-map/db db:migrate",
+    "db:studio": "pnpm --filter @isp-map/db db:studio",
     "prepare": "husky || true"
   },
   "devDependencies": {
