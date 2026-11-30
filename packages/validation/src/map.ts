@@ -2,7 +2,6 @@ import {
   DOWN_THRESHOLDS,
   type Filter,
   filterFromParams,
-  TECH_CHOICES,
   UP_THRESHOLDS,
 } from "@isp-map/core";
 import { z } from "zod/mini";
@@ -82,5 +81,3 @@ export const ispsAnswer = z.array(
 );
 
 export type IspsAnswer = z.infer<typeof ispsAnswer>;
-
-export { TECH_CHOICES };
