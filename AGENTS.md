@@ -7,20 +7,32 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 
 ## Where things live
 
+- `apps/web`: the site (Next.js 16): the map, its filters and its legend.
+  Read `apps/web/node_modules/next/dist/docs/` before changing it: this
+  Next.js is newer than your training data. Mapbox draws only in the
+  browser, so the map loads through `next/dynamic` with `ssr: false`, and
+  the filters live in the page's address (nuqs), inside a Suspense boundary.
+- `apps/api`: the API (Hono on Node). Each route is declared in
+  `src/routes` and does its work in a handler in `src/handlers`. Tiles are
+  made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
+  and kept in memory by their address.
 - `packages/core`: what the data means, for every other part. The FCC's
-  technology codes and the six groups they fall into, the speed tiers, the
-  profile code, the filter and its address codec, the zoom table, and speed
-  wording. No dependencies.
+  technology codes and the groups they fall into, the speed tiers, the
+  profile code and the SQL written from it, the filter and its address
+  codec, ISP names, the zoom table, and speed wording. No dependencies.
+- `packages/validation`: the schemas, in Zod Mini, of every request the API
+  takes and every answer and error it gives (`API_ERRORS`).
+- `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
+  the template each vintage's own schema is made from, and the repositories
+  every query goes through. Tests run on PGlite.
+- `packages/ui`: `theme.css` (the palette, the map's ramp and COSS's tokens)
+  and COSS UI's components, copied in with the shadcn CLI as its
+  `README.md` says.
 - `packages/tsconfig`: compiler settings for the packages.
 - `tools/pipeline`: the command line that turns the FCC's files into the
-  tables the API reads, with DuckDB. Its SQL is in `tools/pipeline/sql`, its
-  data (the FCC's zips and every build) in `tools/pipeline/data`, which git
-  leaves out.
-
-The site (`apps/web`, Next.js 16), the API (`apps/api`, Hono on Node) and
-`packages/validation`, `packages/db` and `packages/ui` come next. When the
-site arrives, read `node_modules/next/dist/docs/` before changing it: this
-Next.js is newer than your training data.
+  tables the API reads, with DuckDB, and loads them. Its SQL is in
+  `tools/pipeline/sql`, its data (the FCC's zips and every build) in
+  `tools/pipeline/data`, which git leaves out.
 
 ## How the data works
 
@@ -74,11 +86,13 @@ Next.js is newer than your training data.
   `validate` with its schemas from `packages/validation`, so its handler is
   given input that is already valid. A handler is a plain function that
   knows nothing of Hono.
-- **Only the API touches the database, through `packages/db`.** Every query
-  is a repository there. Change `public`'s tables in `packages/db/src/schema`,
-  run `pnpm db:generate --name <what-changed>`, and commit the SQL. Never
-  edit a migration that has been applied. A vintage's tables come from the
-  pipeline's template, not from migrations.
+- **Only the API and the pipeline's load touch the database, through
+  `packages/db`.** Every query is a repository there. Change `public`'s
+  tables in `packages/db/src/schema`, run
+  `pnpm db:generate --name <what-changed>`, and commit the SQL. Never edit a
+  migration that has been applied. A vintage's tables come from the template
+  in `packages/db/src/vintage/tables.ts`, not from migrations. Providers'
+  names are their own text, so they go in as parameters.
 - **An address never leaves the browser.** What someone types goes to Mapbox
   only, and Mapbox's results are never stored. The API is sent coordinates,
   in a `POST`'s body, never in an address, because addresses end up in
@@ -113,13 +127,17 @@ Next.js is newer than your training data.
 
 Run these from the root.
 
-| Command                                           | What it does                                |
-| ------------------------------------------------- | ------------------------------------------- |
-| `pnpm lint`                                       | Biome lint and format check, the whole repo |
-| `pnpm format`                                     | Format every file with Biome                |
-| `pnpm typecheck`                                  | Type-check every package                    |
-| `pnpm test`                                       | Run every package's tests                   |
-| `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk      |
-| `pnpm pipeline report`                            | Print a build's sizes and checks            |
+| Command                                           | What it does                                   |
+| ------------------------------------------------- | ---------------------------------------------- |
+| `pnpm lint`                                       | Biome lint and format check, the whole repo    |
+| `pnpm format`                                     | Format every file with Biome                   |
+| `pnpm typecheck`                                  | Type-check every package                       |
+| `pnpm test`                                       | Run every package's tests                      |
+| `pnpm dev`                                        | Start the API (4000) and the site (3000)       |
+| `pnpm db:migrate`                                 | Bring `public` in `.env`'s database up to date |
+| `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk         |
+| `pnpm pipeline report`                            | Print a build's sizes and checks               |
+| `pnpm pipeline load`                              | Load a build into its vintage's schema         |
+| `pnpm pipeline activate --vintage 2025-06`        | Make a loaded vintage the live one             |
 
 For one package, add a filter: `pnpm --filter @isp-map/core test`.

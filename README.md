@@ -11,17 +11,28 @@ Search an address to see what each provider reports for it.
 
 ```bash
 pnpm install
-cp .env.example .env
+cp .env.example .env   # then add your Mapbox public token
+createdb isp_map       # or `docker compose up -d`, with DATABASE_URL pointed at it
+pnpm db:migrate
 ```
 
-## Build the data
+## Build and load the data
 
 The pipeline reads the FCC's availability zips, one state at a time, and
-writes the tables the API serves:
+writes the tables the API serves. Each FCC release loads into a schema of its
+own, and goes live when it is activated:
 
 ```bash
 pnpm pipeline build --states RI,NC,SC --zips ~/path/to/zips
 pnpm pipeline report
+pnpm pipeline load
+pnpm pipeline activate --vintage 2025-06
+```
+
+## Run it
+
+```bash
+pnpm dev   # the API on :4000, the site on :3000
 ```
 
 ## Data
