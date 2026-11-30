@@ -31,6 +31,11 @@ export const API_ERRORS = {
     error: "UNKNOWN_ISP",
     message: "No internet provider goes by that name in this release.",
   },
+  tooLarge: {
+    code: 413,
+    error: "TOO_LARGE",
+    message: "The request's body is larger than any request needs.",
+  },
   rateLimited: {
     code: 429,
     error: "RATE_LIMITED",

@@ -4,7 +4,7 @@
 import { API_ERRORS, type ApiErrorKind, apiError } from "@isp-map/validation";
 
 /** The HTTP statuses the API answers with. */
-export type Code = 200 | 204 | 400 | 404 | 429 | 500 | 503;
+export type Code = 200 | 204 | 400 | 404 | 413 | 429 | 500 | 503;
 
 export type Answer = {
   code: Code;
