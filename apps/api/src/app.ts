@@ -3,18 +3,23 @@
 import { apiError } from "@isp-map/validation";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
 import type { AppEnv, AppOptions, Deps } from "./context.ts";
 import { createByteCache } from "./lib/byte-cache.ts";
+import { censusBlockFinder } from "./lib/census.ts";
+import { createLimiter } from "./lib/rate-limit.ts";
 import { createVintageCache } from "./lib/vintages.ts";
 import { requestLog } from "./middleware/request-log.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { mapRoutes } from "./routes/map.ts";
+import { placeRoutes } from "./routes/places.ts";
 
 export type { AppOptions, Build, LogEntry } from "./context.ts";
 
 const TILE_CACHE_BYTES = 100 * 2 ** 20;
+const LOOKUP_LIMIT = { limit: 20, windowMs: 60_000 };
 
 export function createApp(options: AppOptions) {
   const deps: Deps = {
@@ -22,6 +27,7 @@ export function createApp(options: AppOptions) {
     log: options.log ?? (() => {}),
     vintages: createVintageCache(options.db),
     tiles: createByteCache(options.tileCacheBytes ?? TILE_CACHE_BYTES),
+    findBlock: options.findBlock ?? censusBlockFinder(),
   };
   const app = new Hono<AppEnv>();
 
@@ -38,6 +44,11 @@ export function createApp(options: AppOptions) {
     }),
   );
   app.onError((error, c) => {
+    // Hono throws this for a JSON body that won't parse.
+    if (error instanceof HTTPException && error.status === 400) {
+      c.set("outcome", "unreadable");
+      return c.json(apiError("unreadable"), 400);
+    }
     deps.log({
       event: "error",
       requestId: c.get("requestId"),
@@ -49,7 +60,11 @@ export function createApp(options: AppOptions) {
 
   return app
     .route("/", healthRoutes(options.build))
-    .route("/", mapRoutes(deps));
+    .route("/", mapRoutes(deps))
+    .route(
+      "/",
+      placeRoutes(deps, createLimiter(options.lookupLimit ?? LOOKUP_LIMIT)),
+    );
 }
 
 export type AppType = ReturnType<typeof createApp>;

@@ -2,6 +2,8 @@
 
 import type { Db } from "@isp-map/db";
 import type { ByteCache } from "./lib/byte-cache.ts";
+import type { BlockFinder } from "./lib/census.ts";
+import type { RateLimit } from "./lib/rate-limit.ts";
 import type { VintageCache } from "./lib/vintages.ts";
 
 /**
@@ -23,6 +25,10 @@ export type AppOptions = {
   log?: (entry: LogEntry) => void;
   /** How many bytes of tiles to keep in memory. About 100 MB, unless given. */
   tileCacheBytes?: number;
+  /** Where lookups find a point's census block. The Census Bureau's geocoder, unless given. */
+  findBlock?: BlockFinder;
+  /** How many lookups one caller may make. 20 a minute, unless given. */
+  lookupLimit?: RateLimit;
 };
 
 /** What the handlers are given. */
@@ -31,6 +37,7 @@ export type Deps = {
   log: (entry: LogEntry) => void;
   vintages: VintageCache;
   tiles: ByteCache;
+  findBlock: BlockFinder;
 };
 
 export type AppEnv = {
