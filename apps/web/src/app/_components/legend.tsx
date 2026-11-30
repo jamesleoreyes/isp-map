@@ -1,11 +1,5 @@
+import { asOfDate } from "../_lib/describe";
 import type { HoveredCell } from "../_lib/use-cell-hover";
-
-const DATE = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 const COUNT = new Intl.NumberFormat("en-US");
 
@@ -42,8 +36,8 @@ export function Legend({
           : "Point at a hexagon to see its homes."}
       </p>
       <p className="text-muted-foreground text-xs">
-        {asOf ? `FCC data as of ${DATE.format(new Date(asOf))}` : "FCC data"} ·
-        reported by providers
+        {asOf ? `FCC data as of ${asOfDate(asOf)}` : "FCC data"} · reported by
+        providers
       </p>
     </div>
   );

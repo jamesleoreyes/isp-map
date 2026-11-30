@@ -26,13 +26,30 @@ function techPhrase(filter: Filter): string {
   return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 }
 
-/** The legend's title: the filter as a sentence. */
-export function describeFilter(filter: Filter, ispName?: string): string {
+/** What the filter asks of a home: "can get 100/20+ over fiber or cable". */
+export function filterPhrase(filter: Filter, ispName?: string): string {
   const parts = [
-    `Homes that can get ${speedPhrase(filter)}`,
+    `can get ${speedPhrase(filter)}`,
     `over ${techPhrase(filter)}`,
   ];
   if (ispName) parts.push(`from ${ispName}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");
+}
+
+/** The legend's title: the filter as a sentence. */
+export function describeFilter(filter: Filter, ispName?: string): string {
+  return `Homes that ${filterPhrase(filter, ispName)}`;
+}
+
+const DATE = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** A release's as-of date, as people write it: "June 30, 2025". */
+export function asOfDate(asOf: string): string {
+  return DATE.format(new Date(asOf));
 }
