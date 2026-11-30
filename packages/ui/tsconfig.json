@@ -1,0 +1,13 @@
+{
+  "extends": "@isp-map/tsconfig/base.json",
+  "compilerOptions": {
+    "erasableSyntaxOnly": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "paths": {
+      "@isp-map/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["*.ts", "src"]
+}

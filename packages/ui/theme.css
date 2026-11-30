@@ -1,0 +1,111 @@
+/* ---------------------------------------------------------------------------
+   The site's look: the palette, the type families, and the tokens COSS UI's
+   components are drawn with. Import it after Tailwind:
+
+     @import "tailwindcss";
+     @import "@isp-map/ui/theme.css";
+
+   This is the only place colors are written down, the map's included: the
+   map reads its ramp from the --map-* variables at run time.
+--------------------------------------------------------------------------- */
+
+/* Tailwind finds the classes of the shared components here, as it finds the
+   app's own. */
+@source "./src";
+
+/* Dark mode comes later. Until then dark: applies only inside a .dark
+   element, which nothing sets. */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-ink: #17191c;
+  --color-slate: #5b616b;
+  --color-mist: #f6f7f9;
+  --color-paper: #ffffff;
+  --color-signal: #1f5fbf;
+  --color-alert: #c2410c;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-paper);
+  --secondary: var(--color-mist);
+  --secondary-foreground: var(--color-ink);
+  --muted: --alpha(var(--color-ink) / 4%);
+  --muted-foreground: var(--color-slate);
+  --accent: --alpha(var(--color-ink) / 5%);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-alert);
+  --destructive-foreground: var(--color-alert);
+  --info: var(--color-signal);
+  --info-foreground: var(--color-signal);
+  --success: #2f7d4a;
+  --success-foreground: #1f5a34;
+  --warning: #d29922;
+  --warning-foreground: var(--color-ink);
+  --border: --alpha(var(--color-ink) / 12%);
+  --input: --alpha(var(--color-ink) / 18%);
+  --ring: var(--color-signal);
+
+  /* The map's coverage ramp: the share of homes that match, from a few to
+     all of them, in one hue that darkens. --map-none is a cell with homes
+     and no match. */
+  --map-none: #dcdfe4;
+  --map-ramp-1: #dbe8f7;
+  --map-ramp-2: #a6c6ee;
+  --map-ramp-3: #6a9fe0;
+  --map-ramp-4: #2f6fc6;
+  --map-ramp-5: #123f86;
+  --map-outline: #ffffff;
+  --map-hover: var(--color-ink);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
