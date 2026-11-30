@@ -41,3 +41,23 @@ export async function listIsps(db: Db, schema: string): Promise<Isp[]> {
     isSatellite: row.is_satellite,
   }));
 }
+
+/** The brand a provider reports most for one technology, which an offer over it shows. */
+export type IspBrand = { ispId: number; tech: number; name: string };
+
+/** Every provider's brand for each technology it offers. */
+export async function listIspBrands(
+  db: Db,
+  schema: string,
+): Promise<IspBrand[]> {
+  const s = schemaId(schema);
+  const rows = await queryRows<{ isp_id: number; tech: number; name: string }>(
+    db,
+    sql`SELECT isp_id, tech, name FROM ${s}.isp_brands`,
+  );
+  return rows.map((row) => ({
+    ispId: Number(row.isp_id),
+    tech: Number(row.tech),
+    name: row.name,
+  }));
+}
