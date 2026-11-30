@@ -1,0 +1,21 @@
+# Local development services. Start with `docker compose up -d`.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: isp
+      POSTGRES_PASSWORD: isp
+      POSTGRES_DB: isp_map
+    ports:
+      - "5441:5432" # 5441 on the host, so it doesn't clash with another Postgres on 5432 or 5440
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<version>, so mount the parent.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U isp -d isp_map"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
