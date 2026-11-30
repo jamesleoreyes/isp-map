@@ -12,6 +12,14 @@ export const TECH_CHOICES = [
 
 export type TechChoice = (typeof TECH_CHOICES)[number];
 
+export const TECH_CHOICE_LABELS: Record<TechChoice, string> = {
+  fiber: "Fiber",
+  cable: "Cable",
+  fixedWireless: "Fixed wireless",
+  dsl: "DSL",
+  satellite: "Satellite",
+};
+
 const CHOICE_GROUPS: Record<TechChoice, readonly Group[]> = {
   fiber: ["fiber"],
   cable: ["cable"],
