@@ -28,6 +28,9 @@ import { type ReactNode, useId } from "react";
 const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
 const UP_TIERS = [0, 2, 3, 4, 5];
 const ANY_ISP = "any";
+// COSS's toggles grow to 16px text on phones, where the Technology row then
+// runs past a 375px screen; its small text fits on one line.
+const ITEM_TEXT = "text-sm";
 
 /** A labelled row of the filter bar; the label names the group for screen readers. */
 function Row({
@@ -70,7 +73,7 @@ function SpeedGroup({
       onValueChange={(next) => next[0] && onChange(Number(next[0]))}
     >
       {tiers.map((tier) => (
-        <ToggleGroupItem key={tier} value={String(tier)}>
+        <ToggleGroupItem key={tier} value={String(tier)} className={ITEM_TEXT}>
           {tierLabel(thresholds, tier)}
         </ToggleGroupItem>
       ))}
@@ -100,7 +103,7 @@ function TechGroup({
       }
     >
       {TECH_CHOICES.map((choice) => (
-        <ToggleGroupItem key={choice} value={choice}>
+        <ToggleGroupItem key={choice} value={choice} className={ITEM_TEXT}>
           {TECH_CHOICE_LABELS[choice]}
         </ToggleGroupItem>
       ))}
