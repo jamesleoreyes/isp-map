@@ -6,15 +6,22 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 
 import type { AppEnv, AppOptions, Deps } from "./context.ts";
+import { createByteCache } from "./lib/byte-cache.ts";
+import { createVintageCache } from "./lib/vintages.ts";
 import { requestLog } from "./middleware/request-log.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { mapRoutes } from "./routes/map.ts";
 
 export type { AppOptions, Build, LogEntry } from "./context.ts";
+
+const TILE_CACHE_BYTES = 100 * 2 ** 20;
 
 export function createApp(options: AppOptions) {
   const deps: Deps = {
     db: options.db,
     log: options.log ?? (() => {}),
+    vintages: createVintageCache(options.db),
+    tiles: createByteCache(options.tileCacheBytes ?? TILE_CACHE_BYTES),
   };
   const app = new Hono<AppEnv>();
 
@@ -40,7 +47,9 @@ export function createApp(options: AppOptions) {
   });
   app.notFound((c) => c.json(apiError("notFound"), 404));
 
-  return app.route("/", healthRoutes(options.build));
+  return app
+    .route("/", healthRoutes(options.build))
+    .route("/", mapRoutes(deps));
 }
 
 export type AppType = ReturnType<typeof createApp>;
