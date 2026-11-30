@@ -13,7 +13,7 @@ export type HoveredCell = {
 };
 
 /** A tile feature's cell, from the properties mvt.ts in the API writes. */
-function cellOf(feature: unknown): HoveredCell | null {
+export function cellOf(feature: unknown): HoveredCell | null {
   const props = (
     feature as { properties?: Record<string, unknown> | null } | undefined
   )?.properties;
@@ -83,6 +83,8 @@ export function useCellHover(
       }
       hovered.current = id;
       if (id) map.setFeatureState(at(id), { hover: true });
+      // A cell opens its panel when clicked.
+      map.getCanvas().style.cursor = id ? "pointer" : "";
     },
     [mapRef, outlined],
   );
