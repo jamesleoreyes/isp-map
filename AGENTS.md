@@ -15,7 +15,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
-  and kept in memory by their address.
+  and kept in memory by their address. A lookup places its point in a 2020
+  census block through the Census Bureau's geocoder (`src/lib/census.ts`)
+  and answers for the finest unit with homes there.
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
@@ -40,7 +42,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   one technology: its fastest advertised download and upload, whether it is
   low latency, and the location's census block and H3 cell. The FCC does not
   publish where a location is, so the finest places we know are the H3
-  resolution-8 hexagon and the 2020 census block.
+  resolution-8 hexagon and the 2020 census block. Speeds are whole Mbps, and
+  nothing between 0 and 10 appears: 0/0 is service slower than 10/1, which
+  counts as tier 1 (any speed) like any other offer, and the panels say so.
 - **A location becomes a profile.** It has eight slots: the six groups
   (fiber, cable, DSL, fixed wireless, low-orbit satellite, geostationary
   satellite), then DSL and fixed wireless again for offers reported as high
@@ -96,7 +100,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - **An address never leaves the browser.** What someone types goes to Mapbox
   only, and Mapbox's results are never stored. The API is sent coordinates,
   in a `POST`'s body, never in an address, because addresses end up in
-  hosts' logs and browser history. Logs hold neither coordinates nor
+  hosts' logs and browser history. The API passes the point on to the
+  Census geocoder and keeps nothing. Logs hold neither coordinates nor
   addresses, and the site's own address holds the view and the filters,
   never what was searched.
 - **`/healthz` never touches the database.** Render asks it every few
