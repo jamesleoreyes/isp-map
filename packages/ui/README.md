@@ -37,5 +37,6 @@ pnpm dlx shadcn@4.23.0 add @coss/<component>
 ```
 
 Their files are let off Biome's size limits, so an update stays close to
-upstream. Restyle through `theme.css` and props; build a one-off look from a
+upstream. The CLI also appends COSS's `.dark` tokens to `theme.css`; take
+them out again until the site has a dark mode. Restyle through `theme.css` and props; build a one-off look from a
 component's `*Primitive` export instead of editing the shared file.
