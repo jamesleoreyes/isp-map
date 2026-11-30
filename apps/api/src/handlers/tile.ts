@@ -13,6 +13,7 @@ import { type Answer, refusal } from "../answer.ts";
 import type { Deps } from "../context.ts";
 import { encodeCells } from "../lib/mvt.ts";
 import { cellsForTile } from "../lib/tile-geometry.ts";
+import { filterIspId } from "../lib/vintages.ts";
 
 /** A tile, gzipped, as it is kept and sent. */
 export type Tile = { kind: "tile"; gzipped: Uint8Array; cached: boolean };
@@ -29,12 +30,8 @@ export async function tile(
 ): Promise<Tile | Answer> {
   const vintage = await deps.vintages.find(params.vintage);
   if (!vintage) return refusal("unknownVintage");
-  let ispId = 0;
-  if (filter.isp) {
-    const isp = await deps.vintages.ispBySlug(vintage.schema, filter.isp);
-    if (!isp) return refusal("unknownIsp");
-    ispId = isp.ispId;
-  }
+  const ispId = await filterIspId(deps.vintages, vintage.schema, filter);
+  if (ispId === null) return refusal("unknownIsp");
   const { z, x, y } = params;
   const key = `${vintage.id}/${z}/${x}/${y}?${filterQuery(filter)}`;
   const hit = deps.tiles.get(key);
