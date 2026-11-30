@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { runBuild } from "./build/run.ts";
+import { runActivate, runLoad } from "./load.ts";
 import { printReport } from "./report.ts";
 import { parseStates } from "./states.ts";
 
@@ -13,6 +14,10 @@ Commands
             --keep           keep each state's Parquet, and the pipeline's own zips
   report    Print a build's sizes and checks
             --name <name>    which build (default: dev)
+  load      Load a build into its vintage's own schema in DATABASE_URL
+            --name <name>    which build (default: dev)
+  activate  Make a loaded vintage the one the API serves
+            --vintage <id>   like 2025-06
 `;
 
 async function main(argv: string[]): Promise<void> {
@@ -24,6 +29,7 @@ async function main(argv: string[]): Promise<void> {
       zips: { type: "string" },
       name: { type: "string", default: "dev" },
       keep: { type: "boolean", default: false },
+      vintage: { type: "string" },
     },
   });
   const name = values.name ?? "dev";
@@ -40,6 +46,16 @@ async function main(argv: string[]): Promise<void> {
   }
   if (command === "report") {
     await printReport(name);
+    return;
+  }
+  if (command === "load") {
+    await runLoad(name);
+    return;
+  }
+  if (command === "activate") {
+    if (!values.vintage)
+      throw new Error("activate needs --vintage, like 2025-06");
+    await runActivate(values.vintage);
     return;
   }
   console.log(USAGE);

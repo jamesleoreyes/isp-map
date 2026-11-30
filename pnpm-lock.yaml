@@ -90,6 +90,9 @@ importers:
       '@isp-map/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@isp-map/db':
+        specifier: workspace:*
+        version: link:../../packages/db
     devDependencies:
       '@isp-map/tsconfig':
         specifier: workspace:*
