@@ -28,7 +28,15 @@ export async function createTestDb(): Promise<{
 
 /** Rows to put in a test vintage, as SQL value lists, like "(1, 2)". */
 export type VintageRows = Partial<
-  Record<"cells" | "coverage" | "isps" | "block_offers", string[]>
+  Record<
+    | "cells"
+    | "coverage"
+    | "block_offers"
+    | "satellite_offers"
+    | "isps"
+    | "isp_brands",
+    string[]
+  >
 >;
 
 /** Makes a vintage with these rows, live unless told otherwise. */
