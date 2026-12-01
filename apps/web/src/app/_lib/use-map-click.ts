@@ -1,0 +1,70 @@
+"use client";
+
+import { type RefObject, useCallback, useRef } from "react";
+import type { MapMouseEvent, MapRef } from "react-map-gl/mapbox";
+import type { Bounds } from "./camera";
+import { cellBounds } from "./cell-bounds";
+import { HOME_ZOOM, type Home, homeNear, REACH } from "./homes";
+import { cellOf } from "./use-cell-hover";
+
+// Two clicks or taps this close in time and place make a double, as they
+// do on maps everywhere.
+const DOUBLE_MS = 400;
+const DOUBLE_PX = 24;
+
+type Point = { lng: number; lat: number };
+
+export type ClickHandlers = {
+  /** A click on a cell, or null for a click anywhere else, where it landed, and the cell's box on the map. */
+  onCellClick: (h3: string | null, at: Point, bounds: Bounds | null) => void;
+  /** A click on a house number at street zoom. */
+  onHomeClick: (home: Home) => void;
+  /** A double click or tap: where, the box of the cell its first click picked, if any, and whether Shift asks to zoom out. */
+  onDoubleClick: (at: Point, bounds: Bounds | null, out: boolean) => void;
+};
+
+type First = { time: number; x: number; y: number; bounds: Bounds | null };
+
+/**
+ * A click on the map, and what a second one soon after on the same spot
+ * makes of it: a double. The first click picks at once. The second picks
+ * nothing, since the map may already be moving under it, and zooms in on
+ * what the first one picked.
+ */
+export function useMapClick(
+  mapRef: RefObject<MapRef | null>,
+  source: string,
+  { onCellClick, onHomeClick, onDoubleClick }: ClickHandlers,
+) {
+  const first = useRef<First | null>(null);
+  return useCallback(
+    (event: MapMouseEvent) => {
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const { x, y } = event.point;
+      const time = performance.now();
+      const before = first.current;
+      const near = before && Math.hypot(x - before.x, y - before.y) < DOUBLE_PX;
+      if (before && near && time - before.time < DOUBLE_MS) {
+        first.current = null;
+        onDoubleClick(
+          event.lngLat,
+          before.bounds,
+          event.originalEvent.shiftKey,
+        );
+        return;
+      }
+      if (map.getZoom() >= HOME_ZOOM) {
+        first.current = { time, x, y, bounds: null };
+        const home = homeNear(map, event.point, REACH.click);
+        if (home) onHomeClick(home);
+        return;
+      }
+      const h3 = cellOf(event.features?.[0])?.h3 ?? null;
+      const bounds = h3 ? cellBounds(map, source, h3) : null;
+      first.current = { time, x, y, bounds };
+      onCellClick(h3, event.lngLat, bounds);
+    },
+    [mapRef, source, onCellClick, onHomeClick, onDoubleClick],
+  );
+}

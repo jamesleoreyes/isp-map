@@ -1,8 +1,6 @@
 "use client";
 
 import { DEFAULT_FILTER, type Filter } from "@isp-map/core";
-import { Separator } from "@isp-map/ui/components/separator";
-import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import {
@@ -17,23 +15,23 @@ import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery, tileUrl } from "../_lib/api";
 import { describeBest, describeFilter } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
-import type { ColorBy, Coloring } from "../_lib/map-colors";
+import type { Coloring } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useColorBy } from "../_lib/use-color-by";
+import { useDoubleZoom } from "../_lib/use-double-zoom";
 import { useFilter } from "../_lib/use-filter";
+import type { Point } from "../_lib/use-locate";
 import { useMapView } from "../_lib/use-map-view";
 import type { Matches } from "../_lib/use-matches-in-view";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
 import { usePickHome } from "../_lib/use-pick-home";
 import { useSelection } from "../_lib/use-selection";
-import { AddressSearch } from "./address-search";
-import { FilterBar } from "./filter-bar";
-import { FilterSheet } from "./filter-sheet";
 import { Legend } from "./legend";
 import { MapCard } from "./map-card";
+import { MapToolbar } from "./map-toolbar";
+import { SearchCard } from "./search-card";
 import { SelectionPanel } from "./selection-panel";
-import { ThemeSwitch } from "./theme-switch";
 
 // Mapbox draws with WebGL, which only a browser has.
 const CoverageMap = dynamic(
@@ -48,68 +46,6 @@ function Notice({ children }: { children: ReactNode }) {
         {children}
       </div>
     </div>
-  );
-}
-
-type SearchProps = ComponentProps<typeof AddressSearch>;
-
-/** The search and the filters: the whole bar on a wide screen, one line that opens it on a narrow one. */
-function SearchCard({
-  near,
-  onPick,
-  filter,
-  onChange,
-  isps,
-  area,
-  ispNames,
-  colorBy,
-  onColorBy,
-}: {
-  near: SearchProps["near"];
-  onPick: SearchProps["onPick"];
-  filter: Filter;
-  onChange: (next: Filter) => void;
-  isps: IspsAnswer;
-  area: AreaIspsAnswer;
-  ispNames: readonly string[];
-  colorBy: ColorBy;
-  onColorBy: (next: ColorBy) => void;
-}) {
-  return (
-    <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3 lg:max-h-[calc(100dvh-16rem)]">
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <AddressSearch near={near} onPick={onPick} />
-        </div>
-        <ThemeSwitch />
-      </div>
-      <div className="hidden lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
-        <Separator />
-        <h2 className="sr-only">Filters</h2>
-        {/* On a short screen the filters scroll, rather than run under the legend. */}
-        <div className="-mx-3.5 -my-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-1">
-          <FilterBar
-            filter={filter}
-            onChange={onChange}
-            isps={isps}
-            area={area}
-            colorBy={colorBy}
-            onColorBy={onColorBy}
-          />
-        </div>
-      </div>
-      <div className="lg:hidden">
-        <FilterSheet
-          filter={filter}
-          onChange={onChange}
-          isps={isps}
-          area={area}
-          ispNames={ispNames}
-          colorBy={colorBy}
-          onColorBy={onColorBy}
-        />
-      </div>
-    </MapCard>
   );
 }
 
@@ -179,11 +115,14 @@ function useMapApp() {
   const [colorBy, setColorBy] = useColorBy();
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
   const [matches, setMatches] = useState<Matches>("unknown");
+  // Only ever in memory: it moves and marks the map, and goes nowhere.
+  const [you, setYou] = useState<Point | null>(null);
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
   const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
   const pickHome = usePickHome(picked);
+  const zoomIn = useDoubleZoom(mapRef, wide);
   const near = useNear(mapRef);
   const mapView = useMapView(mapRef);
   const area = useQuery(areaIspsQuery(release.vintage?.id ?? "", mapView.view));
@@ -200,11 +139,15 @@ function useMapApp() {
     setHovered,
     matches,
     setMatches,
+    you,
+    setYou,
     mapRef,
     picked,
     pickHome,
+    zoomIn,
     near,
     area,
+    wide,
   };
 }
 
@@ -223,10 +166,12 @@ function MapView({ app }: { app: App }) {
           onHover={app.setHovered}
           onCellClick={picked.pickCell}
           onHomeClick={app.pickHome}
+          onDoubleClick={app.zoomIn}
           selectedCell={selectedBoundary(picked)}
           marker={
             picked.selection?.kind === "place" ? picked.selection.place : null
           }
+          you={app.you}
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
           onMatches={app.setMatches}
@@ -260,6 +205,13 @@ export function MapApp() {
         ispNames={ispNames}
         colorBy={app.colorBy}
         onColorBy={app.setColorBy}
+      />
+      <MapToolbar
+        mapRef={app.mapRef}
+        ready={app.view !== null}
+        wide={app.wide}
+        panelOpen={app.picked.selection !== null}
+        onLocated={app.setYou}
       />
       <LegendCard
         filter={filter}

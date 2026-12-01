@@ -6,26 +6,31 @@ import {
   backOf,
   type CoverageBuffer,
   copyIds,
-  requestTiles,
+  type Look,
+  requestLook,
+  sameLook,
+  settleBuffer,
   startBuffer,
   swapBuffer,
 } from "./coverage-buffer";
+import { crossFadeCopies } from "./cross-fade";
 
 /**
- * The two copies of the coverage source, for the tiles at `tiles`. A new
- * address loads into the copy out of sight while the one on show stays as it
- * was, and they trade places on the first frame Mapbox draws with every tile
- * in view loaded.
+ * The two copies of the coverage source, for the look asked for: its tiles
+ * and their coloring. A new look loads into the copy out of sight while the
+ * one on show stays as it was. They trade places on the first frame Mapbox
+ * draws with every tile in view loaded, fade from one to the other, and the
+ * old one hides once the fade is over.
  */
 export function useCoverageBuffer(
   mapRef: RefObject<MapRef | null>,
-  tiles: string,
+  look: Look,
 ): CoverageBuffer {
-  const [buffer, setBuffer] = useState(() => startBuffer(tiles));
-  const [asked, setAsked] = useState(tiles);
-  if (tiles !== asked) {
-    setAsked(tiles);
-    setBuffer(requestTiles(buffer, tiles));
+  const [buffer, setBuffer] = useState(() => startBuffer(look));
+  const [asked, setAsked] = useState(look);
+  if (!sameLook(look, asked)) {
+    setAsked(look);
+    setBuffer(requestLook(buffer, look));
   }
 
   useEffect(() => {
@@ -33,7 +38,7 @@ export function useCoverageBuffer(
     if (!map || !buffer.loading) return;
     const back = backOf(buffer);
     const { source } = copyIds(back);
-    const wanted = buffer.tiles[back];
+    const wanted = buffer.looks[back];
     // Mapbox asks for the tiles in view before it draws a frame, so a
     // source that is loaded when a frame is drawn has every one of them.
     const onRender = () => {
@@ -41,7 +46,7 @@ export function useCoverageBuffer(
       setBuffer((current) =>
         current.loading &&
         backOf(current) === back &&
-        current.tiles[back] === wanted
+        current.looks[back] === wanted
           ? swapBuffer(current)
           : current,
       );
@@ -51,6 +56,15 @@ export function useCoverageBuffer(
       map.off("render", onRender);
     };
   }, [mapRef, buffer]);
+
+  // A fade runs from the swap that starts it, and only a new swap restarts
+  // it, not a look asked for meanwhile.
+  const { front, fading } = buffer;
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !fading) return;
+    return crossFadeCopies(map, front, () => setBuffer(settleBuffer));
+  }, [mapRef, front, fading]);
 
   return buffer;
 }

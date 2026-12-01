@@ -7,6 +7,7 @@ import MapGL, {
   type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
+import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
 import { copyIds } from "../_lib/coverage-buffer";
 import type { Home } from "../_lib/homes";
 import {
@@ -16,13 +17,20 @@ import {
   readMapColors,
 } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
+import { useArrivalFlash } from "../_lib/use-arrival-flash";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
 import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
-import { HoveredHome, PlaceMarker, SelectedCell } from "./selection-layers";
+import {
+  HoveredHome,
+  PlaceMarker,
+  SelectedCell,
+  YouMarker,
+} from "./selection-layers";
 
 // The two share their layers' ids, so the cells go under the same water in
 // each, and one restyle serves both.
@@ -33,13 +41,15 @@ const STYLES = {
 
 /** The map's settings that never change, the page it fills among them. */
 const SETTINGS = {
-  minZoom: 3,
-  // Close enough to pick a home: see use-pick-at.ts.
-  maxZoom: 18,
+  minZoom: ZOOM_LIMITS.min,
+  maxZoom: ZOOM_LIMITS.max,
   projection: "mercator",
   // The styles' sprites differ, which Mapbox can't diff, so a change of
   // scheme rebuilds the style anyway; asking for that spares its warning.
   styleDiffing: false,
+  // A double click or tap zooms the site's own way, onto the hexagon under
+  // it (use-map-click.ts); Mapbox's would only step in around the point.
+  doubleClickZoom: false,
   style: { position: "absolute", inset: 0 },
 } as const;
 
@@ -102,11 +112,17 @@ type CoverageMapProps = {
   coloring: Coloring;
   onHover: (cell: HoveredCell | null) => void;
   /** A click on a cell, or null for a click anywhere else, and where it landed. */
-  onCellClick: (h3: string | null, at: { lng: number; lat: number }) => void;
+  onCellClick: (
+    h3: string | null,
+    at: { lng: number; lat: number },
+    bounds: Bounds | null,
+  ) => void;
   /** The outline of the cell a panel is open for. */
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
   marker: { lng: number; lat: number } | null;
+  /** Where the visitor is, once they've asked the map to find them. */
+  you: { lng: number; lat: number } | null;
   /** Where the map opens. */
   initial: { lat: number; lng: number; zoom: number };
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
@@ -117,6 +133,8 @@ type CoverageMapProps = {
   onMatches?: (matches: Matches) => void;
   /** A click on a house number, at street zoom. */
   onHomeClick: (home: Home) => void;
+  /** A double click or tap, which zooms in: see use-map-click.ts. */
+  onDoubleClick: ClickHandlers["onDoubleClick"];
 };
 
 /** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
@@ -128,22 +146,26 @@ export function CoverageMap({
   onCellClick,
   selectedCell,
   marker,
+  you,
   initial,
   onMoveEnd,
   mapStyle,
   onMatches,
   onHomeClick,
+  onDoubleClick,
 }: CoverageMapProps) {
   const { scheme } = useTheme();
   const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
-  const buffer = useCoverageBuffer(mapRef, tiles);
+  const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
   const front = copyIds(buffer.front);
   const pointer = useMapPointer(mapRef, colors !== null, front.source, {
     onHover,
     onCellClick,
     onHomeClick,
+    onDoubleClick,
   });
   useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
+  useArrivalFlash(mapRef, colors !== null, marker, front);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
     <MapGL
@@ -163,12 +185,7 @@ export function CoverageMap({
       {...pointer.handlers}
     >
       {colors && (
-        <CoverageLayers
-          buffer={buffer}
-          colors={colors}
-          coloring={coloring}
-          beforeIds={beforeIds}
-        />
+        <CoverageLayers buffer={buffer} colors={colors} beforeIds={beforeIds} />
       )}
       {colors && selectedCell && (
         <SelectedCell
@@ -178,6 +195,7 @@ export function CoverageMap({
         />
       )}
       {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
+      {you && <YouMarker lng={you.lng} lat={you.lat} />}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
     </MapGL>
   );

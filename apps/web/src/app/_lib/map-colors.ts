@@ -10,6 +10,8 @@ export type MapColors = {
   tiers: string[];
   outline: string;
   hover: string;
+  /** A hexagon lit for a moment where the camera lands on an address. */
+  flash: string;
 };
 
 /** What the map's colors stand for: the share of homes that match, or the best download on offer. */
@@ -68,6 +70,7 @@ export function readMapColors(): MapColors {
     tiers: [1, 2, 3, 4, 5, 6].map((i) => read(`tier-${i}`)),
     outline: read("outline"),
     hover: read("hover"),
+    flash: read("flash"),
   };
 }
 

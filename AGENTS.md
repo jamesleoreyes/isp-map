@@ -136,7 +136,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   never what was searched. The view it keeps is coarse, to about a
   kilometer and no closer than zoom 12, and is written only after moves
   made by hand, so the site's own flight to a searched place never lands
-  there.
+  there. Where the visitor is, found only when they ask the map to find
+  them, moves the map and marks it, and goes nowhere else: it's never sent,
+  kept, or written to the site's address.
 - **`/healthz` never touches the database.** Render asks it every few
   seconds, and a query that often would keep Neon awake all month.
 - **Say where the data comes from.** The site credits the FCC, Mapbox and

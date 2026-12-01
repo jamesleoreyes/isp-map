@@ -5,7 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { cellQuery } from "./api";
-import { panelCover, reveal, showPlace } from "./camera";
+import {
+  type Bounds,
+  centerCell,
+  panelCover,
+  reveal,
+  showPlace,
+} from "./camera";
 import type { Suggestion } from "./geocode";
 import { pendingLookup } from "./pending-lookup";
 
@@ -20,6 +26,15 @@ export type Selection =
  * then the last cell's answer stays on screen while the new one loads.
  */
 type Picked = { selection: Selection; fromCell: boolean };
+
+type Point = { lng: number; lat: number };
+
+/** What's picked once a cell is clicked, or the map away from any, which closes a cell's panel. */
+function pickedCell(current: Picked, h3: string | null): Picked {
+  const wasCell = current.selection?.kind === "cell";
+  if (h3) return { selection: { kind: "cell", h3 }, fromCell: wasCell };
+  return wasCell ? { selection: null, fromCell: false } : current;
+}
 
 /** While a panel is open, Escape closes it, unless something inside already took the key. */
 function useEscapeCloses(open: boolean, close: () => void) {
@@ -76,18 +91,15 @@ export function useSelection(
     },
     [mapRef, wide, lookup],
   );
+  // A clicked hexagon glides to the middle of what the cards leave in view, at the same zoom.
   const pickCell = useCallback(
-    (picked: string | null, at?: { lng: number; lat: number }) => {
+    (picked: string | null, at?: Point, bounds: Bounds | null = null) => {
       lookup.callOff();
       const map = mapRef.current;
-      if (picked && at && map) reveal(map, at, panelCover(map, wide));
-      setPicked((current) => {
-        const wasCell = current.selection?.kind === "cell";
-        if (picked) {
-          return { selection: { kind: "cell", h3: picked }, fromCell: wasCell };
-        }
-        return wasCell ? { selection: null, fromCell: false } : current;
-      });
+      if (picked && at && map) {
+        centerCell(map, at, panelCover(map, wide), bounds);
+      }
+      setPicked((current) => pickedCell(current, picked));
     },
     [mapRef, wide, lookup],
   );
