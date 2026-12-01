@@ -3,11 +3,13 @@
 import { type Filter, STATES } from "@isp-map/core";
 import type { LookupAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { ApiFailure, lookupQuery } from "../_lib/api";
 import type { Suggestion } from "../_lib/geocode";
 import { cellArea, theHomes } from "../_lib/offers";
 import { FinePrint, Loading, PanelShell, Section } from "./panel-parts";
 import { CellIspList, OfferList, SatelliteList } from "./provider-lists";
+import { SortToggle } from "./sort-toggle";
 
 /**
  * What the offers are for, in a sentence. A place with no homes and no
@@ -39,31 +41,36 @@ function PlaceDetails({
 }) {
   const { place, offers, nearby, satellite } = answer;
   const areaOnly = place.kind === "cell";
+  const [byPrice, setByPrice] = useState(false);
+  const lists = { filter, byPrice };
   return (
     <>
       <p className="text-sm">{precision(answer)}</p>
+      {offers.length + nearby.length > 1 && (
+        <SortToggle first="Fastest" byPrice={byPrice} onChange={setByPrice} />
+      )}
       {!areaOnly && offers.length === 0 && (
         <p className="text-muted-foreground text-sm">
           No ground provider reports service for these homes.
         </p>
       )}
       {offers.length > 0 && (
-        <OfferList offers={offers} of={place.homes} filter={filter} />
+        <OfferList offers={offers} of={place.homes} {...lists} />
       )}
       {areaOnly && nearby.length > 0 && (
-        <CellIspList isps={nearby} of={place.homes} filter={filter} />
+        <CellIspList isps={nearby} of={place.homes} {...lists} />
       )}
       {!areaOnly && nearby.length > 0 && (
         <Section
           title="Nearby, not reported for these homes"
           count={nearby.length}
         >
-          <CellIspList isps={nearby} of={null} filter={filter} />
+          <CellIspList isps={nearby} of={null} {...lists} />
         </Section>
       )}
       {satellite.length > 0 && (
         <Section title="Satellite" count={satellite.length}>
-          <SatelliteList offers={satellite} filter={filter} />
+          <SatelliteList offers={satellite} {...lists} />
         </Section>
       )}
     </>
