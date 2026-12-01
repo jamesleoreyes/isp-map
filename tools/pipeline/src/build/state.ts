@@ -37,6 +37,8 @@ export const PARTIALS = [
   "satellite_offers",
   "brands",
   "isps",
+  "cell_mixes",
+  "mixes",
 ] as const;
 
 function seconds(since: number): number {
@@ -130,7 +132,12 @@ export async function buildState(
     partialRows: await countPartials(duck, out),
   };
   await writeFile(path.join(out, "stats.json"), JSON.stringify(stats, null, 2));
-  for (const table of ["offers", "locations", "isp_locations"]) {
+  for (const table of [
+    "offers",
+    "locations",
+    "isp_locations",
+    "location_mixes",
+  ]) {
     await duck.connection.run(`DROP TABLE IF EXISTS ${table}`);
   }
   if (!options.keep) await rm(work, { recursive: true, force: true });

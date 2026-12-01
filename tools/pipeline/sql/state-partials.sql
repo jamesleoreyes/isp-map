@@ -69,3 +69,18 @@ COPY (
   FROM offers
   GROUP BY ALL
 ) TO {{isps}} (FORMAT parquet, COMPRESSION zstd);
+
+-- Homes per mix per cell. A mix is keyed by a hash of its members; the
+-- national build stops if two different mixes share one.
+COPY (
+  SELECT l.h3, hash(m.members) AS mix_key, count(*)::INTEGER AS homes
+  FROM location_mixes AS m
+  JOIN locations AS l USING (location_id)
+  GROUP BY ALL
+) TO {{cell_mixes}} (FORMAT parquet, COMPRESSION zstd);
+
+-- Each mix's members, once.
+COPY (
+  SELECT DISTINCT hash(members) AS mix_key, members
+  FROM location_mixes
+) TO {{mixes}} (FORMAT parquet, COMPRESSION zstd);

@@ -140,3 +140,24 @@ test("bb_match and bb_best agree with core", async () => {
     );
   }
 });
+
+test("a location's mix holds each ground provider's own profile there", async () => {
+  const members = await queryRows(
+    duck,
+    `SELECT location_id, member.isp_id AS isp_id, member.profile AS profile
+     FROM (SELECT location_id, unnest(members) AS member FROM location_mixes)
+     ORDER BY ALL`,
+  );
+  const own = await queryRows(
+    duck,
+    "SELECT location_id, provider_id AS isp_id, profile FROM isp_locations ORDER BY ALL",
+  );
+  assert.ok(own.length > 100);
+  assert.deepEqual(members, own);
+  const unsorted = await queryRows(
+    duck,
+    `SELECT count(*) AS n FROM location_mixes
+     WHERE members <> list_sort(members)`,
+  );
+  assert.equal(Number(unsorted[0]?.n), 0, "members are in provider order");
+});

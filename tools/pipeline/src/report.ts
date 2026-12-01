@@ -16,6 +16,8 @@ const PG_BYTES_PER_ROW: Record<string, number> = {
   satellite_offers: 120,
   isps: 200,
   isp_brands: 120,
+  cell_mixes: 80,
+  mixes: 80,
 };
 
 async function readJson<T>(file: string): Promise<T> {

@@ -55,3 +55,13 @@ WITH per_slot AS (
 SELECT location_id, provider_id, bit_or({{pack_bits}}) AS profile
 FROM per_slot
 GROUP BY ALL;
+
+-- Each location's mix: every ground provider that serves it, with that
+-- provider's own profile there. Homes that share a mix in a cell give every
+-- answer together, so a share over several providers sums exactly.
+CREATE OR REPLACE TABLE location_mixes AS
+SELECT
+  location_id,
+  list({'isp_id': provider_id, 'profile': profile} ORDER BY provider_id) AS members
+FROM isp_locations
+GROUP BY ALL;

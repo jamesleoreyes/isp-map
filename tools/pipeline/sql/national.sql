@@ -65,9 +65,39 @@ CREATE OR REPLACE TABLE satellite_offers AS
 SELECT state, provider_id AS isp_id, tech, max_down, max_up, low_latency, homes, share
 FROM read_parquet({{satellite_offers_glob}});
 
+-- Every mix once, numbered. Two different mixes under one hash would merge
+-- their homes, so the build counts them and stops if it finds any.
+CREATE OR REPLACE TABLE mix_keys AS
+SELECT mix_key, any_value(members) AS members, count(DISTINCT members) AS variants
+FROM read_parquet({{mixes_glob}})
+GROUP BY ALL;
+
+CREATE OR REPLACE TABLE mix_ids AS
+SELECT row_number() OVER (ORDER BY mix_key)::INTEGER AS mix_id, mix_key, members
+FROM mix_keys;
+
+-- Each mix's members: the ground ISPs that serve its homes, and each one's
+-- own profile there.
+CREATE OR REPLACE TABLE mixes AS
+SELECT mix_id, member.isp_id AS isp_id, member.profile AS profile
+FROM (SELECT mix_id, unnest(members) AS member FROM mix_ids);
+
+CREATE OR REPLACE TABLE cell_mixes_8 AS
+SELECT c.h3, i.mix_id, sum(c.homes)::INTEGER AS homes
+FROM read_parquet({{cell_mixes_glob}}) AS c
+JOIN mix_ids AS i USING (mix_key)
+GROUP BY ALL;
+
+-- Homes per mix per cell, at every resolution, as coverage is.
+CREATE OR REPLACE TABLE cell_mixes AS
+SELECT h3, mix_id, homes FROM cell_mixes_8
+{{cell_mixes_rollups}};
+
 COPY (SELECT * FROM cells ORDER BY h3) TO {{out_cells}} (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT * FROM coverage ORDER BY h3, isp_id, profile) TO {{out_coverage}} (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT * FROM block_offers ORDER BY block_geoid, h3, isp_id, tech) TO {{out_block_offers}} (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT * FROM satellite_offers ORDER BY state, isp_id, tech) TO {{out_satellite_offers}} (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT * FROM isps ORDER BY isp_id) TO {{out_isps}} (FORMAT parquet, COMPRESSION zstd);
 COPY (SELECT * FROM isp_brands ORDER BY isp_id, tech) TO {{out_isp_brands}} (FORMAT parquet, COMPRESSION zstd);
+COPY (SELECT * FROM cell_mixes ORDER BY h3, mix_id) TO {{out_cell_mixes}} (FORMAT parquet, COMPRESSION zstd);
+COPY (SELECT * FROM mixes ORDER BY mix_id, isp_id) TO {{out_mixes}} (FORMAT parquet, COMPRESSION zstd);
