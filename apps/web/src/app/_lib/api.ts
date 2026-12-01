@@ -44,10 +44,14 @@ export const metaQuery = queryOptions<MetaAnswer>({
   queryFn: () => read("/v1/meta", metaAnswer),
 });
 
-/** Every provider's labeled prices, which belong to no vintage. */
+/**
+ * Every provider's labeled prices, which belong to no vintage. They change
+ * with the API's deploys, so the browser asks again on each page load
+ * rather than trusting a copy it kept.
+ */
 export const pricesQuery = queryOptions<PricesAnswer>({
   queryKey: ["prices"],
-  queryFn: () => read("/v1/prices", pricesAnswer),
+  queryFn: () => read("/v1/prices", pricesAnswer, { cache: "no-cache" }),
 });
 
 export const ispsQuery = (vintage: string) =>
