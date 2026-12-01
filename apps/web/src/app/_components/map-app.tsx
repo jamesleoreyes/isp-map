@@ -23,6 +23,11 @@ const CoverageMap = dynamic(
   { ssr: false },
 );
 
+/**
+ * A card floating over the map. Its corners are its controls' radius plus its
+ * padding, so the two curves run parallel; a shadow draws its edge, which
+ * suits whatever the map puts behind it.
+ */
 function Panel({
   className,
   children,
@@ -32,7 +37,7 @@ function Panel({
 }) {
   return (
     <div
-      className={`absolute z-10 rounded-xl border bg-background/95 p-3.5 shadow-lg backdrop-blur ${className}`}
+      className={`absolute z-10 rounded-[calc(var(--radius-lg)+--spacing(3.5))] bg-background/95 p-3.5 shadow-(--shadow-panel) backdrop-blur ${className}`}
     >
       {children}
     </div>
@@ -42,7 +47,7 @@ function Panel({
 function Notice({ children }: { children: ReactNode }) {
   return (
     <div className="absolute inset-0 z-20 grid place-items-center p-6">
-      <div className="max-w-md rounded-xl border bg-background p-5 text-sm shadow-lg">
+      <div className="max-w-md rounded-3xl bg-background p-5 text-sm shadow-(--shadow-panel)">
         {children}
       </div>
     </div>
