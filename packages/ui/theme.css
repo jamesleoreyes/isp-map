@@ -28,11 +28,12 @@
   --color-signal: #1f5fbf;
   --color-alert: #c2410c;
 
-  /* The same roles in the dark. */
-  --color-night: #16181c;
-  --color-coal: #1d2025;
-  --color-ash: #9ba2ad;
-  --color-snow: #eceef1;
+  /* The same roles in the dark: a blue slate, from the map's own blues,
+     so the cards over it look of a piece with it. */
+  --color-night: #0c1018;
+  --color-coal: #121722;
+  --color-ash: #9aa6ba;
+  --color-snow: #e9edf4;
   --color-glow: #6ea8ff;
   --color-ember: #fb8a4c;
 }
@@ -110,6 +111,8 @@
   --shadow-panel:
     var(--shadow-border), 0px 10px 15px -3px oklch(0 0 0 / 0.1),
     0px 4px 6px -4px oklch(0 0 0 / 0.1);
+  /* A chosen option, raised out of its track. */
+  --shadow-raised: var(--shadow-border);
 
   /* The map's coverage ramp: the share of homes that match, from a few to
      all of them, in one hue that darkens. --map-none is a cell with homes
@@ -135,8 +138,8 @@
   /* The basemap, drawn over the cells: water, roads, borders and the names
      of places, dark enough to read on any of the ramp's colors. Water is
      cyan where the ramp is blue, so a lake never reads as a cell. A halo
-     sets a name or a border apart from what's under it, and paper fills
-     a highway's badge. */
+     sets a name or a border apart from what's under it, paper fills a
+     badge, and the accent rings the house number a click would pick. */
   --map-water: #bfe1ee;
   --map-shore: #6ba8c7;
   --map-road: #ffffff;
@@ -148,6 +151,7 @@
   --map-label-water: #305d7e;
   --map-halo: rgba(255, 255, 255, 0.92);
   --map-paper: var(--color-paper);
+  --map-accent: var(--color-signal);
 }
 
 @layer base {
@@ -187,9 +191,16 @@
   --input: --alpha(var(--color-snow) / 14%);
   --ring: var(--color-glow);
 
-  /* Depth doesn't show on a dark background, so only the ring is kept. */
+  /* A ring draws a control's edge. A card floats over the map's bright
+     cells, where depth does show: a faint light along its top, and a deep
+     shadow under it. */
   --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
-  --shadow-panel: var(--shadow-border);
+  --shadow-raised:
+    inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(1 0 0 / 0.06),
+    0 1px 3px oklch(0 0 0 / 0.5);
+  --shadow-panel:
+    0 0 0 1px oklch(1 0 0 / 0.09), inset 0 1px 0 oklch(1 0 0 / 0.05),
+    0 16px 40px -12px oklch(0 0 0 / 0.6), 0 4px 12px -4px oklch(0 0 0 / 0.45);
 
   /* On a dark basemap the ramp brightens as more homes match, so the
      best-served places stand out. */
@@ -220,4 +231,5 @@
   --map-label-water: #81b8cf;
   --map-halo: rgba(22, 24, 28, 0.88);
   --map-paper: var(--color-night);
+  --map-accent: var(--color-glow);
 }
