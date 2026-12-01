@@ -29,8 +29,10 @@ const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
 const UP_TIERS = [0, 2, 3, 4, 5];
 const ANY_ISP = "any";
 // COSS's toggles grow to 16px text on phones, where the Technology row then
-// runs past a 375px screen; its small text fits on one line.
-const ITEM_TEXT = "text-sm";
+// runs past a 375px screen; its small text fits on one line. A chosen item
+// is filled, so the filter reads at a glance, and hovering it keeps the fill.
+const ITEM_TEXT =
+  "text-sm data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary/90 dark:data-pressed:bg-primary dark:data-pressed:hover:bg-primary/90";
 
 /** A labelled row of the filter bar; the label names the group for screen readers. */
 function Row({
