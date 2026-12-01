@@ -43,14 +43,21 @@ export function EaseHeight({
     box.style.overflow = "hidden";
     box.getBoundingClientRect();
     box.style.height = `${to}px`;
-    const settle = () => {
+    const reset = () => {
       box.style.height = "";
       box.style.overflow = "";
     };
-    box.addEventListener("transitionend", settle, { once: true });
+    // Only its own height's end settles it: its children's transitions end
+    // here too, as their events bubble up.
+    const ended = (event: TransitionEvent) => {
+      if (event.target !== box || event.propertyName !== "height") return;
+      box.removeEventListener("transitionend", ended);
+      reset();
+    };
+    box.addEventListener("transitionend", ended);
     return () => {
-      box.removeEventListener("transitionend", settle);
-      settle();
+      box.removeEventListener("transitionend", ended);
+      reset();
     };
   }, [swap]);
   return (
