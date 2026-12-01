@@ -215,8 +215,8 @@ export function FilterBar({
             labelId={id}
             isps={isps}
             area={area}
-            value={filter.isp}
-            onChange={(isp) => set({ isp })}
+            value={filter.isps[0] ?? null}
+            onChange={(isp) => set({ isps: isp ? [isp] : [] })}
           />
         )}
       </Row>

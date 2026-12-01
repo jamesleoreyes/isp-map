@@ -1,6 +1,7 @@
 import {
   DEFAULT_FILTER,
   type Filter,
+  MAX_FILTER_ISPS,
   TECH_CHOICES,
   type TechChoice,
 } from "./filter.ts";
@@ -17,7 +18,7 @@ import {
 /**
  * How a filter is written in an address: the site's own (with nuqs) and the
  * API's tile addresses. Speeds are written in Mbps so the address reads
- * plainly: `?tech=fiber,cable&down=1000&up=100&ll=1&isp=spectrum`.
+ * plainly: `?tech=fiber,cable&down=1000&up=100&ll=1&isp=att,spectrum`.
  */
 const TECH_CODES: Record<TechChoice, string> = {
   fiber: "fiber",
@@ -68,9 +69,16 @@ function readTech(value: string | null | undefined): TechChoice[] {
   return TECH_CHOICES.filter((choice) => picked.has(choice));
 }
 
+/** ISPs' slugs, each once and in order, up to the most a filter names. */
+function readIsps(value: string | null | undefined): string[] {
+  if (!value) return [];
+  const slugs = value.split(",").map((slug) => slug.trim());
+  const valid = [...new Set(slugs.filter((slug) => SLUG.test(slug)))];
+  return valid.slice(0, MAX_FILTER_ISPS).sort();
+}
+
 /** Reads a filter from an address, leniently: anything unreadable takes its default. */
 export function filterFromParams(read: Read): Filter {
-  const isp = read("isp");
   return {
     tech: readTech(read("tech")),
     down: readSpeed(
@@ -82,7 +90,7 @@ export function filterFromParams(read: Read): Filter {
     ),
     up: readSpeed(read("up"), upTier, 0, MAX_UP_TIER, DEFAULT_FILTER.up),
     lowLatency: read("ll") === "1",
-    isp: isp && SLUG.test(isp) ? isp : null,
+    isps: readIsps(read("isp")),
   };
 }
 
@@ -94,7 +102,7 @@ export function filterParams(filter: Filter): [key: string, value: string][] {
     ["down", speedParam(DOWN_THRESHOLDS, filter.down)],
     ["up", filter.up <= 0 ? "any" : speedParam(UP_THRESHOLDS, filter.up)],
     ["ll", filter.lowLatency ? "1" : "0"],
-    ["isp", filter.isp ?? ""],
+    ["isp", [...new Set(filter.isps)].sort().join(",")],
   ];
 }
 

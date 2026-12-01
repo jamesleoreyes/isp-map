@@ -38,16 +38,22 @@ export type Filter = {
   up: number;
   /** Leave out high-latency service: geostationary satellite, and DSL or fixed wireless reported so. */
   lowLatency: boolean;
-  /** One ISP's slug, or null for any ISP. */
-  isp: string | null;
+  /**
+   * The ISPs that count, by slug, in order and each once; none means every
+   * provider. A home counts if any of them meets the rest of the filter.
+   */
+  isps: string[];
 };
+
+/** The most ISPs one filter names. */
+export const MAX_FILTER_ISPS = 10;
 
 const DEFAULTS: Filter = {
   tech: ["fiber", "cable", "fixedWireless", "dsl"],
   down: 3,
   up: 3,
   lowLatency: false,
-  isp: null,
+  isps: [],
 };
 
 /** The FCC's broadband benchmark, 100/20, on the ground. */

@@ -99,13 +99,17 @@ export function createVintageCache(db: Db): VintageCache {
   };
 }
 
-/** The ISP a filter names, by id: 0 for every provider, null if the vintage has no such ISP. */
-export async function filterIspId(
+/** The ISPs a filter names, by id: none for every provider, null if the vintage lacks one. */
+export async function filterIspIds(
   vintages: VintageCache,
   schema: string,
   filter: Filter,
-): Promise<number | null> {
-  if (!filter.isp) return 0;
-  const isp = await vintages.ispBySlug(schema, filter.isp);
-  return isp ? isp.ispId : null;
+): Promise<number[] | null> {
+  const ids: number[] = [];
+  for (const slug of filter.isps) {
+    const isp = await vintages.ispBySlug(schema, slug);
+    if (!isp) return null;
+    ids.push(isp.ispId);
+  }
+  return ids;
 }

@@ -15,12 +15,17 @@ let close: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
 
 // One res-8 cell in Providence with 10 homes: 6 on fiber, 4 on DSL only.
+// Ripple Fiber (777) reaches the 6 fiber homes; Cable Co (888) reaches 2 of
+// them and 2 of the DSL homes, so the two together reach 8, not 10.
 const CELL = latLngToCell(41.8236, -71.4222, 8);
 const fiber = profileFromOffers([
   { tech: TECH.fiber, down: 1000, up: 1000, lowLatency: true },
 ]);
 const dsl = profileFromOffers([
   { tech: TECH.copper, down: 25, up: 3, lowLatency: true },
+]);
+const cable = profileFromOffers([
+  { tech: TECH.cable, down: 300, up: 20, lowLatency: true },
 ]);
 
 before(async () => {
@@ -32,10 +37,19 @@ before(async () => {
       `(${id}, 0, ${fiber}, 6)`,
       `(${id}, 0, ${dsl}, 4)`,
       `(${id}, 777, ${fiber}, 6)`,
+      `(${id}, 888, ${cable}, 4)`,
     ],
     isps: [
       `(777, 'Ripple Fiber', 'ripple-fiber', 'Ripple Fiber', 6, 1, false)`,
+      `(888, 'Cable Co', 'cable-co', 'Cable Co', 4, 2, false)`,
     ],
+    mixes: [
+      `(1, 777, ${fiber})`,
+      `(2, 777, ${fiber})`,
+      `(2, 888, ${cable})`,
+      `(3, 888, ${cable})`,
+    ],
+    cell_mixes: [`(${id}, 1, 4)`, `(${id}, 2, 2)`, `(${id}, 3, 2)`],
   });
   app = createApp({ db, webOrigins: ["http://localhost:3000"] });
 });
@@ -110,6 +124,33 @@ test("one ISP's tile counts its homes against all the cell's homes", async () =>
   assert.equal(props?.s, 60);
 });
 
+test("several ISPs' tile counts a home they share once", async () => {
+  const both = await cellIn(12, "isp=cable-co,ripple-fiber");
+  assert.deepEqual(both, { h3: CELL, s: 80, n: 10, m: 8, b: 5 });
+  const cableOnly = await cellIn(12, "isp=cable-co");
+  assert.equal(cableOnly?.m, 4);
+});
+
+test("several ISPs' hexagon panel counts a home they share once", async () => {
+  const res = await app.request(
+    `/v1/2025-06/cells/${CELL}?isp=cable-co,ripple-fiber`,
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    cell: { homes: number; matched: number };
+    isps: { isp: { slug: string }; matched: number }[];
+  };
+  assert.equal(body.cell.homes, 10);
+  assert.equal(body.cell.matched, 8);
+  assert.deepEqual(
+    body.isps.map((isp) => [isp.isp.slug, isp.matched]),
+    [
+      ["ripple-fiber", 6],
+      ["cable-co", 4],
+    ],
+  );
+});
+
 test("unknown releases, unknown ISPs and tiles off the map are refused", async () => {
   const [x, y] = tileOver(12);
   const unknownVintage = await app.request(
@@ -145,7 +186,10 @@ test("the ISPs in a view come with their homes there", async () => {
   const res = await app.request(`/v1/2025-06/area/isps?bbox=${bbox}&z=12`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get("Cache-Control") ?? "", /immutable/);
-  assert.deepEqual(await res.json(), [{ id: 777, homes: 6 }]);
+  assert.deepEqual(await res.json(), [
+    { id: 777, homes: 6 },
+    { id: 888, homes: 4 },
+  ]);
   // Zoomed far out, the same place is read at a coarser resolution.
   const wide = await app.request(`/v1/2025-06/area/isps?bbox=${bbox}&z=3`);
   assert.deepEqual(await wide.json(), []);

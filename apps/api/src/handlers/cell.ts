@@ -15,7 +15,8 @@ import {
   cellIsps,
   summarizeCell,
 } from "../lib/cell-summary.ts";
-import { filterIspId, type Namer } from "../lib/vintages.ts";
+import { filterShares } from "../lib/shares.ts";
+import { filterIspIds, type Namer } from "../lib/vintages.ts";
 
 /** A cell's providers as an answer lists them: the most matching homes first. */
 export function listCellIsps(
@@ -35,7 +36,7 @@ export function listCellIsps(
 
 /**
  * A cell of the map, for its panel: its homes, those that match the filter
- * (for the filter's ISP, as the tile shows), and every ground provider in
+ * (from the filter's ISPs, as the tile shows), and every ground provider in
  * it. A vintage never changes, so the answer is kept for good.
  */
 export async function cell(
@@ -49,12 +50,22 @@ export async function cell(
   if (!(RESOLUTIONS as readonly number[]).includes(resolution)) {
     return refusal("notFound");
   }
-  const ispId = await filterIspId(deps.vintages, vintage.schema, filter);
-  if (ispId === null) return refusal("unknownIsp");
+  const ispIds = await filterIspIds(deps.vintages, vintage.schema, filter);
+  if (ispIds === null) return refusal("unknownIsp");
 
-  const [rows, name] = await Promise.all([
+  // Several ISPs can share a home, so their homes come from the cell's mixes.
+  const [rows, name, anyOf] = await Promise.all([
     cellProfiles(deps.db, vintage.schema, params.h3),
     deps.vintages.namer(vintage.schema),
+    ispIds.length > 1
+      ? filterShares(
+          deps.db,
+          vintage.schema,
+          [BigInt(`0x${params.h3}`)],
+          ispIds,
+          filter,
+        )
+      : null,
   ]);
   const summaries = summarizeCell(rows, {
     mask: filterMask(filter),
@@ -66,7 +77,9 @@ export async function cell(
       h3: params.h3,
       resolution,
       homes: summaries.get(0)?.homes ?? 0,
-      matched: summaries.get(ispId)?.matched ?? 0,
+      matched: anyOf
+        ? (anyOf[0]?.matched ?? 0)
+        : (summaries.get(ispIds[0] ?? 0)?.matched ?? 0),
       boundary: cellToBoundary(params.h3, true) as [number, number][],
     },
     isps: listCellIsps(summaries, name, true),

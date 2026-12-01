@@ -2,6 +2,7 @@ import {
   DOWN_THRESHOLDS,
   type Filter,
   filterFromParams,
+  MAX_FILTER_ISPS,
   UP_THRESHOLDS,
 } from "@isp-map/core";
 import { z } from "zod/mini";
@@ -12,6 +13,7 @@ export const vintageId = z.string().check(z.regex(/^\d{4}-(0[1-9]|1[0-2])$/));
 export const vintageParams = z.object({ vintage: vintageId });
 
 const TECH_CODE = "(?:fiber|cable|fw|dsl|sat)";
+const SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
 
 /** The filter as tile and cell addresses write it (packages/core, filter-params.ts). */
 export const filterQuery = z.pipe(
@@ -26,8 +28,15 @@ export const filterQuery = z.pipe(
       z.enum(["any", ...UP_THRESHOLDS.slice(1).map(String)] as [string]),
     ),
     ll: z.optional(z.enum(["0", "1"])),
+    // Up to MAX_FILTER_ISPS slugs, comma-separated.
     isp: z.optional(
-      z.string().check(z.regex(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/)),
+      z
+        .string()
+        .check(
+          z.regex(
+            new RegExp(`^(?:${SLUG}(?:,${SLUG}){0,${MAX_FILTER_ISPS - 1}})?$`),
+          ),
+        ),
     ),
   }),
   z.transform(

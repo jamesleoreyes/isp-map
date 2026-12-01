@@ -6,6 +6,7 @@ import {
   filterMask,
   filterMinDown,
   filterMinUp,
+  MAX_FILTER_ISPS,
 } from "./filter.ts";
 import {
   changedFilterParams,
@@ -53,7 +54,7 @@ test("a filter survives its own address", () => {
     down: 5,
     up: 4,
     lowLatency: true,
-    isp: "google-fiber",
+    isps: ["google-fiber"],
   };
   assert.deepEqual(fromQuery(filterQuery(filter)), filter);
   assert.deepEqual(fromQuery(filterQuery({ ...DEFAULT_FILTER })), {
@@ -90,4 +91,19 @@ test("a speed between tiers snaps down to the tier below it", () => {
   assert.equal(fromQuery("down=any").down, 1);
   assert.equal(fromQuery("up=any").up, 0);
   assert.equal(fromQuery("up=50").up, 3);
+});
+
+test("several ISPs are written once each, in order, and read back so", () => {
+  const filter: Filter = {
+    ...DEFAULT_FILTER,
+    isps: ["spectrum", "att", "spectrum"],
+  };
+  assert.match(filterQuery(filter), /&isp=att%2Cspectrum$/);
+  assert.deepEqual(fromQuery(filterQuery(filter)).isps, ["att", "spectrum"]);
+  assert.deepEqual(fromQuery("isp=spectrum,Bad Slug,att,att").isps, [
+    "att",
+    "spectrum",
+  ]);
+  const many = Array.from({ length: 14 }, (_, i) => `isp-${i + 10}`);
+  assert.equal(fromQuery(`isp=${many.join(",")}`).isps.length, MAX_FILTER_ISPS);
 });

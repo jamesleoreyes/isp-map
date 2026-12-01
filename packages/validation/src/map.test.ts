@@ -18,7 +18,7 @@ test("a filter the site writes is read back as the same filter", () => {
     down: 5,
     up: 4,
     lowLatency: true,
-    isp: "google-fiber",
+    isps: ["att", "google-fiber"],
   };
   const read = readQuery(writeFilter(filter));
   assert.equal(read.success, true);
@@ -33,6 +33,9 @@ test("a filter the site would never write is refused", () => {
   assert.equal(readQuery("down=300").success, false);
   assert.equal(readQuery("tech=fiber,wifi").success, false);
   assert.equal(readQuery("isp=Bad Slug").success, false);
+  assert.equal(readQuery("isp=att,,spectrum").success, false);
+  const many = Array.from({ length: 11 }, (_, i) => `isp-${i}`).join(",");
+  assert.equal(readQuery(`isp=${many}`).success, false);
   assert.equal(readQuery("ll=yes").success, false);
 });
 

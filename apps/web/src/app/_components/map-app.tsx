@@ -112,7 +112,7 @@ function useRelease(filter: Filter) {
     ...ispsQuery(vintage?.id ?? ""),
     enabled: !!vintage,
   });
-  const isp = isps.data?.find((item) => item.slug === filter.isp);
+  const isp = isps.data?.find((item) => item.slug === filter.isps[0]);
   return { meta, vintage, isps, isp };
 }
 
