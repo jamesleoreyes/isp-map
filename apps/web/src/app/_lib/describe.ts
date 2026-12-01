@@ -26,29 +26,47 @@ function techPhrase(filter: Filter): string {
   return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 }
 
+/** The picked ISPs as a list: "Spectrum or AT&T", and after three, "Spectrum, AT&T or 3 more". */
+export function ispsPhrase(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length <= 3) {
+    return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+  }
+  return `${names.slice(0, 2).join(", ")} or ${names.length - 2} more`;
+}
+
 /** What the filter asks of a home: "can get 100/20+ over fiber or cable". */
-export function filterPhrase(filter: Filter, ispName?: string): string {
+export function filterPhrase(
+  filter: Filter,
+  ispNames: readonly string[] = [],
+): string {
   const parts = [
     `can get ${speedPhrase(filter)}`,
     `over ${techPhrase(filter)}`,
   ];
-  if (ispName) parts.push(`from ${ispName}`);
+  if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");
 }
 
 /** The legend's title: the filter as a sentence. */
-export function describeFilter(filter: Filter, ispName?: string): string {
-  return `Homes that ${filterPhrase(filter, ispName)}`;
+export function describeFilter(
+  filter: Filter,
+  ispNames: readonly string[] = [],
+): string {
+  return `Homes that ${filterPhrase(filter, ispNames)}`;
 }
 
 /** The legend's title when the map is colored by speed: "The fastest download over fiber or cable". */
-export function describeBest(filter: Filter, ispName?: string): string {
+export function describeBest(
+  filter: Filter,
+  ispNames: readonly string[] = [],
+): string {
   const parts = [`The fastest download over ${techPhrase(filter)}`];
   if (filter.up > 1) {
     parts.push(`with ${tierLabel(UP_THRESHOLDS, filter.up)}+ up`);
   }
-  if (ispName) parts.push(`from ${ispName}`);
+  if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");
 }
@@ -56,12 +74,13 @@ export function describeBest(filter: Filter, ispName?: string): string {
 /** The filter in a line, for a narrow screen's filter button: "100/20+ · fiber or cable". */
 export function filterSummary(
   filter: Filter,
-  ispName?: string,
+  ispNames: readonly string[] = [],
   colorBy: "share" | "best" = "share",
 ): string {
   const lead = colorBy === "best" ? "Best speed" : speedPhrase(filter);
   const parts = [lead, techPhrase(filter)];
-  if (ispName) parts.push(ispName);
+  const [first, ...rest] = ispNames;
+  if (first) parts.push(rest.length > 0 ? `${first} +${rest.length}` : first);
   if (filter.lowLatency) parts.push("low latency");
   return parts.join(" · ");
 }

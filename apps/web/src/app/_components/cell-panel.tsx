@@ -9,18 +9,18 @@ import { CellIspRow, FinePrint, Loading, PanelShell } from "./panel-parts";
 function CellDetails({
   answer,
   filter,
-  ispName,
+  ispNames,
 }: {
   answer: CellAnswer;
   filter: Filter;
-  ispName?: string;
+  ispNames: readonly string[];
 }) {
   const { cell, isps } = answer;
   return (
     <>
       <p className="text-sm">
         {percent(cell.matched, cell.homes)} of these homes{" "}
-        {filterPhrase(filter, ispName)}.
+        {filterPhrase(filter, ispNames)}.
       </p>
       {isps.length > 0 ? (
         <ul className="divide-y">
@@ -51,14 +51,14 @@ export function CellPanel({
   answer,
   failed,
   filter,
-  ispName,
+  ispNames,
   asOf,
   onClose,
 }: {
   answer: CellAnswer | undefined;
   failed: boolean;
   filter: Filter;
-  ispName?: string;
+  ispNames: readonly string[];
   asOf?: string;
   onClose: () => void;
 }) {
@@ -68,7 +68,7 @@ export function CellPanel({
   return (
     <PanelShell title="This area" detail={detail} onClose={onClose}>
       {answer ? (
-        <CellDetails answer={answer} filter={filter} ispName={ispName} />
+        <CellDetails answer={answer} filter={filter} ispNames={ispNames} />
       ) : failed ? (
         <p className="text-sm">This area couldn't be loaded right now.</p>
       ) : (

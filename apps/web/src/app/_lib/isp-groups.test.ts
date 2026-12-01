@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IspsAnswer } from "@isp-map/validation";
-import { ANY_ISP, pickerGroups } from "./isp-groups.ts";
+import { pickerGroups } from "./isp-groups.ts";
 
 const isp = (id: number, name: string, isSatellite = false) => ({
   id,
@@ -27,23 +27,21 @@ test("the picker puts who serves the view first, then the rest, then satellite",
   assert.deepEqual(
     groups.map((group) => [group.label, group.items.map((item) => item.name)]),
     [
-      [undefined, ["Any provider"]],
       ["In this area", ["Lumos"]],
       ["Every other provider", ["Spectrum", "Ripple"]],
       ["Satellite", ["Starlink"]],
     ],
   );
-  assert.equal(groups[1]?.items[0]?.detail, "1,200 homes in view");
-  assert.equal(groups[3]?.items[0]?.satellite, true);
+  assert.equal(groups[0]?.items[0]?.detail, "1,200 homes in view");
+  assert.equal(groups[2]?.items[0]?.satellite, true);
 });
 
 test("with nobody in view, every ground provider is one group", () => {
   const groups = pickerGroups(ISPS, []);
   assert.deepEqual(
     groups.map((group) => group.label),
-    [undefined, "Every provider", "Satellite"],
+    ["Every provider", "Satellite"],
   );
-  assert.equal(groups[0]?.items[0], ANY_ISP);
 });
 
 test("two providers that share a name are told apart by their homes", () => {
@@ -51,7 +49,7 @@ test("two providers that share a name are told apart by their homes", () => {
     { ...isp(5, "Star Communications"), slug: "star-5", homes: 26087 },
     { ...isp(6, "Star Communications"), slug: "star-6", homes: 10588 },
   ];
-  const others = pickerGroups([...ISPS, ...twins], [])[1]?.items ?? [];
+  const others = pickerGroups([...ISPS, ...twins], [])[0]?.items ?? [];
   assert.deepEqual(
     others
       .filter((item) => item.name === "Star Communications")

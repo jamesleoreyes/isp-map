@@ -1,25 +1,24 @@
 "use client";
 
+import { MAX_FILTER_ISPS } from "@isp-map/core";
 import {
   Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxGroup,
   ComboboxGroupLabel,
-  ComboboxInput,
   ComboboxItem,
   ComboboxList,
   ComboboxPopup,
   ComboboxSeparator,
+  ComboboxValue,
 } from "@isp-map/ui/components/combobox";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
-import { Fragment, useMemo, useState } from "react";
-import {
-  ANY_ISP,
-  type IspGroup,
-  type IspItem,
-  pickerGroups,
-} from "../_lib/isp-groups";
+import { Fragment, useMemo } from "react";
+import { type IspGroup, type IspItem, pickerGroups } from "../_lib/isp-groups";
 
 function IspRow({ item }: { item: IspItem }) {
   return (
@@ -36,10 +35,39 @@ function IspRow({ item }: { item: IspItem }) {
   );
 }
 
+/** The picked providers as chips, then the field that searches for more. */
+function PickedChips({ labelId }: { labelId: string }) {
+  return (
+    <ComboboxChips>
+      <ComboboxValue>
+        {(picked: IspItem[]) => (
+          <>
+            {picked.map((item) => (
+              <ComboboxChip
+                key={item.slug}
+                aria-label={item.name}
+                removeProps={{ "aria-label": `Remove ${item.name}` }}
+              >
+                {item.name}
+              </ComboboxChip>
+            ))}
+            <ComboboxChipsInput
+              aria-labelledby={labelId}
+              placeholder={picked.length > 0 ? "Add another" : "Any provider"}
+              size="sm"
+            />
+          </>
+        )}
+      </ComboboxValue>
+    </ComboboxChips>
+  );
+}
+
 /**
- * One provider at a time, or any, searched by name. Who serves the map's
- * view comes first; satellite providers are listed but can't be picked,
- * since they report nearly everywhere and have no layer of their own.
+ * Providers picked as chips, searched by name, as many as a filter names;
+ * none picked is any provider. Who serves the map's view comes first.
+ * Satellite providers are listed but can't be picked, since they report
+ * nearly everywhere and have no layer of their own.
  */
 export function IspPicker({
   labelId,
@@ -51,41 +79,29 @@ export function IspPicker({
   labelId: string;
   isps: IspsAnswer;
   area: AreaIspsAnswer;
-  value: string | null;
-  onChange: (slug: string | null) => void;
+  value: readonly string[];
+  onChange: (slugs: string[]) => void;
 }) {
   const groups = useMemo(() => pickerGroups(isps, area), [isps, area]);
-  const picked = useMemo(
-    () =>
-      groups.flatMap((group) => group.items).find((i) => i.slug === value) ??
-      ANY_ISP,
-    [groups, value],
-  );
-  // Open, the field is for searching, so it starts empty; closed, it names the pick.
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const picked = useMemo(() => {
+    const items = groups.flatMap((group) => group.items);
+    const bySlug = new Map(items.map((item) => [item.slug, item]));
+    return value.flatMap((slug) => bySlug.get(slug) ?? []);
+  }, [groups, value]);
   return (
     <Combobox
+      multiple
+      // While searching, the first match is highlighted, so Enter picks it.
+      autoHighlight
       items={groups}
       value={picked}
-      onValueChange={(item: IspItem | null) => onChange(item?.slug ?? null)}
-      open={open}
-      onOpenChange={(next: boolean) => {
-        setOpen(next);
-        setQuery("");
-      }}
-      inputValue={open ? query : picked.name}
-      onInputValueChange={(next: string) => {
-        if (open) setQuery(next);
-      }}
+      onValueChange={(next: IspItem[]) =>
+        onChange(next.slice(0, MAX_FILTER_ISPS).map((item) => item.slug))
+      }
       itemToStringLabel={(item: IspItem) => item.name}
       isItemEqualToValue={(a: IspItem, b: IspItem) => a.slug === b.slug}
     >
-      <ComboboxInput
-        aria-labelledby={labelId}
-        placeholder="Search providers"
-        size="sm"
-      />
+      <PickedChips labelId={labelId} />
       <ComboboxPopup>
         <ComboboxEmpty>No provider by that name.</ComboboxEmpty>
         <ComboboxList>
@@ -96,9 +112,7 @@ export function IspPicker({
                   <ComboboxGroupLabel>{group.label}</ComboboxGroupLabel>
                 )}
                 <ComboboxCollection>
-                  {(item: IspItem) => (
-                    <IspRow key={item.slug ?? "any"} item={item} />
-                  )}
+                  {(item: IspItem) => <IspRow key={item.slug} item={item} />}
                 </ComboboxCollection>
               </ComboboxGroup>
               {index < groups.length - 1 && <ComboboxSeparator />}

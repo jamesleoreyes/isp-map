@@ -57,7 +57,7 @@ function SearchCard({
   onChange,
   isps,
   area,
-  ispName,
+  ispNames,
   colorBy,
   onColorBy,
 }: {
@@ -67,7 +67,7 @@ function SearchCard({
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
   area: AreaIspsAnswer;
-  ispName?: string;
+  ispNames: readonly string[];
   colorBy: ColorBy;
   onColorBy: (next: ColorBy) => void;
 }) {
@@ -95,7 +95,7 @@ function SearchCard({
           onChange={onChange}
           isps={isps}
           area={area}
-          ispName={ispName}
+          ispNames={ispNames}
           colorBy={colorBy}
           onColorBy={onColorBy}
         />
@@ -104,7 +104,7 @@ function SearchCard({
   );
 }
 
-/** The live release, its ISPs, and the one the filter names. */
+/** The live release, its ISPs, and the names of those the filter picks. */
 function useRelease(filter: Filter) {
   const meta = useQuery(metaQuery);
   const vintage = meta.data?.vintage;
@@ -112,8 +112,9 @@ function useRelease(filter: Filter) {
     ...ispsQuery(vintage?.id ?? ""),
     enabled: !!vintage,
   });
-  const isp = isps.data?.find((item) => item.slug === filter.isps[0]);
-  return { meta, vintage, isps, isp };
+  const bySlug = new Map(isps.data?.map((isp) => [isp.slug, isp.name]));
+  const ispNames = filter.isps.flatMap((slug) => bySlug.get(slug) ?? []);
+  return { meta, vintage, isps, ispNames };
 }
 
 /** Where the map is centered, which the search ranks places near. */
@@ -137,16 +138,16 @@ function MissingToken() {
 /** The legend, titled with the filter: across the foot of a narrow screen, at the corner of a wide one. */
 function LegendCard({
   filter,
-  ispName,
+  ispNames,
   ...props
 }: Omit<ComponentProps<typeof Legend>, "title"> & {
   filter: Filter;
-  ispName?: string;
+  ispNames: readonly string[];
 }) {
   const title =
     props.coloring.by === "best"
-      ? describeBest(filter, ispName)
-      : describeFilter(filter, ispName);
+      ? describeBest(filter, ispNames)
+      : describeFilter(filter, ispNames);
   return (
     <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
       <Legend title={title} {...props} />
@@ -226,7 +227,7 @@ function MapView({ app }: { app: App }) {
 /** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
 export function MapApp() {
   const app = useMapApp();
-  const { filter, vintage, isp } = app;
+  const { filter, vintage, ispNames } = app;
   if (!MAPBOX_TOKEN) return <MissingToken />;
   return (
     <>
@@ -238,13 +239,13 @@ export function MapApp() {
         onChange={app.setFilter}
         isps={app.isps.data ?? []}
         area={app.area.data ?? []}
-        ispName={isp?.name}
+        ispNames={ispNames}
         colorBy={app.colorBy}
         onColorBy={app.setColorBy}
       />
       <LegendCard
         filter={filter}
-        ispName={isp?.name}
+        ispNames={ispNames}
         coloring={app.coloring}
         asOf={vintage?.asOf}
         hovered={app.hovered}
@@ -254,7 +255,7 @@ export function MapApp() {
           vintage={vintage.id}
           asOf={vintage.asOf}
           filter={filter}
-          ispName={isp?.name}
+          ispNames={ispNames}
           picked={app.picked}
         />
       )}

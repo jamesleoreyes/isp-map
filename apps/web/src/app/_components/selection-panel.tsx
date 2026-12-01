@@ -41,7 +41,7 @@ type PanelProps = {
   vintage: string;
   asOf: string;
   filter: Filter;
-  ispName?: string;
+  ispNames: readonly string[];
   picked: Picked;
 };
 
@@ -51,7 +51,7 @@ function SelectionBody({
   vintage,
   asOf,
   filter,
-  ispName,
+  ispNames,
   picked,
 }: PanelProps & { shown: Shown }) {
   const { selection, answer } = shown;
@@ -69,7 +69,7 @@ function SelectionBody({
       answer={answer}
       failed={picked.cell.isError}
       filter={filter}
-      ispName={ispName}
+      ispNames={ispNames}
       asOf={asOf}
       onClose={picked.close}
     />

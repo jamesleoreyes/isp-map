@@ -2,15 +2,13 @@ import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 
 /** One choice in the ISP picker. Satellite providers report nearly everywhere, so they have no layer to pick. */
 export type IspItem = {
-  slug: string | null;
+  slug: string;
   name: string;
   detail?: string;
   satellite?: boolean;
 };
 
 export type IspGroup = { value: string; label?: string; items: IspItem[] };
-
-export const ANY_ISP: IspItem = { slug: null, name: "Any provider" };
 
 const NEARBY = 6;
 const COUNT = new Intl.NumberFormat("en-US");
@@ -30,7 +28,7 @@ function nearbyItems(byId: Map<number, Isp>, area: AreaIspsAnswer): IspItem[] {
 }
 
 /** Every other ground ISP. Two that share a name are told apart by their homes. */
-function otherItems(isps: IspsAnswer, shown: Set<string | null>): IspItem[] {
+function otherItems(isps: IspsAnswer, shown: Set<string>): IspItem[] {
   const named = new Map<string, number>();
   for (const isp of isps) named.set(isp.name, (named.get(isp.name) ?? 0) + 1);
   return isps
@@ -47,8 +45,9 @@ function otherItems(isps: IspsAnswer, shown: Set<string | null>): IspItem[] {
 }
 
 /**
- * The picker's groups: any provider; who serves the map's view; every other
- * ground ISP; and satellite, which is listed but can't be picked.
+ * The picker's groups: who serves the map's view; every other ground ISP;
+ * and satellite, which is listed but can't be picked. Picking none is any
+ * provider.
  */
 export function pickerGroups(
   isps: IspsAnswer,
@@ -65,7 +64,6 @@ export function pickerGroups(
       satellite: true,
     }));
   const groups: IspGroup[] = [
-    { value: "any", items: [ANY_ISP] },
     { value: "nearby", label: "In this area", items: nearby },
     {
       value: "others",

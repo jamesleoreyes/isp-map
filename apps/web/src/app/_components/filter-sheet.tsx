@@ -29,7 +29,7 @@ export function FilterSheet({
   onChange,
   isps,
   area,
-  ispName,
+  ispNames,
   colorBy,
   onColorBy,
 }: {
@@ -37,15 +37,15 @@ export function FilterSheet({
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
   area: AreaIspsAnswer;
-  ispName?: string;
+  ispNames: readonly string[];
   colorBy: ColorBy;
   onColorBy: (next: ColorBy) => void;
 }) {
-  const summary = filterSummary(filter, ispName, colorBy);
+  const summary = filterSummary(filter, ispNames, colorBy);
   const sentence =
     colorBy === "best"
-      ? describeBest(filter, ispName)
-      : describeFilter(filter, ispName);
+      ? describeBest(filter, ispNames)
+      : describeFilter(filter, ispNames);
   return (
     <Drawer>
       <DrawerTrigger
