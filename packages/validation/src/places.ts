@@ -30,8 +30,9 @@ const group = z.enum(GROUPS);
 
 /**
  * What a provider offers over one group in a cell, as tiers: the best
- * download and upload any of its homes there reach. High-latency service is
- * kept apart, as the FCC reports it.
+ * download and upload any of its homes there reach, which can come from
+ * different homes. High-latency service is kept apart, as the FCC reports
+ * it.
  */
 const tierOffer = z.object({
   group,
@@ -40,6 +41,14 @@ const tierOffer = z.object({
   up: z.number(),
   /** The cell's homes it offers this to. */
   homes: z.number(),
+  /**
+   * The fastest tiers some of those homes reach together, download first,
+   * and how many homes reach them. A cell's answer is kept for good, so
+   * one from before this was counted has none.
+   */
+  fastest: z.optional(
+    z.object({ down: z.number(), up: z.number(), homes: z.number() }),
+  ),
 });
 
 /** A ground provider in a cell, from the cell's profile counts. */
