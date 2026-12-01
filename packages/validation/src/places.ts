@@ -86,6 +86,19 @@ export const satelliteOffer = z.object({
 
 export type SatelliteOffer = z.infer<typeof satelliteOffer>;
 
+/** A state's satellite offers: /v1/2025-06/satellite/NC, by its USPS code. */
+export const satelliteParams = z.object({
+  vintage: vintageId,
+  state: z.string().check(z.regex(/^[A-Z]{2}$/)),
+});
+
+export type SatelliteParams = z.infer<typeof satelliteParams>;
+
+/** What /v1/{vintage}/satellite/{state} answers: each provider's offers there, the widest first. */
+export const satelliteAnswer = z.array(satelliteOffer);
+
+export type SatelliteAnswer = z.infer<typeof satelliteAnswer>;
+
 /**
  * What the offers at a place are for. "blockCell": the homes of its census
  * block inside its cell, the finest the FCC's files go. "block": its whole
