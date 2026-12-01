@@ -16,6 +16,11 @@ export type LabeledPlan = {
   up: number;
   /** The label's monthly price, in US dollars. */
   monthly: number;
+  /**
+   * When the provider's labels list the plan at several prices, by an area
+   * they don't name: the highest. The monthly price is then the lowest.
+   */
+  upTo?: number;
   /** When that price is introductory: for how many months, and the price after. */
   intro?: { months: number; after: number };
 };

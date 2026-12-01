@@ -7,6 +7,7 @@ const labeledPlan = z.object({
   down: z.number(),
   up: z.number(),
   monthly: z.number(),
+  upTo: z.optional(z.number()),
   intro: z.optional(z.object({ months: z.number(), after: z.number() })),
 });
 
