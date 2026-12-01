@@ -87,6 +87,35 @@ export async function searchPlaces(
   return z.parse(answer, await res.json()).features.map(suggestionOf);
 }
 
+const REVERSE_URL = "https://api.mapbox.com/search/geocode/v6/reverse";
+
+/**
+ * What Mapbox's geocoder places at a point: the address nearest a home
+ * someone picked on the map, or the postcode a hexagon's middle is in,
+ * which names its state. The point goes to Mapbox and nowhere else, and
+ * what comes back stays in the page's memory, as a search's does.
+ */
+export async function placeAt(
+  point: { lng: number; lat: number },
+  type: "address" | "postcode",
+  signal?: AbortSignal,
+): Promise<Suggestion | null> {
+  const params = new URLSearchParams({
+    longitude: point.lng.toFixed(6),
+    latitude: point.lat.toFixed(6),
+    access_token: MAPBOX_TOKEN,
+    country: "us",
+    types: type,
+    limit: "1",
+    language: "en",
+  });
+  const res = await fetch(`${REVERSE_URL}?${params}`, { signal });
+  if (!res.ok)
+    throw new Error(`Mapbox reverse geocoding answered ${res.status}`);
+  const found = z.parse(answer, await res.json()).features[0];
+  return found ? suggestionOf(found) : null;
+}
+
 /** A picked suggestion, as the search box shows it. */
 export function suggestionLabel(place: Suggestion): string {
   return place.detail ? `${place.name}, ${place.detail}` : place.name;

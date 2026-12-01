@@ -1,7 +1,5 @@
 "use client";
 
-import { GROUP_LABELS, type Group } from "@isp-map/core";
-import { Badge } from "@isp-map/ui/components/badge";
 import { Button } from "@isp-map/ui/components/button";
 import {
   Collapsible,
@@ -9,20 +7,9 @@ import {
   CollapsibleTrigger,
 } from "@isp-map/ui/components/collapsible";
 import { Spinner } from "@isp-map/ui/components/spinner";
-import type { CellIsp, PlaceOffer, SatelliteOffer } from "@isp-map/validation";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { asOfDate } from "../_lib/describe";
-import {
-  homesWord,
-  offerSpeed,
-  percent,
-  reach,
-  tierPair,
-} from "../_lib/offers";
-import type { Quote } from "../_lib/prices";
-import { PriceLine } from "./price-line";
-import { ProviderMark } from "./provider-mark";
 
 /**
  * A panel's frame: its heading, a close button, and what it shows, which
@@ -100,138 +87,6 @@ export function FinePrint({ asOf }: { asOf?: string }) {
       Prices are from each provider&apos;s broadband label and can vary by
       address. Check with a provider before you sign up.
     </p>
-  );
-}
-
-function groupLabel(group: Group | null): string {
-  return group ? GROUP_LABELS[group] : "Other";
-}
-
-/** A row the filter doesn't reach is dimmed, and says so to a screen reader. */
-function Row({ meets, children }: { meets: boolean; children: ReactNode }) {
-  return (
-    <li
-      className={
-        meets
-          ? "flex flex-col gap-1 py-2"
-          : "flex flex-col gap-1 py-2 opacity-55"
-      }
-    >
-      {children}
-      {!meets && <span className="sr-only">Doesn't meet your filter.</span>}
-    </li>
-  );
-}
-
-/** A provider's mark and name, with a number beside it. */
-function NameLine({
-  isp,
-  aside,
-}: {
-  isp: { id: number; name: string };
-  aside: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2">
-        <ProviderMark isp={isp} />
-        <span className="font-medium">{isp.name}</span>
-      </span>
-      <span className="shrink-0 text-sm tabular-nums">{aside}</span>
-    </div>
-  );
-}
-
-/** One provider's offer at a place: its speeds, and how many of the place's homes it's for. */
-export function OfferRow({
-  offer,
-  of,
-  meets,
-  quote,
-}: {
-  offer: PlaceOffer;
-  of: number;
-  meets: boolean;
-  quote: Quote | null;
-}) {
-  return (
-    <Row meets={meets}>
-      <NameLine
-        isp={offer.isp}
-        aside={offerSpeed(offer.maxDown, offer.maxUp)}
-      />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 ps-7 text-muted-foreground text-xs">
-        <Badge variant="outline">{groupLabel(offer.group)}</Badge>
-        {!offer.lowLatency && <span>High latency</span>}
-        <span>{reach(offer.homes, of)}</span>
-      </div>
-      {quote && <PriceLine quote={quote} name={offer.isp.name} />}
-    </Row>
-  );
-}
-
-/** A provider in a cell: what it offers there as tiers, and how many homes. */
-export function CellIspRow({
-  isp,
-  of,
-  meets,
-  quote,
-}: {
-  isp: CellIsp;
-  of: number | null;
-  meets: boolean;
-  quote: Quote | null;
-}) {
-  const homes = of
-    ? `${percent(isp.homes, of)} of homes`
-    : homesWord(isp.homes);
-  return (
-    <Row meets={meets}>
-      <NameLine isp={isp.isp} aside={homes} />
-      <ul className="flex flex-col gap-0.5 ps-7 text-muted-foreground text-xs">
-        {isp.offers.map((offer) => (
-          <li
-            key={`${offer.group}-${offer.lowLatency}`}
-            className="flex justify-between gap-3"
-          >
-            <span>
-              {GROUP_LABELS[offer.group]}
-              {offer.lowLatency ? "" : ", high latency"}
-            </span>
-            <span className="tabular-nums">
-              {tierPair(offer.down, offer.up)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {quote && <PriceLine quote={quote} name={isp.isp.name} />}
-    </Row>
-  );
-}
-
-/** A satellite offer across the place's state. */
-export function SatelliteRow({
-  offer,
-  meets,
-  quote,
-}: {
-  offer: SatelliteOffer;
-  meets: boolean;
-  quote: Quote | null;
-}) {
-  return (
-    <Row meets={meets}>
-      <NameLine
-        isp={offer.isp}
-        aside={offerSpeed(offer.maxDown, offer.maxUp)}
-      />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 ps-7 text-muted-foreground text-xs">
-        <Badge variant="outline">{groupLabel(offer.group)}</Badge>
-        {!offer.lowLatency && <span>High latency</span>}
-        <span>Reported for {percent(offer.share, 1)} of the state's homes</span>
-      </div>
-      {quote && <PriceLine quote={quote} name={offer.isp.name} />}
-    </Row>
   );
 }
 

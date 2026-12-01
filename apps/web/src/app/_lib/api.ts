@@ -13,6 +13,8 @@ import {
   metaAnswer,
   type PricesAnswer,
   pricesAnswer,
+  type SatelliteAnswer,
+  satelliteAnswer,
 } from "@isp-map/validation";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { z } from "zod/mini";
@@ -89,6 +91,13 @@ export const cellQuery = (vintage: string, h3: string, filter: Filter) =>
     queryKey: ["cell", vintage, h3, filterQuery(filter)],
     queryFn: () =>
       read(`/v1/${vintage}/cells/${h3}?${filterQuery(filter)}`, cellAnswer),
+  });
+
+/** What each satellite provider reports across a state, for a hexagon's panel. */
+export const satelliteQuery = (vintage: string, state: string) =>
+  queryOptions<SatelliteAnswer>({
+    queryKey: ["satellite", vintage, state],
+    queryFn: () => read(`/v1/${vintage}/satellite/${state}`, satelliteAnswer),
   });
 
 /**

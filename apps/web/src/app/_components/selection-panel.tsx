@@ -66,6 +66,7 @@ function SelectionBody({
     />
   ) : (
     <CellPanel
+      vintage={vintage}
       answer={answer}
       stale={picked.cell.isPlaceholderData}
       failed={picked.cell.isError}

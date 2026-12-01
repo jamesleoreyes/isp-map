@@ -12,7 +12,12 @@ import { missOf, type Quote, quoteFor, withinLimit } from "../_lib/prices";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { usePrices } from "../_lib/use-prices";
 import { FilterSplit } from "./filter-split";
-import { CellIspRow, OfferRow, SatelliteRow } from "./panel-parts";
+import {
+  CellIspRow,
+  fastestFirst,
+  OfferRow,
+  SatelliteRow,
+} from "./provider-rows";
 
 /**
  * How each list reads a provider's price: its quote in the groups it
@@ -40,10 +45,17 @@ function usePricing<T>(
 type ListProps = { filter: Filter; byPrice?: boolean };
 
 const cellGroups = (isp: CellIsp) => isp.offers.map((offer) => offer.group);
+
+/** A hexagon's providers the fastest first, as an address's offers come: by their fastest offer's tiers. */
+function fastest(isp: CellIsp): number {
+  const best = fastestFirst(isp.offers)[0];
+  return best ? -(best.down * 10 + best.up) : 0;
+}
+
 const offerGroups = (offer: { group: Group | null }) =>
   offer.group ? [offer.group] : [];
 
-/** A cell's providers: those that meet the filter, then those that don't. */
+/** A cell's providers, the fastest first: those that meet the filter, then those that don't. */
 export function CellIspList({
   isps,
   of,
@@ -61,7 +73,7 @@ export function CellIspList({
       items={isps}
       filter={filter}
       limit={limit}
-      rank={rank}
+      rank={rank ?? fastest}
       missOf={(isp) =>
         missOf(
           cellIspMeets(isp, filter),

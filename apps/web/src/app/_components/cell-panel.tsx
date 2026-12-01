@@ -1,60 +1,64 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
-import type { CellAnswer } from "@isp-map/validation";
+import type { CellAnswer, SatelliteOffer } from "@isp-map/validation";
 import { useState } from "react";
 import { filterPhrase } from "../_lib/describe";
 import { cellArea, homesWord, percent } from "../_lib/offers";
-import { FinePrint, Loading, PanelShell } from "./panel-parts";
-import { CellIspList } from "./provider-lists";
+import { useCellSatellite } from "../_lib/use-cell-satellite";
+import { FinePrint, Loading, PanelShell, Section } from "./panel-parts";
+import { CellIspList, SatelliteList } from "./provider-lists";
 import { SortToggle } from "./sort-toggle";
 
+/**
+ * A hexagon's homes and providers, laid out as an address's are: what
+ * share of its homes the filter reaches, its ground providers the fastest
+ * first, then the satellite offers of its state.
+ */
 function CellDetails({
   answer,
+  satellite,
   filter,
   ispNames,
 }: {
   answer: CellAnswer;
+  satellite: readonly SatelliteOffer[];
   filter: Filter;
   ispNames: readonly string[];
 }) {
   const { cell, isps } = answer;
   const [byPrice, setByPrice] = useState(false);
+  const lists = { filter, byPrice };
   return (
     <>
       <p className="text-sm">
-        {percent(cell.matched, cell.homes)} of these homes{" "}
-        {filterPhrase(filter, ispNames)}.
+        <span className="font-semibold tabular-nums">
+          {percent(cell.matched, cell.homes)}
+        </span>{" "}
+        of these homes {filterPhrase(filter, ispNames)}.
       </p>
-      {isps.length > 1 && (
-        <SortToggle
-          first="Most homes"
-          byPrice={byPrice}
-          onChange={setByPrice}
-        />
+      {isps.length + satellite.length > 1 && (
+        <SortToggle first="Fastest" byPrice={byPrice} onChange={setByPrice} />
       )}
       {isps.length > 0 ? (
-        <CellIspList
-          isps={isps}
-          of={cell.homes}
-          filter={filter}
-          byPrice={byPrice}
-        />
+        <CellIspList isps={isps} of={cell.homes} {...lists} />
       ) : (
         <p className="text-muted-foreground text-sm">
           No ground provider reports service here.
         </p>
       )}
-      <p className="text-muted-foreground text-xs">
-        Satellite is reported nearly everywhere. Search for an address to see
-        its offers.
-      </p>
+      {satellite.length > 0 && (
+        <Section title="Satellite" count={satellite.length}>
+          <SatelliteList offers={satellite} {...lists} />
+        </Section>
+      )}
     </>
   );
 }
 
-/** A hexagon someone clicked: its homes, and every ground provider in it. */
+/** A hexagon someone clicked: its homes, every ground provider in it, and its state's satellite offers. */
 export function CellPanel({
+  vintage,
   answer,
   stale,
   failed,
@@ -63,6 +67,7 @@ export function CellPanel({
   asOf,
   onClose,
 }: {
+  vintage: string;
   answer: CellAnswer | undefined;
   /** Whether the answer is the last one, kept on screen while the new one loads. */
   stale: boolean;
@@ -72,6 +77,7 @@ export function CellPanel({
   asOf?: string;
   onClose: () => void;
 }) {
+  const satellite = useCellSatellite(vintage, answer?.cell);
   const detail = answer
     ? `${homesWord(answer.cell.homes)} in ${cellArea(answer.cell.resolution)}`
     : undefined;
@@ -89,7 +95,12 @@ export function CellPanel({
           data-stale={stale || undefined}
           className="flex flex-col gap-3 transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150"
         >
-          <CellDetails answer={answer} filter={filter} ispNames={ispNames} />
+          <CellDetails
+            answer={answer}
+            satellite={satellite.data ?? []}
+            filter={filter}
+            ispNames={ispNames}
+          />
         </div>
       ) : failed ? (
         <p className="text-sm">This area couldn't be loaded right now.</p>
