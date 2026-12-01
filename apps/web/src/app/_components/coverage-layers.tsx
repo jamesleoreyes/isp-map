@@ -13,15 +13,33 @@ import {
 import { type Coloring, fillColor, type MapColors } from "../_lib/map-colors";
 
 const IS_HOVERED = ["boolean", ["feature-state", "hover"], false];
+
+// A cell is outlined from a town's zoom, and strongly under the pointer.
+// Zoom may only be the input of a top-level interpolate, so the hover test
+// goes inside each stop.
+const OUTLINE_WIDTH = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  8,
+  ["case", IS_HOVERED, 2, 0],
+  10,
+  ["case", IS_HOVERED, 2.2, 0],
+  12,
+  ["case", IS_HOVERED, 2.5, 0.5],
+];
+
 // A copy goes on show only once its tiles are in, so it appears at once
 // rather than fading in over the one it replaces.
 const AT_ONCE = { duration: 0, delay: 0 };
 
 /**
  * One copy of the coverage cells: filled by share, outlined at street
- * zooms, and outlined strongly under the pointer. A copy loading out of
- * sight is drawn fully transparent, which still has Mapbox load its tiles;
- * an idle one is hidden, which stops it loading any.
+ * zooms, and outlined strongly under the pointer. The fill isn't smoothed
+ * at its edges, so neighbors meet without a pale seam, and nothing marks
+ * where one cell ends until the map is close enough to pick one. A copy
+ * loading out of sight is drawn fully transparent, which still has Mapbox
+ * load its tiles; an idle one is hidden, which stops it loading any.
  */
 function CoverageCopy({
   copy,
@@ -56,6 +74,7 @@ function CoverageCopy({
         beforeId={beforeId}
         layout={{ visibility: state === "idle" ? "none" : "visible" }}
         paint={{
+          "fill-antialias": false,
           "fill-color": fillColor(colors, coloring) as never,
           "fill-opacity": shown
             ? ["interpolate", ["linear"], ["zoom"], 4, 0.85, 12, 0.6]
@@ -76,17 +95,7 @@ function CoverageCopy({
             colors.hover,
             colors.outline,
           ] as never,
-          // Zoom may only be the input of a top-level interpolate, so the
-          // hover test goes inside each stop.
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            8,
-            ["case", IS_HOVERED, 2, 0],
-            12,
-            ["case", IS_HOVERED, 2.5, 0.6],
-          ] as never,
+          "line-width": OUTLINE_WIDTH as never,
         }}
       />
     </Source>
