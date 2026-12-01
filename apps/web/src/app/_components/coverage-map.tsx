@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useCallback, useState } from "react";
+import { type RefObject, useCallback, useEffect, useState } from "react";
 import MapGL, {
   type MapMouseEvent,
   type MapProps,
@@ -11,34 +11,44 @@ import { type MapColors, readMapColors } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import { useColorScheme } from "../_lib/use-media-query";
 import { CoverageLayers } from "./coverage-layers";
 import { PlaceMarker, SelectedCell } from "./selection-layers";
 
-const LIGHT_STYLE = "mapbox://styles/mapbox/light-v11";
+// The two share their layers' ids, so the cells go under the same road in each.
+const STYLES = {
+  light: "mapbox://styles/mapbox/light-v11",
+  dark: "mapbox://styles/mapbox/dark-v11",
+};
 
 /**
- * The map's colors once the style has loaded, the first road layer to draw
- * the cells under, and the first label layer to draw outlines under.
+ * The map's colors once the style has loaded, read again when the scheme
+ * changes them; the first road layer to draw the cells under, and the first
+ * label layer to draw outlines under.
  */
-function useStyleInfo(mapRef: RefObject<MapRef | null>) {
+function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
+  const [loaded, setLoaded] = useState(false);
   const [colors, setColors] = useState<MapColors | null>(null);
   const [beforeId, setBeforeId] = useState<string | undefined>();
   const [labelsId, setLabelsId] = useState<string | undefined>();
   const onLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map) return;
-    setColors(readMapColors());
     // Under the first road, so roads and every label stay on top.
     const layers = map.getStyle()?.layers ?? [];
     setBeforeId(
       layers.find((layer) => /^(tunnel|road|bridge)/.test(layer.id))?.id,
     );
     setLabelsId(layers.find((layer) => layer.type === "symbol")?.id);
+    setLoaded(true);
   }, [mapRef]);
+  useEffect(() => {
+    if (loaded && scheme) setColors(readMapColors());
+  }, [loaded, scheme]);
   return { colors, beforeId, labelsId, onLoad };
 }
 
-/** The map: Mapbox's light style, with the coverage cells under its roads and labels. */
+/** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its roads and labels. */
 export function CoverageMap({
   mapRef,
   tiles,
@@ -46,7 +56,7 @@ export function CoverageMap({
   onCellClick,
   selectedCell,
   marker,
-  mapStyle = LIGHT_STYLE,
+  mapStyle,
 }: {
   mapRef: RefObject<MapRef | null>;
   tiles: string;
@@ -57,10 +67,11 @@ export function CoverageMap({
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
   marker: { lng: number; lat: number } | null;
-  /** The basemap, Mapbox's light style unless given. */
+  /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
 }) {
-  const { colors, beforeId, labelsId, onLoad } = useStyleInfo(mapRef);
+  const scheme = useColorScheme();
+  const { colors, beforeId, labelsId, onLoad } = useStyleInfo(mapRef, scheme);
   const buffer = useCoverageBuffer(mapRef, tiles);
   const front = copyIds(buffer.front);
   const { onMouseMove, onMouseLeave } = useCellHover(
@@ -80,7 +91,7 @@ export function CoverageMap({
       initialViewState={{ longitude: -79.4, latitude: 35.3, zoom: 6 }}
       minZoom={3}
       maxZoom={16}
-      mapStyle={mapStyle}
+      mapStyle={mapStyle ?? STYLES[scheme]}
       projection="mercator"
       interactiveLayerIds={colors ? [front.fill] : []}
       onLoad={onLoad}

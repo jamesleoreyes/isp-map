@@ -1,3 +1,13 @@
 @import "tailwindcss";
 @import "@isp-map/ui/theme.css";
 @import "mapbox-gl/dist/mapbox-gl.css";
+
+/* Mapbox draws its attribution for a light map. */
+@media (prefers-color-scheme: dark) {
+  .mapboxgl-ctrl.mapboxgl-ctrl-attrib {
+    background-color: --alpha(var(--color-night) / 60%);
+  }
+  .mapboxgl-ctrl-attrib a {
+    color: --alpha(var(--color-snow) / 75%);
+  }
+}

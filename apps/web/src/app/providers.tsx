@@ -3,8 +3,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { type ReactNode, useState } from "react";
+import { useSnapSchemeChanges } from "./_lib/use-snap-scheme-changes";
 
 export function Providers({ children }: { children: ReactNode }) {
+  useSnapSchemeChanges();
   const [client] = useState(
     () =>
       new QueryClient({

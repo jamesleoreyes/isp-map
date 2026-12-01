@@ -42,7 +42,7 @@ export function PlaceMarker({ lng, lat }: { lng: number; lat: number }) {
     <Marker longitude={lng} latitude={lat} anchor="center">
       <span
         aria-hidden="true"
-        className="block size-4 rounded-full border-2 border-paper bg-ink shadow-md"
+        className="block size-4 rounded-full border-2 border-background bg-foreground shadow-md"
       />
     </Marker>
   );
