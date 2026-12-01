@@ -3,6 +3,7 @@ import { asOfDate } from "../_lib/describe";
 import type { Coloring } from "../_lib/map-colors";
 import { tierWord } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
+import { AboutLink } from "./map-links";
 
 const COUNT = new Intl.NumberFormat("en-US");
 const TIERS = [1, 2, 3, 4, 5, 6];
@@ -120,7 +121,7 @@ export function Legend({
       </p>
       <p className="text-muted-foreground text-xs">
         {asOf ? `FCC data as of ${asOfDate(asOf)}` : "FCC data"} · reported by
-        providers
+        providers · <AboutLink />
       </p>
     </div>
   );
