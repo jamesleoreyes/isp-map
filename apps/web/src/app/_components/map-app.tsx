@@ -1,7 +1,7 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
-import type { IspsAnswer } from "@isp-map/validation";
+import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import {
@@ -13,11 +13,12 @@ import {
   useState,
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { ispsQuery, metaQuery, tileUrl } from "../_lib/api";
+import { areaIspsQuery, ispsQuery, metaQuery, tileUrl } from "../_lib/api";
 import { describeFilter } from "../_lib/describe";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useFilter } from "../_lib/use-filter";
+import { useMapView } from "../_lib/use-map-view";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
 import { useSelection } from "../_lib/use-selection";
 import { AddressSearch } from "./address-search";
@@ -52,6 +53,7 @@ function SearchCard({
   filter,
   onChange,
   isps,
+  area,
   ispName,
 }: {
   near: SearchProps["near"];
@@ -59,19 +61,26 @@ function SearchCard({
   filter: Filter;
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
+  area: AreaIspsAnswer;
   ispName?: string;
 }) {
   return (
     <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
       <AddressSearch near={near} onPick={onPick} />
       <div className="hidden lg:block">
-        <FilterBar filter={filter} onChange={onChange} isps={isps} />
+        <FilterBar
+          filter={filter}
+          onChange={onChange}
+          isps={isps}
+          area={area}
+        />
       </div>
       <div className="lg:hidden">
         <FilterSheet
           filter={filter}
           onChange={onChange}
           isps={isps}
+          area={area}
           ispName={ispName}
         />
       </div>
@@ -127,6 +136,8 @@ export function MapApp() {
   const wide = useMediaQuery(WIDE);
   const picked = useSelection(mapRef, vintage?.id, filter, wide);
   const near = useNear(mapRef);
+  const { view, onMoveEnd } = useMapView(mapRef);
+  const area = useQuery(areaIspsQuery(vintage?.id ?? "", view));
   const { selection } = picked;
 
   if (!MAPBOX_TOKEN) return <MissingToken />;
@@ -144,6 +155,7 @@ export function MapApp() {
               : null
           }
           marker={selection?.kind === "place" ? selection.place : null}
+          onMoveEnd={onMoveEnd}
         />
       )}
       {meta.isError && (
@@ -158,6 +170,7 @@ export function MapApp() {
         filter={filter}
         onChange={setFilter}
         isps={isps.data ?? []}
+        area={area.data ?? []}
         ispName={isp?.name}
       />
       <LegendCard

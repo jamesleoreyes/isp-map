@@ -1,5 +1,7 @@
 import { type Filter, filterQuery } from "@isp-map/core";
 import {
+  type AreaIspsAnswer,
+  areaIspsAnswer,
   type CellAnswer,
   cellAnswer,
   type IspsAnswer,
@@ -10,9 +12,10 @@ import {
   type MetaAnswer,
   metaAnswer,
 } from "@isp-map/validation";
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { z } from "zod/mini";
 import { API_URL } from "./settings";
+import type { View } from "./view";
 
 /** An answer the API gave instead of the data, such as a 429. */
 export class ApiFailure extends Error {
@@ -44,6 +47,24 @@ export const ispsQuery = (vintage: string) =>
     queryKey: ["isps", vintage],
     queryFn: () => read(`/v1/${vintage}/isps`, ispsAnswer),
   });
+
+/** The ground ISPs with homes in a view of the map, for the picker's "In this area". */
+export const areaIspsQuery = (vintage: string, view: View | null) => {
+  const bbox = view
+    ? [view.west, view.south, view.east, view.north].join(",")
+    : "";
+  return queryOptions<AreaIspsAnswer>({
+    queryKey: ["area-isps", vintage, bbox, view?.zoom],
+    queryFn: ({ signal }) =>
+      read(
+        `/v1/${vintage}/area/isps?bbox=${bbox}&z=${view?.zoom}`,
+        areaIspsAnswer,
+        { signal },
+      ),
+    enabled: vintage !== "" && view !== null,
+    placeholderData: keepPreviousData,
+  });
+};
 
 /** The map's tile address for a release and a filter, with Mapbox's {z}/{x}/{y} left in. */
 export function tileUrl(vintage: string, filter: Filter): string {

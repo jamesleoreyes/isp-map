@@ -56,6 +56,7 @@ export function CoverageMap({
   onCellClick,
   selectedCell,
   marker,
+  onMoveEnd,
   mapStyle,
 }: {
   mapRef: RefObject<MapRef | null>;
@@ -67,6 +68,8 @@ export function CoverageMap({
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
   marker: { lng: number; lat: number } | null;
+  /** Once the map has loaded, and whenever it stops moving. */
+  onMoveEnd?: () => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
 }) {
@@ -84,6 +87,10 @@ export function CoverageMap({
       onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
     [onCellClick],
   );
+  const onLoaded = useCallback(() => {
+    onLoad();
+    onMoveEnd?.();
+  }, [onLoad, onMoveEnd]);
   return (
     <MapGL
       ref={mapRef}
@@ -94,7 +101,8 @@ export function CoverageMap({
       mapStyle={mapStyle ?? STYLES[scheme]}
       projection="mercator"
       interactiveLayerIds={colors ? [front.fill] : []}
-      onLoad={onLoad}
+      onLoad={onLoaded}
+      onMoveEnd={onMoveEnd}
       onClick={onClick}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}

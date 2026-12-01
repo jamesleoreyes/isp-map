@@ -13,7 +13,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@isp-map/ui/components/drawer";
-import type { IspsAnswer } from "@isp-map/validation";
+import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { describeFilter, filterSummary } from "../_lib/describe";
 import { FilterBar } from "./filter-bar";
@@ -27,11 +27,13 @@ export function FilterSheet({
   filter,
   onChange,
   isps,
+  area,
   ispName,
 }: {
   filter: Filter;
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
+  area: AreaIspsAnswer;
   ispName?: string;
 }) {
   const summary = filterSummary(filter, ispName);
@@ -60,7 +62,12 @@ export function FilterSheet({
           </DrawerDescription>
         </DrawerHeader>
         <DrawerPanel>
-          <FilterBar filter={filter} onChange={onChange} isps={isps} />
+          <FilterBar
+            filter={filter}
+            onChange={onChange}
+            isps={isps}
+            area={area}
+          />
         </DrawerPanel>
         <DrawerFooter>
           <DrawerClose render={<Button />}>Show the map</DrawerClose>

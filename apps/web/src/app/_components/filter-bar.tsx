@@ -10,24 +10,17 @@ import {
   UP_THRESHOLDS,
 } from "@isp-map/core";
 import { Label } from "@isp-map/ui/components/label";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "@isp-map/ui/components/select";
 import { Switch } from "@isp-map/ui/components/switch";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@isp-map/ui/components/toggle-group";
-import type { IspsAnswer } from "@isp-map/validation";
+import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { type ReactNode, useId } from "react";
+import { IspPicker } from "./isp-picker";
 
 const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
 const UP_TIERS = [0, 2, 3, 4, 5];
-const ANY_ISP = "any";
 // COSS's toggles grow to 16px text on phones, where the Technology row then
 // runs past a 375px screen; its small text fits on one line. A chosen item
 // is filled, so the filter reads at a glance, and hovering it keeps the fill.
@@ -113,55 +106,18 @@ function TechGroup({
   );
 }
 
-/** One ground provider at a time, or any. Satellite providers report nearly everywhere, so they're left out. */
-function IspSelect({
-  labelId,
-  isps,
-  value,
-  onChange,
-}: {
-  labelId: string;
-  isps: IspsAnswer;
-  value: string | null;
-  onChange: (slug: string | null) => void;
-}) {
-  const items = [
-    { value: ANY_ISP, label: "Any provider" },
-    ...isps
-      .filter((isp) => !isp.isSatellite)
-      .map((isp) => ({ value: isp.slug, label: isp.name })),
-  ];
-  return (
-    <Select
-      items={items}
-      value={value ?? ANY_ISP}
-      onValueChange={(next) =>
-        onChange(!next || next === ANY_ISP ? null : String(next))
-      }
-    >
-      <SelectTrigger aria-labelledby={labelId} size="sm">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectPopup>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectPopup>
-    </Select>
-  );
-}
-
 /** The map's filters. Each change is a new filter, which the page's address keeps. */
 export function FilterBar({
   filter,
   onChange,
   isps,
+  area,
 }: {
   filter: Filter;
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
+  /** The ground ISPs in the map's view, for the picker's "In this area". */
+  area: AreaIspsAnswer;
 }) {
   const set = (changes: Partial<Filter>) => onChange({ ...filter, ...changes });
   const lowLatencyId = useId();
@@ -200,9 +156,10 @@ export function FilterBar({
       </Row>
       <Row label="Provider">
         {(id) => (
-          <IspSelect
+          <IspPicker
             labelId={id}
             isps={isps}
+            area={area}
             value={filter.isp}
             onChange={(isp) => set({ isp })}
           />
