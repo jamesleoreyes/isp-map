@@ -6,6 +6,7 @@ import {
   ComboboxChip,
   ComboboxChips,
   ComboboxChipsInput,
+  ComboboxClear,
   ComboboxCollection,
   ComboboxEmpty,
   ComboboxGroup,
@@ -17,6 +18,7 @@ import {
   ComboboxValue,
 } from "@isp-map/ui/components/combobox";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
+import { XIcon } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { type IspGroup, type IspItem, pickerGroups } from "../_lib/isp-groups";
 import { pricedGroups } from "../_lib/isp-prices";
@@ -67,6 +69,13 @@ function PickedChips({ labelId }: { labelId: string }) {
           </>
         )}
       </ComboboxValue>
+      {/* Shown once a provider is picked: back to any provider in one click. */}
+      <ComboboxClear
+        aria-label="Clear providers"
+        className="flex size-6 shrink-0 cursor-pointer items-center justify-center self-center rounded-md text-muted-foreground outline-none transition-[color,scale] duration-150 ease-out hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"
+      >
+        <XIcon aria-hidden="true" className="size-4" />
+      </ComboboxClear>
     </ComboboxChips>
   );
 }
