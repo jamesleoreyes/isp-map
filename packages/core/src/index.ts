@@ -1,5 +1,6 @@
 export * from "./filter.ts";
 export * from "./filter-params.ts";
+export * from "./pricing.ts";
 export * from "./profile.ts";
 export * from "./providers.ts";
 export * from "./speed.ts";

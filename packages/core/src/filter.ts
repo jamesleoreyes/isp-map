@@ -59,10 +59,14 @@ const DEFAULTS: Filter = {
 /** The FCC's broadband benchmark, 100/20, on the ground. */
 export const DEFAULT_FILTER: Readonly<Filter> = Object.freeze(DEFAULTS);
 
+/** The technology groups a filter counts. */
+export function filterGroups(filter: Filter): Group[] {
+  return filter.tech.flatMap((choice) => CHOICE_GROUPS[choice]);
+}
+
 /** The profile slots a filter counts, as a bit mask for bb_match. */
 export function filterMask(filter: Filter): number {
-  const groups = filter.tech.flatMap((choice) => CHOICE_GROUPS[choice]);
-  return slotMask(groups, filter.lowLatency);
+  return slotMask(filterGroups(filter), filter.lowLatency);
 }
 
 /** The minimum upload tier for bb_match: "any" upload is tier 0. */
