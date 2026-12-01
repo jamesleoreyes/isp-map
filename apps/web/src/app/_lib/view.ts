@@ -51,6 +51,38 @@ export function viewOf(map: MapRef): View | null {
   );
 }
 
+/** Where the map looks: its centre and zoom, as the page's address keeps them. */
+export type At = { lat: number; lng: number; zoom: number };
+
+/** Where the map opens without an address saying otherwise: the Carolinas. */
+export const DEFAULT_AT: At = { lat: 35.3, lng: -79.4, zoom: 6 };
+
+/**
+ * The page's address keeps the view coarse: the centre to about a kilometre
+ * and the zoom no closer than a town. After a search the map sits on the
+ * address, and the page's address never holds what was searched.
+ */
+const KEPT_ZOOM = 12;
+
+/** "35.78,-78.64,9.5" as a view, or null for anything else. */
+export function parseAt(text: string | null): At | null {
+  const parts = text?.split(",").map(Number);
+  if (parts?.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
+    return null;
+  }
+  const [lat = 0, lng = 0, zoom = 0] = parts;
+  if (Math.abs(lat) > 85 || Math.abs(lng) > 180 || zoom < 0 || zoom > 22) {
+    return null;
+  }
+  return { lat, lng, zoom };
+}
+
+/** A view as the page's address writes it, coarsened. */
+export function formatAt(at: At): string {
+  const zoom = Math.min(KEPT_ZOOM, Math.round(at.zoom * 10) / 10);
+  return [at.lat.toFixed(2), at.lng.toFixed(2), zoom].join(",");
+}
+
 export function sameView(a: View | null, b: View): boolean {
   return (
     a !== null &&

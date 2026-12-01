@@ -5,6 +5,7 @@ import MapGL, {
   type MapMouseEvent,
   type MapProps,
   type MapRef,
+  type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
 import { copyIds } from "../_lib/coverage-buffer";
 import { type MapColors, readMapColors } from "../_lib/map-colors";
@@ -48,6 +49,26 @@ function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
   return { colors, beforeId, labelsId, onLoad };
 }
 
+/**
+ * The map's load and its moves' ends, as the page takes them: whether each
+ * move was by hand. Mapbox gives a move made by hand or wheel its
+ * originalEvent; the site's own camera moves have none.
+ */
+function useMoves(onLoad: () => void, onMoveEnd?: (byHand: boolean) => void) {
+  const onLoaded = useCallback(() => {
+    onLoad();
+    onMoveEnd?.(false);
+  }, [onLoad, onMoveEnd]);
+  const onMoved = useCallback(
+    (event: ViewStateChangeEvent) =>
+      onMoveEnd?.(
+        "originalEvent" in event && event.originalEvent !== undefined,
+      ),
+    [onMoveEnd],
+  );
+  return { onLoaded, onMoved };
+}
+
 /** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its roads and labels. */
 export function CoverageMap({
   mapRef,
@@ -56,6 +77,7 @@ export function CoverageMap({
   onCellClick,
   selectedCell,
   marker,
+  initial,
   onMoveEnd,
   mapStyle,
 }: {
@@ -68,8 +90,10 @@ export function CoverageMap({
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
   marker: { lng: number; lat: number } | null;
-  /** Once the map has loaded, and whenever it stops moving. */
-  onMoveEnd?: () => void;
+  /** Where the map opens. */
+  initial: { lat: number; lng: number; zoom: number };
+  /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
+  onMoveEnd?: (byHand: boolean) => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
 }) {
@@ -87,22 +111,23 @@ export function CoverageMap({
       onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
     [onCellClick],
   );
-  const onLoaded = useCallback(() => {
-    onLoad();
-    onMoveEnd?.();
-  }, [onLoad, onMoveEnd]);
+  const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
     <MapGL
       ref={mapRef}
       mapboxAccessToken={MAPBOX_TOKEN}
-      initialViewState={{ longitude: -79.4, latitude: 35.3, zoom: 6 }}
+      initialViewState={{
+        longitude: initial.lng,
+        latitude: initial.lat,
+        zoom: initial.zoom,
+      }}
       minZoom={3}
       maxZoom={16}
       mapStyle={mapStyle ?? STYLES[scheme]}
       projection="mercator"
       interactiveLayerIds={colors ? [front.fill] : []}
       onLoad={onLoaded}
-      onMoveEnd={onMoveEnd}
+      onMoveEnd={onMoved}
       onClick={onClick}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}

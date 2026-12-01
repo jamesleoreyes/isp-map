@@ -127,6 +127,13 @@ function LegendCard(props: ComponentProps<typeof Legend>) {
   );
 }
 
+/** The outline of the hexagon a panel is open for, once its answer is in. */
+function selectedBoundary(picked: ReturnType<typeof useSelection>) {
+  return picked.selection?.kind === "cell"
+    ? (picked.cell.data?.cell.boundary ?? null)
+    : null;
+}
+
 /** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
 export function MapApp() {
   const [filter, setFilter] = useFilter();
@@ -136,7 +143,7 @@ export function MapApp() {
   const wide = useMediaQuery(WIDE);
   const picked = useSelection(mapRef, vintage?.id, filter, wide);
   const near = useNear(mapRef);
-  const { view, onMoveEnd } = useMapView(mapRef);
+  const { initial, view, onMoveEnd } = useMapView(mapRef);
   const area = useQuery(areaIspsQuery(vintage?.id ?? "", view));
   const { selection } = picked;
 
@@ -149,12 +156,9 @@ export function MapApp() {
           tiles={tileUrl(vintage.id, filter)}
           onHover={setHovered}
           onCellClick={picked.pickCell}
-          selectedCell={
-            selection?.kind === "cell"
-              ? (picked.cell.data?.cell.boundary ?? null)
-              : null
-          }
+          selectedCell={selectedBoundary(picked)}
           marker={selection?.kind === "place" ? selection.place : null}
+          initial={initial}
           onMoveEnd={onMoveEnd}
         />
       )}
