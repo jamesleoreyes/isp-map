@@ -8,7 +8,7 @@ import {
 } from "@isp-map/core";
 import type { Db } from "../client.ts";
 import { createTestDb, createTestVintage } from "../testing.ts";
-import { listIsps } from "./isps.ts";
+import { ispHomesIn, listIsps } from "./isps.ts";
 import { cellShares } from "./tiles.ts";
 import { activeVintage } from "./vintages.ts";
 
@@ -113,4 +113,12 @@ test("ISPs list the most homes first", async () => {
     ["hughesnet", "ripple-fiber"],
   );
   assert.equal(isps[0]?.isSatellite, true);
+});
+
+test("each ground ISP's homes across a view's cells, the most first", async () => {
+  assert.deepEqual(await ispHomesIn(db, schema, [FIBER_CELL, RURAL_CELL]), [
+    { ispId: 777, homes: 6 },
+  ]);
+  assert.deepEqual(await ispHomesIn(db, schema, [RURAL_CELL]), []);
+  assert.deepEqual(await ispHomesIn(db, schema, []), []);
 });

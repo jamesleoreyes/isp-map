@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { queryRows, schemaId } from "../rows.ts";
+import { bigintArray, queryRows, schemaId } from "../rows.ts";
 
 export type Isp = {
   /** The FCC's provider id. */
@@ -59,5 +59,38 @@ export async function listIspBrands(
     ispId: Number(row.isp_id),
     tech: Number(row.tech),
     name: row.name,
+  }));
+}
+
+/** One ground ISP's homes across a set of cells. */
+export type IspHomes = { ispId: number; homes: number };
+
+/**
+ * Each ground ISP's homes across these cells, the most first: who serves
+ * the map's view. Satellite providers have no rows of their own in
+ * coverage, so they're never among them.
+ */
+export async function ispHomesIn(
+  db: Db,
+  schema: string,
+  cells: readonly (bigint | string)[],
+  limit = 20,
+): Promise<IspHomes[]> {
+  if (cells.length === 0) return [];
+  const s = schemaId(schema);
+  const rows = await queryRows<{ isp_id: number; homes: number }>(
+    db,
+    sql`
+      SELECT isp_id, sum(homes)::integer AS homes
+      FROM ${s}.coverage
+      WHERE h3 = ANY(${bigintArray(cells)}::bigint[]) AND isp_id <> 0
+      GROUP BY isp_id
+      ORDER BY homes DESC, isp_id
+      LIMIT ${limit}
+    `,
+  );
+  return rows.map((row) => ({
+    ispId: Number(row.isp_id),
+    homes: Number(row.homes),
   }));
 }
