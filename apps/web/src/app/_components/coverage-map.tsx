@@ -7,50 +7,69 @@ import MapGL, {
   type MapRef,
   type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
+import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { copyIds } from "../_lib/coverage-buffer";
 import {
   type Coloring,
   type MapColors,
+  readBasemapColors,
   readMapColors,
 } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
 import { useTheme } from "../_lib/use-theme";
-import { CoverageLayers } from "./coverage-layers";
+import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import { PlaceMarker, SelectedCell } from "./selection-layers";
 
-// The two share their layers' ids, so the cells go under the same road in each.
+// The two share their layers' ids, so the cells go under the same water in
+// each, and one restyle serves both.
 const STYLES = {
   light: "mapbox://styles/mapbox/light-v11",
   dark: "mapbox://styles/mapbox/dark-v11",
 };
 
+/** The map's settings that never change, the page it fills among them. */
+const SETTINGS = {
+  minZoom: 3,
+  maxZoom: 16,
+  projection: "mercator",
+  // The styles' sprites differ, which Mapbox can't diff, so a change of
+  // scheme rebuilds the style anyway; asking for that spares its warning.
+  styleDiffing: false,
+  style: { position: "absolute", inset: 0 },
+} as const;
+
 /**
  * The map's colors once the style has loaded, read again when the scheme
- * changes them; the first road layer to draw the cells under, and the first
- * label layer to draw outlines under.
+ * changes them, and the layers the cells and their outlines go under. Each
+ * style the scheme brings is restyled for the cells as it loads, before
+ * it's drawn.
  */
 function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
   const [loaded, setLoaded] = useState(false);
   const [colors, setColors] = useState<MapColors | null>(null);
-  const [beforeId, setBeforeId] = useState<string | undefined>();
-  const [labelsId, setLabelsId] = useState<string | undefined>();
+  const [beforeIds, setBeforeIds] = useState<BeforeIds>({});
+  const restyle = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (map) restyleBasemap(map, readBasemapColors);
+  }, [mapRef]);
   const onLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map) return;
-    // Under the first road, so roads and every label stay on top.
-    const layers = map.getStyle()?.layers ?? [];
-    setBeforeId(
-      layers.find((layer) => /^(tunnel|road|bridge)/.test(layer.id))?.id,
-    );
-    setLabelsId(layers.find((layer) => layer.type === "symbol")?.id);
+    restyle();
+    setBeforeIds({
+      // Under the water, so water, roads, borders and names draw over them.
+      fill: firstWaterLayer(map),
+      // Under the first label, so every name stays on top.
+      line: map.getStyle()?.layers.find((layer) => layer.type === "symbol")?.id,
+    });
     setLoaded(true);
-  }, [mapRef]);
+  }, [mapRef, restyle]);
   useEffect(() => {
     if (loaded && scheme) setColors(readMapColors());
   }, [loaded, scheme]);
-  return { colors, beforeId, labelsId, onLoad };
+  return { colors, beforeIds, onLoad, restyle };
 }
 
 /**
@@ -73,19 +92,7 @@ function useMoves(onLoad: () => void, onMoveEnd?: (byHand: boolean) => void) {
   return { onLoaded, onMoved };
 }
 
-/** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its roads and labels. */
-export function CoverageMap({
-  mapRef,
-  tiles,
-  coloring,
-  onHover,
-  onCellClick,
-  selectedCell,
-  marker,
-  initial,
-  onMoveEnd,
-  mapStyle,
-}: {
+type CoverageMapProps = {
   mapRef: RefObject<MapRef | null>;
   tiles: string;
   /** What the cells' colors stand for, and the filter's slowest download. */
@@ -103,9 +110,23 @@ export function CoverageMap({
   onMoveEnd?: (byHand: boolean) => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
-}) {
+};
+
+/** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
+export function CoverageMap({
+  mapRef,
+  tiles,
+  coloring,
+  onHover,
+  onCellClick,
+  selectedCell,
+  marker,
+  initial,
+  onMoveEnd,
+  mapStyle,
+}: CoverageMapProps) {
   const { scheme } = useTheme();
-  const { colors, beforeId, labelsId, onLoad } = useStyleInfo(mapRef, scheme);
+  const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
   const buffer = useCoverageBuffer(mapRef, tiles);
   const front = copyIds(buffer.front);
   const { onMouseMove, onMouseLeave } = useCellHover(
@@ -128,31 +149,29 @@ export function CoverageMap({
         latitude: initial.lat,
         zoom: initial.zoom,
       }}
-      minZoom={3}
-      maxZoom={16}
+      {...SETTINGS}
       mapStyle={mapStyle ?? STYLES[scheme]}
-      projection="mercator"
       interactiveLayerIds={colors ? [front.fill] : []}
       onLoad={onLoaded}
+      onStyleData={restyle}
       onMoveEnd={onMoved}
       onClick={onClick}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
-      style={{ position: "absolute", inset: 0 }}
     >
       {colors && (
         <CoverageLayers
           buffer={buffer}
           colors={colors}
           coloring={coloring}
-          beforeId={beforeId}
+          beforeIds={beforeIds}
         />
       )}
       {colors && selectedCell && (
         <SelectedCell
           boundary={selectedCell}
           color={colors.hover}
-          beforeId={labelsId}
+          beforeId={beforeIds.line}
         />
       )}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}

@@ -18,15 +18,71 @@ export type ColorBy = "share" | "best";
 /** How the map colors its cells: by what, and the slowest download the filter counts, as a tier. */
 export type Coloring = { by: ColorBy; minDown: number };
 
-export function readMapColors(): MapColors {
+/** The basemap's colors, drawn over the cells. */
+export type BasemapColors = {
+  water: string;
+  shore: string;
+  road: string;
+  /** The edge drawn along a highway. */
+  roadEdge: string;
+  border: string;
+  /** Names of places, from the largest places to the least. */
+  label: string;
+  labelMuted: string;
+  labelFaint: string;
+  labelWater: string;
+  /** What sets a name or a border apart from what's under it. */
+  halo: string;
+  /** What a highway's badge is filled with. */
+  paper: string;
+};
+
+/**
+ * A color as Mapbox reads it. The site's build writes a translucent color
+ * as four- or eight-digit hex, which Mapbox doesn't take, so those become
+ * rgba(); anything else passes as it is.
+ */
+export function mapboxColor(value: string): string {
+  const hex = /^#([\da-f]{4}|[\da-f]{8})$/i.exec(value)?.[1];
+  if (!hex) return value;
+  const long =
+    hex.length === 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
+  const channel = (at: number) => Number.parseInt(long.slice(at, at + 2), 16);
+  const alpha = Math.round((channel(6) / 255) * 1000) / 1000;
+  return `rgba(${channel(0)}, ${channel(2)}, ${channel(4)}, ${alpha})`;
+}
+
+/** Reads the page's --map-* variables, as Mapbox takes them. */
+function reader(): (name: string) => string {
   const style = getComputedStyle(document.documentElement);
-  const read = (name: string) => style.getPropertyValue(name).trim();
+  return (name) => mapboxColor(style.getPropertyValue(`--map-${name}`).trim());
+}
+
+export function readMapColors(): MapColors {
+  const read = reader();
   return {
-    none: read("--map-none"),
-    ramp: [1, 2, 3, 4, 5].map((i) => read(`--map-ramp-${i}`)),
-    tiers: [1, 2, 3, 4, 5, 6].map((i) => read(`--map-tier-${i}`)),
-    outline: read("--map-outline"),
-    hover: read("--map-hover"),
+    none: read("none"),
+    ramp: [1, 2, 3, 4, 5].map((i) => read(`ramp-${i}`)),
+    tiers: [1, 2, 3, 4, 5, 6].map((i) => read(`tier-${i}`)),
+    outline: read("outline"),
+    hover: read("hover"),
+  };
+}
+
+export function readBasemapColors(): BasemapColors {
+  const read = reader();
+  return {
+    water: read("water"),
+    shore: read("shore"),
+    road: read("road"),
+    roadEdge: read("road-edge"),
+    border: read("border"),
+    label: read("label"),
+    labelMuted: read("label-muted"),
+    labelFaint: read("label-faint"),
+    labelWater: read("label-water"),
+    halo: read("halo"),
+    paper: read("paper"),
   };
 }
 

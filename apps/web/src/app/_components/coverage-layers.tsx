@@ -33,6 +33,9 @@ const OUTLINE_WIDTH = [
 // rather than fading in over the one it replaces.
 const AT_ONCE = { duration: 0, delay: 0 };
 
+/** The layers the cells go under, and their outlines: see coverage-map.tsx. */
+export type BeforeIds = { fill?: string; line?: string };
+
 /**
  * One copy of the coverage cells: filled by share, outlined at street
  * zooms, and outlined strongly under the pointer. The fill isn't smoothed
@@ -47,14 +50,14 @@ function CoverageCopy({
   state,
   colors,
   coloring,
-  beforeId,
+  beforeIds,
 }: {
   copy: Copy;
   tiles: string;
   state: CopyState;
   colors: MapColors;
   coloring: Coloring;
-  beforeId: string | undefined;
+  beforeIds: BeforeIds;
 }) {
   const ids = copyIds(copy);
   const shown = state === "front";
@@ -71,7 +74,7 @@ function CoverageCopy({
         id={ids.fill}
         type="fill"
         source-layer={CELLS_LAYER}
-        beforeId={beforeId}
+        beforeId={beforeIds.fill}
         layout={{ visibility: state === "idle" ? "none" : "visible" }}
         paint={{
           "fill-antialias": false,
@@ -86,7 +89,7 @@ function CoverageCopy({
         id={ids.outline}
         type="line"
         source-layer={CELLS_LAYER}
-        beforeId={beforeId}
+        beforeId={beforeIds.line}
         layout={{ visibility: shown ? "visible" : "none" }}
         paint={{
           "line-color": [
@@ -107,12 +110,12 @@ export function CoverageLayers({
   buffer,
   colors,
   coloring,
-  beforeId,
+  beforeIds,
 }: {
   buffer: CoverageBuffer;
   colors: MapColors;
   coloring: Coloring;
-  beforeId: string | undefined;
+  beforeIds: BeforeIds;
 }) {
   return COPIES.map((copy) => {
     const tiles = buffer.tiles[copy];
@@ -124,7 +127,7 @@ export function CoverageLayers({
         state={copyState(buffer, copy)}
         colors={colors}
         coloring={coloring}
-        beforeId={beforeId}
+        beforeIds={beforeIds}
       />
     ) : null;
   });
