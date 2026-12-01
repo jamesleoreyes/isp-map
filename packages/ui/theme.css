@@ -1,0 +1,235 @@
+/* ---------------------------------------------------------------------------
+   The site's look: the palette, the type families, and the tokens COSS UI's
+   components are drawn with. Import it after Tailwind:
+
+     @import "tailwindcss";
+     @import "@isp-map/ui/theme.css";
+
+   This is the only place colors are written down, the map's included: the
+   map reads its ramp and its basemap's colors from the --map-* variables
+   at run time.
+--------------------------------------------------------------------------- */
+
+/* Tailwind finds the classes of the shared components here, as it finds the
+   app's own. */
+@source "./src";
+
+/* Dark mode follows <html>'s data-theme, which the site sets before its
+   first paint from the visitor's choice, or else the system's: dark:
+   applies under data-theme="dark", and the tokens below take their dark
+   values there. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-ink: #17191c;
+  --color-slate: #5b616b;
+  --color-mist: #f6f7f9;
+  --color-paper: #ffffff;
+  --color-signal: #1f5fbf;
+  --color-alert: #c2410c;
+
+  /* The same roles in the dark: a blue slate, from the map's own blues,
+     so the cards over it look of a piece with it. */
+  --color-night: #0c1018;
+  --color-coal: #121722;
+  --color-ash: #9aa6ba;
+  --color-snow: #e9edf4;
+  --color-glow: #6ea8ff;
+  --color-ember: #fb8a4c;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  /* The browser's own parts, like scrollbars, match the scheme. */
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-ink);
+  --primary-foreground: var(--color-paper);
+  --secondary: var(--color-mist);
+  --secondary-foreground: var(--color-ink);
+  --muted: --alpha(var(--color-ink) / 4%);
+  --muted-foreground: var(--color-slate);
+  --accent: --alpha(var(--color-ink) / 5%);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-alert);
+  --destructive-foreground: var(--color-alert);
+  --info: var(--color-signal);
+  --info-foreground: var(--color-signal);
+  --success: #2f7d4a;
+  --success-foreground: #1f5a34;
+  --warning: #d29922;
+  --warning-foreground: var(--color-ink);
+  --border: --alpha(var(--color-ink) / 12%);
+  --input: --alpha(var(--color-ink) / 18%);
+  --ring: var(--color-signal);
+
+  /* Edges drawn as shadows, which suit whatever the map puts behind a card:
+     a ring, a little lift, and ambient depth. A card floating over the map
+     adds shadow-lg's lift to that edge. */
+  --shadow-border:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --shadow-panel:
+    var(--shadow-border), 0px 10px 15px -3px oklch(0 0 0 / 0.1),
+    0px 4px 6px -4px oklch(0 0 0 / 0.1);
+  /* A chosen option, raised out of its track. */
+  --shadow-raised: var(--shadow-border);
+
+  /* The map's coverage ramp: the share of homes that match, from a few to
+     all of them, in one hue that darkens. --map-none is a cell with homes
+     and no match. */
+  --map-none: #dcdfe4;
+  --map-ramp-1: #dbe8f7;
+  --map-ramp-2: #a6c6ee;
+  --map-ramp-3: #6a9fe0;
+  --map-ramp-4: #2f6fc6;
+  --map-ramp-5: #123f86;
+  --map-outline: #ffffff;
+  --map-hover: var(--color-ink);
+
+  /* The map colored by speed: the best download a cell's homes can get, one
+     step for each download tier, from any speed to 2 Gig. */
+  --map-tier-1: #dbe8f7;
+  --map-tier-2: #b0ccef;
+  --map-tier-3: #7eaae4;
+  --map-tier-4: #4a85d3;
+  --map-tier-5: #2a5fb4;
+  --map-tier-6: #123f86;
+
+  /* The basemap, drawn over the cells: water, roads, borders and the names
+     of places, dark enough to read on any of the ramp's colors. Water is
+     cyan where the ramp is blue, so a lake never reads as a cell. A halo
+     sets a name or a border apart from what's under it, paper fills a
+     badge, and the accent rings the house number a click would pick. */
+  --map-water: #bfe1ee;
+  --map-shore: #6ba8c7;
+  --map-road: #ffffff;
+  --map-road-edge: rgba(39, 49, 73, 0.55);
+  --map-border: #3b4254;
+  --map-label: var(--color-ink);
+  --map-label-muted: #393f4c;
+  --map-label-faint: var(--color-slate);
+  --map-label-water: #305d7e;
+  --map-halo: rgba(255, 255, 255, 0.92);
+  --map-paper: var(--color-paper);
+  --map-accent: var(--color-signal);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: var(--color-coal);
+  --foreground: var(--color-snow);
+  --card: var(--color-coal);
+  --card-foreground: var(--color-snow);
+  --popover: var(--color-coal);
+  --popover-foreground: var(--color-snow);
+  --primary: var(--color-snow);
+  --primary-foreground: var(--color-night);
+  --secondary: var(--color-night);
+  --secondary-foreground: var(--color-snow);
+  --muted: --alpha(var(--color-snow) / 6%);
+  --muted-foreground: var(--color-ash);
+  --accent: --alpha(var(--color-snow) / 8%);
+  --accent-foreground: var(--color-snow);
+  --destructive: var(--color-ember);
+  --destructive-foreground: var(--color-ember);
+  --info: var(--color-glow);
+  --info-foreground: var(--color-glow);
+  --success: #4fb477;
+  --success-foreground: #7fd3a0;
+  --warning: #e3b341;
+  --warning-foreground: var(--color-snow);
+  --border: --alpha(var(--color-snow) / 10%);
+  --input: --alpha(var(--color-snow) / 14%);
+  --ring: var(--color-glow);
+
+  /* A ring draws a control's edge. A card floats over the map's bright
+     cells, where depth does show: a faint light along its top, and a deep
+     shadow under it. */
+  --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
+  --shadow-raised:
+    inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(1 0 0 / 0.06),
+    0 1px 3px oklch(0 0 0 / 0.5);
+  --shadow-panel:
+    0 0 0 1px oklch(1 0 0 / 0.09), inset 0 1px 0 oklch(1 0 0 / 0.05),
+    0 16px 40px -12px oklch(0 0 0 / 0.6), 0 4px 12px -4px oklch(0 0 0 / 0.45);
+
+  /* On a dark basemap the ramp brightens as more homes match, so the
+     best-served places stand out. */
+  --map-none: #3a3f47;
+  --map-ramp-1: #1c2c48;
+  --map-ramp-2: #23467a;
+  --map-ramp-3: #2c65b1;
+  --map-ramp-4: #4b8ce2;
+  --map-ramp-5: #92c2ff;
+  --map-outline: #101215;
+  --map-hover: var(--color-snow);
+  --map-tier-1: #1c2c48;
+  --map-tier-2: #213f6b;
+  --map-tier-3: #2a5a9a;
+  --map-tier-4: #3e7cce;
+  --map-tier-5: #64a0ee;
+  --map-tier-6: #a3cbff;
+
+  /* Water darker than the land, roads and names lighter. */
+  --map-water: #18282f;
+  --map-shore: #396a7f;
+  --map-road: #b8bdc6;
+  --map-road-edge: rgba(9, 11, 17, 0.75);
+  --map-border: #b6bac3;
+  --map-label: var(--color-snow);
+  --map-label-muted: #cdd0d6;
+  --map-label-faint: var(--color-ash);
+  --map-label-water: #81b8cf;
+  --map-halo: rgba(22, 24, 28, 0.88);
+  --map-paper: var(--color-night);
+  --map-accent: var(--color-glow);
+}

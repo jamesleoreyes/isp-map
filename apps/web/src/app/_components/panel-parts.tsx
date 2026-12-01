@@ -1,0 +1,120 @@
+"use client";
+
+import { Button } from "@isp-map/ui/components/button";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@isp-map/ui/components/collapsible";
+import { Spinner } from "@isp-map/ui/components/spinner";
+import { ChevronDownIcon, XIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { asOfDate } from "../_lib/describe";
+
+/**
+ * A panel's frame: its heading, a close button, and what it shows, which
+ * scrolls. While it loads something new, a small spinner sits by the title.
+ */
+export function PanelShell({
+  title,
+  detail,
+  busy = false,
+  onClose,
+  children,
+}: {
+  title: string;
+  detail?: string;
+  busy?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex max-h-full min-h-0 flex-col gap-3"
+    >
+      <header className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold leading-snug">{title}</h2>
+            {busy && (
+              <span
+                aria-hidden="true"
+                className="flex text-muted-foreground transition-opacity delay-150 duration-150 starting:opacity-0"
+              >
+                <Spinner className="size-3.5" />
+              </span>
+            )}
+          </div>
+          {detail && <p className="text-muted-foreground text-sm">{detail}</p>}
+        </div>
+        <Button
+          aria-label="Close"
+          onClick={onClose}
+          size="icon-sm"
+          variant="ghost"
+          className="transition-[scale] duration-150 ease-out active:scale-[0.96]"
+        >
+          <XIcon />
+        </Button>
+      </header>
+      {/* touch-auto: a sheet takes touches to drag, and this part scrolls instead. */}
+      <div className="-mx-3.5 flex min-h-0 touch-auto flex-col gap-3 overflow-y-auto px-3.5">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function Loading({ label }: { label: string }) {
+  return (
+    <p
+      className="flex items-center gap-2 text-muted-foreground text-sm"
+      role="status"
+    >
+      <Spinner className="size-4" />
+      {label}
+    </p>
+  );
+}
+
+/** Where the numbers come from, under every panel. */
+export function FinePrint({ asOf }: { asOf?: string }) {
+  return (
+    <p className="text-muted-foreground text-xs">
+      What providers report to the FCC{asOf ? `, as of ${asOfDate(asOf)}` : ""}.
+      A home is a building the FCC counts, so an apartment building counts once.
+      Prices are from each provider&apos;s broadband label and can vary by
+      address. Check with a provider before you sign up.
+    </p>
+  );
+}
+
+/** A list that opens on demand, with how many it holds. */
+export function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md py-1 text-left font-medium text-sm">
+        <span>
+          {title}{" "}
+          <span className="text-muted-foreground tabular-nums">({count})</span>
+        </span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-4 text-muted-foreground transition-[rotate] group-data-panel-open:rotate-180"
+        />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="flex flex-col gap-3">{children}</div>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}

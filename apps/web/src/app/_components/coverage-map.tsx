@@ -1,0 +1,184 @@
+"use client";
+
+import { type RefObject, useCallback, useEffect, useState } from "react";
+import MapGL, {
+  type MapProps,
+  type MapRef,
+  type ViewStateChangeEvent,
+} from "react-map-gl/mapbox";
+import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
+import { copyIds } from "../_lib/coverage-buffer";
+import type { Home } from "../_lib/homes";
+import {
+  type Coloring,
+  type MapColors,
+  readBasemapColors,
+  readMapColors,
+} from "../_lib/map-colors";
+import { MAPBOX_TOKEN } from "../_lib/settings";
+import type { HoveredCell } from "../_lib/use-cell-hover";
+import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import { useMapPointer } from "../_lib/use-map-pointer";
+import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
+import { useTheme } from "../_lib/use-theme";
+import { type BeforeIds, CoverageLayers } from "./coverage-layers";
+import { HoveredHome, PlaceMarker, SelectedCell } from "./selection-layers";
+
+// The two share their layers' ids, so the cells go under the same water in
+// each, and one restyle serves both.
+const STYLES = {
+  light: "mapbox://styles/mapbox/light-v11",
+  dark: "mapbox://styles/mapbox/dark-v11",
+};
+
+/** The map's settings that never change, the page it fills among them. */
+const SETTINGS = {
+  minZoom: 3,
+  // Close enough to pick a home: see use-pick-at.ts.
+  maxZoom: 18,
+  projection: "mercator",
+  // The styles' sprites differ, which Mapbox can't diff, so a change of
+  // scheme rebuilds the style anyway; asking for that spares its warning.
+  styleDiffing: false,
+  style: { position: "absolute", inset: 0 },
+} as const;
+
+/**
+ * The map's colors once the style has loaded, read again when the scheme
+ * changes them, and the layers the cells and their outlines go under. Each
+ * style the scheme brings is restyled for the cells as it loads, before
+ * it's drawn.
+ */
+function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
+  const [loaded, setLoaded] = useState(false);
+  const [colors, setColors] = useState<MapColors | null>(null);
+  const [beforeIds, setBeforeIds] = useState<BeforeIds>({});
+  const restyle = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (map) restyleBasemap(map, readBasemapColors);
+  }, [mapRef]);
+  const onLoad = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    restyle();
+    setBeforeIds({
+      // Under the water, so water, roads, borders and names draw over them.
+      fill: firstWaterLayer(map),
+      // Under the first label, so every name stays on top.
+      line: map.getStyle()?.layers.find((layer) => layer.type === "symbol")?.id,
+    });
+    setLoaded(true);
+  }, [mapRef, restyle]);
+  useEffect(() => {
+    if (loaded && scheme) setColors(readMapColors());
+  }, [loaded, scheme]);
+  return { colors, beforeIds, onLoad, restyle };
+}
+
+/**
+ * The map's load and its moves' ends, as the page takes them: whether each
+ * move was by hand. Mapbox gives a move made by hand or wheel its
+ * originalEvent; the site's own camera moves have none.
+ */
+function useMoves(onLoad: () => void, onMoveEnd?: (byHand: boolean) => void) {
+  const onLoaded = useCallback(() => {
+    onLoad();
+    onMoveEnd?.(false);
+  }, [onLoad, onMoveEnd]);
+  const onMoved = useCallback(
+    (event: ViewStateChangeEvent) =>
+      onMoveEnd?.(
+        "originalEvent" in event && event.originalEvent !== undefined,
+      ),
+    [onMoveEnd],
+  );
+  return { onLoaded, onMoved };
+}
+
+type CoverageMapProps = {
+  mapRef: RefObject<MapRef | null>;
+  tiles: string;
+  /** What the cells' colors stand for, and the filter's slowest download. */
+  coloring: Coloring;
+  onHover: (cell: HoveredCell | null) => void;
+  /** A click on a cell, or null for a click anywhere else, and where it landed. */
+  onCellClick: (h3: string | null, at: { lng: number; lat: number }) => void;
+  /** The outline of the cell a panel is open for. */
+  selectedCell: [number, number][] | null;
+  /** The address a panel is open for. */
+  marker: { lng: number; lat: number } | null;
+  /** Where the map opens. */
+  initial: { lat: number; lng: number; zoom: number };
+  /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
+  onMoveEnd?: (byHand: boolean) => void;
+  /** The basemap, Mapbox's light or dark style unless given. */
+  mapStyle?: MapProps["mapStyle"];
+  /** Whenever the map settles: whether any home in view matches the filter. */
+  onMatches?: (matches: Matches) => void;
+  /** A click on a house number, at street zoom. */
+  onHomeClick: (home: Home) => void;
+};
+
+/** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
+export function CoverageMap({
+  mapRef,
+  tiles,
+  coloring,
+  onHover,
+  onCellClick,
+  selectedCell,
+  marker,
+  initial,
+  onMoveEnd,
+  mapStyle,
+  onMatches,
+  onHomeClick,
+}: CoverageMapProps) {
+  const { scheme } = useTheme();
+  const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
+  const buffer = useCoverageBuffer(mapRef, tiles);
+  const front = copyIds(buffer.front);
+  const pointer = useMapPointer(mapRef, colors !== null, front.source, {
+    onHover,
+    onCellClick,
+    onHomeClick,
+  });
+  useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
+  const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
+  return (
+    <MapGL
+      ref={mapRef}
+      mapboxAccessToken={MAPBOX_TOKEN}
+      initialViewState={{
+        longitude: initial.lng,
+        latitude: initial.lat,
+        zoom: initial.zoom,
+      }}
+      {...SETTINGS}
+      mapStyle={mapStyle ?? STYLES[scheme]}
+      interactiveLayerIds={colors && !pointer.street ? [front.fill] : []}
+      onLoad={onLoaded}
+      onStyleData={restyle}
+      onMoveEnd={onMoved}
+      {...pointer.handlers}
+    >
+      {colors && (
+        <CoverageLayers
+          buffer={buffer}
+          colors={colors}
+          coloring={coloring}
+          beforeIds={beforeIds}
+        />
+      )}
+      {colors && selectedCell && (
+        <SelectedCell
+          boundary={selectedCell}
+          color={colors.hover}
+          beforeId={beforeIds.line}
+        />
+      )}
+      {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
+      {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
+    </MapGL>
+  );
+}

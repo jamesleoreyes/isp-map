@@ -1,0 +1,40 @@
+# dependencies
+node_modules
+.pnp
+.pnp.*
+
+# testing
+coverage
+
+# next.js
+.next/
+out/
+
+# build output (a root build folder only: the pipeline's src/build is code)
+/build
+dist
+
+# turborepo
+.turbo
+
+# the pipeline's data: the FCC's files and everything built from them
+tools/pipeline/data/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+.pnpm-debug.log*
+
+# env files (the .env.example files are the ones to commit)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

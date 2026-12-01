@@ -1,0 +1,9 @@
+{
+  "extends": "@isp-map/tsconfig/base.json",
+  "compilerOptions": {
+    "erasableSyntaxOnly": true,
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src", "tsdown.config.ts"]
+}

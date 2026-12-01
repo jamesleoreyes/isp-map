@@ -1,0 +1,184 @@
+# ISP Map
+
+A pnpm and Turborepo workspace for a map of home internet across the US. For
+each place on the map it answers one question: what share of homes there can
+get the service you filtered for. For an address, it lists what each provider
+reports there. The data is the FCC's Broadband Data Collection (BDC).
+
+## Where things live
+
+- `apps/web`: the site (Next.js 16): the map, its filters, its legend, the
+  panels for an address and a hexagon, and `/about`. Read
+  `apps/web/node_modules/next/dist/docs/` before changing it: this Next.js
+  is newer than your training data. Mapbox draws only in the browser, so
+  the map loads through `next/dynamic` with `ssr: false`. The filters, the
+  map's view and what its colors stand for live in the page's address
+  (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
+  open in a modal drawer and what's picked in a sheet that leaves the map
+  usable. Dark mode is the visitor's choice of light, dark or the
+  system's, kept in their browser and set before the first paint, and the
+  basemap follows it. The basemap is Mapbox's light or dark style,
+  restyled as each loads (`_lib/basemap.ts`): the cells sit under its
+  water, roads, borders and names, which are drawn to read on any of their
+  colors, and highways carry their numbers. Providers' logos are in
+  `public/providers`, each from the provider's own site, as `SOURCES.md`
+  there says.
+- `apps/api`: the API (Hono on Node). Each route is declared in
+  `src/routes` and does its work in a handler in `src/handlers`. Tiles are
+  made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
+  and kept in memory by their address; the ISPs in a view sum the same
+  cells. A lookup places its point in a 2020 census block through the
+  Census Bureau's geocoder (`src/lib/census.ts`) and answers for the finest
+  unit with homes there.
+- `packages/core`: what the data means, for every other part. The FCC's
+  technology codes and the groups they fall into, the speed tiers, the
+  profile code and the SQL written from it, the filter and its address
+  codec, ISP names, providers' labeled prices, the zoom table, and speed
+  wording. No dependencies.
+- `packages/validation`: the schemas, in Zod Mini, of every request the API
+  takes and every answer and error it gives (`API_ERRORS`).
+- `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
+  the template each vintage's own schema is made from, and the repositories
+  every query goes through. Tests run on PGlite.
+- `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
+  and its colors for each download tier, the shadows that draw edges, and
+  COSS's tokens) and COSS UI's components, copied in with the shadcn CLI as
+  its `README.md` says.
+- `packages/tsconfig`: compiler settings for the packages.
+- `tools/pipeline`: the command line that turns the FCC's files into the
+  tables the API reads, with DuckDB, and loads them. Its SQL is in
+  `tools/pipeline/sql`, its data (the FCC's zips and every build) in
+  `tools/pipeline/data`, which git leaves out.
+
+## How the data works
+
+- **A row of the FCC's files is one provider's offer at one location**, for
+  one technology: its fastest advertised download and upload, whether it is
+  low latency, and the location's census block and H3 cell. The FCC does not
+  publish where a location is, so the finest places we know are the H3
+  resolution-8 hexagon and the 2020 census block. Speeds are whole Mbps, and
+  nothing between 0 and 10 appears: 0/0 is service slower than 10/1, which
+  counts as tier 1 (any speed) like any other offer, and the panels say so.
+- **A location becomes a profile.** It has eight slots: the six groups
+  (fiber, cable, DSL, fixed wireless, low-orbit satellite, geostationary
+  satellite), then DSL and fixed wireless again for offers reported as high
+  latency, which some providers report for everything they sell. Each slot
+  holds the best download tier and the best upload tier its offers reach, 3
+  bits each, 48 bits in all. Each cell keeps how many homes have each
+  profile, for all providers together and for each ground ISP alone, so a
+  filter's share of homes is an exact sum with no double counting.
+- **A filter can name several ISPs**, and a home counts once if any of them
+  meets it. Each cell also keeps how many homes have each mix: the ground
+  ISPs that reach them, each with its own profile (`cell_mixes` and
+  `mixes`). A filter that names two or more ISPs sums those, so a home they
+  share is never counted twice. Coloring by best speed needs no mixes: it
+  is the best any of them reaches.
+- **The profile's layout is written in three places**: `packages/core`
+  (`profile.ts`, `tiers.ts`, `tech.ts`), the pipeline's SQL, and the
+  database's `bb_match`. The pipeline's SQL fragments are generated from
+  `core` (`tools/pipeline/src/fragments.ts`), and parity tests hold the rest
+  together. Change them together, and never reorder `SLOTS` or `GROUPS`: a
+  slot's place is its bits.
+- **An ISP is an FCC provider id**, which stays the same from one release to
+  the next (0 stands for every provider together). Its name is the brand it
+  reports for the most homes, tidied, unless `PROVIDER_NAMES` in
+  `packages/core/src/providers.ts` gives a better one. An offer shows the
+  brand its provider reports for that technology.
+- **Prices are curated, not the FCC's.** `packages/core/src/prices` keeps
+  the larger providers' plans as their FCC broadband labels state them,
+  each with the label's address and the day it was read. The API serves
+  them at `/v1/prices`, so they change with its deploys and need no new
+  vintage. A price never colors the map, since a label isn't tied to a
+  place; the price limit only sorts the providers in the panels and the
+  picker.
+- **A vintage never changes once loaded.** Each FCC release loads into its
+  own schema (`bdc_2025_12`), and `public.vintages` says which one is live.
+  Switching is one update, and so is going back. Answers carry the vintage in
+  their address, so they can be cached for good.
+- **The FCC's files are data, never code.** The pipeline downloads and
+  unzips them into `tools/pipeline/data`, and nothing there is ever run.
+  It builds one state at a time and deletes as it goes, so the whole country
+  fits on a laptop's disk.
+
+## Rules
+
+- **Next.js is a frontend only.** No server actions and no route handlers:
+  the browser calls the API, at `NEXT_PUBLIC_API_URL`.
+- **Every answer takes one of three shapes.** A success is the data itself,
+  or `{ data, meta }` when it says more about the data. An error is
+  `{ status: "error", code, error, message, details? }`: the HTTP status
+  again, a name in capitals from `API_ERRORS` in `packages/validation`, a
+  sentence, and anything more. A success with nothing to say answers 204
+  with no body.
+- **The API only adds to its answers.** The site and the API deploy
+  separately, so a field is never renamed or removed, and the site reads
+  every answer through its schema instead of trusting its shape.
+- **A request is checked where its route is declared.** Each route runs
+  `validate` with its schemas from `packages/validation`, so its handler is
+  given input that is already valid. A handler is a plain function that
+  knows nothing of Hono.
+- **Only the API and the pipeline's load touch the database, through
+  `packages/db`.** Every query is a repository there. Change `public`'s
+  tables in `packages/db/src/schema`, run
+  `pnpm db:generate --name <what-changed>`, and commit the SQL. Never edit a
+  migration that has been applied. A vintage's tables come from the template
+  in `packages/db/src/vintage/tables.ts`, not from migrations. Providers'
+  names are their own text, so they go in as parameters.
+- **An address never leaves the browser.** What someone types goes to Mapbox
+  only, as do the point of a house number clicked at street zoom, which
+  Mapbox names the address of, and a clicked hexagon's middle, which it
+  names the state of for its satellite offers. Mapbox's results are never
+  stored. The API is sent coordinates,
+  in a `POST`'s body, never in an address, because addresses end up in
+  hosts' logs and browser history. The API passes the point on to the
+  Census geocoder and keeps nothing. Logs hold neither coordinates nor
+  addresses, and the site's own address holds the view and the filters,
+  never what was searched. The view it keeps is coarse, to about a
+  kilometer and no closer than zoom 12, and is written only after moves
+  made by hand, so the site's own flight to a searched place never lands
+  there.
+- **`/healthz` never touches the database.** Render asks it every few
+  seconds, and a query that often would keep Neon awake all month.
+- **Say where the data comes from.** The site credits the FCC, Mapbox and
+  OpenStreetMap, says the data is what providers report, and carries the
+  FCC's "not endorsed or certified by the FCC" notice.
+- **Files and functions stay small.** Biome holds the code we write to 300
+  lines a file, 50 a function and a cognitive complexity of 15 (tests get
+  1,000 lines per file and no function limits). Split rather than raise a
+  limit. COSS's components, copied into `packages/ui`, are let off.
+- **Every primitive is COSS UI's**, added with the shadcn CLI into
+  `packages/ui`. Never depend on the `@coss/ui` npm package: it is AGPL.
+- **Tailwind reads classes from the source.** Keep each class in a plain
+  string: one glued to an interpolation is missed, and its style disappears
+  without an error.
+- **Packages export TypeScript source.** `exports` points at `src/index.ts`
+  and nothing is built between packages. Spell out the file extension in
+  relative imports (`./tiers.ts`), so Node can run the files as they are.
+- **Every variable a build reads is listed in `turbo.json`.** Turbo hides
+  unlisted variables from a task and reuses cached builds.
+- **A package's checks rerun when one it imports changes.** `typecheck` and
+  `test` depend on `turbo.json`'s `transit` task, which ties each package's
+  cache to the packages it imports. Without it, Turbo replays a cached pass.
+- **Commits** are Conventional Commits: `type(scope): Capitalized sentence`,
+  then bullet points. No co-author lines. A hook runs `pnpm lint` and
+  `pnpm typecheck` before each commit. Fix what it reports instead of
+  skipping it.
+
+## Commands
+
+Run these from the root.
+
+| Command                                           | What it does                                   |
+| ------------------------------------------------- | ---------------------------------------------- |
+| `pnpm lint`                                       | Biome lint and format check, the whole repo    |
+| `pnpm format`                                     | Format every file with Biome                   |
+| `pnpm typecheck`                                  | Type-check every package                       |
+| `pnpm test`                                       | Run every package's tests                      |
+| `pnpm dev`                                        | Start the API (4000) and the site (3000)       |
+| `pnpm db:migrate`                                 | Bring `public` in `.env`'s database up to date |
+| `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk         |
+| `pnpm pipeline report`                            | Print a build's sizes and checks               |
+| `pnpm pipeline load`                              | Load a build into its vintage's schema         |
+| `pnpm pipeline activate --vintage 2025-06`        | Make a loaded vintage the live one             |
+
+For one package, add a filter: `pnpm --filter @isp-map/core test`.
