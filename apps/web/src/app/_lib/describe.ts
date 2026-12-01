@@ -42,6 +42,14 @@ export function describeFilter(filter: Filter, ispName?: string): string {
   return `Homes that ${filterPhrase(filter, ispName)}`;
 }
 
+/** The filter in a line, for a narrow screen's filter button: "100/20+ · fiber or cable". */
+export function filterSummary(filter: Filter, ispName?: string): string {
+  const parts = [speedPhrase(filter), techPhrase(filter)];
+  if (ispName) parts.push(ispName);
+  if (filter.lowLatency) parts.push("low latency");
+  return parts.join(" · ");
+}
+
 const DATE = new Intl.DateTimeFormat("en-US", {
   month: "long",
   day: "numeric",

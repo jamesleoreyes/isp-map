@@ -15,7 +15,8 @@ export function Legend({
 }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="font-medium text-sm leading-snug">{title}</p>
+      {/* A narrow screen's filter button already says it. */}
+      <p className="font-medium text-sm leading-snug max-lg:hidden">{title}</p>
       <div className="flex items-end gap-3">
         <div className="flex flex-col items-center gap-1">
           <span className="h-2.5 w-5 rounded-sm bg-(--map-none)" />

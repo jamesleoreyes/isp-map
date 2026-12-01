@@ -1,9 +1,16 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
+import type { IspsAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { ispsQuery, metaQuery, tileUrl } from "../_lib/api";
 import { describeFilter } from "../_lib/describe";
@@ -14,6 +21,7 @@ import { useSelection } from "../_lib/use-selection";
 import { AddressSearch } from "./address-search";
 import { CellPanel } from "./cell-panel";
 import { FilterBar } from "./filter-bar";
+import { FilterSheet } from "./filter-sheet";
 import { Legend } from "./legend";
 import { PlacePanel } from "./place-panel";
 
@@ -96,6 +104,42 @@ function SelectionPanel({
   );
 }
 
+type SearchProps = ComponentProps<typeof AddressSearch>;
+
+/** The search and the filters: the whole bar on a wide screen, one line that opens it on a narrow one. */
+function SearchCard({
+  near,
+  onPick,
+  filter,
+  onChange,
+  isps,
+  ispName,
+}: {
+  near: SearchProps["near"];
+  onPick: SearchProps["onPick"];
+  filter: Filter;
+  onChange: (next: Filter) => void;
+  isps: IspsAnswer;
+  ispName?: string;
+}) {
+  return (
+    <Panel className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
+      <AddressSearch near={near} onPick={onPick} />
+      <div className="hidden lg:block">
+        <FilterBar filter={filter} onChange={onChange} isps={isps} />
+      </div>
+      <div className="lg:hidden">
+        <FilterSheet
+          filter={filter}
+          onChange={onChange}
+          isps={isps}
+          ispName={ispName}
+        />
+      </div>
+    </Panel>
+  );
+}
+
 /** The live release, its ISPs, and the one the filter names. */
 function useRelease(filter: Filter) {
   const meta = useQuery(metaQuery);
@@ -152,15 +196,15 @@ export function MapApp() {
           moment.
         </Notice>
       )}
-      <Panel className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
-        <AddressSearch near={near} onPick={picked.pickPlace} />
-        <FilterBar
-          filter={filter}
-          onChange={setFilter}
-          isps={isps.data ?? []}
-        />
-      </Panel>
-      <Panel className="bottom-8 left-3 w-[min(22rem,calc(100%-1.5rem))]">
+      <SearchCard
+        near={near}
+        onPick={picked.pickPlace}
+        filter={filter}
+        onChange={setFilter}
+        isps={isps.data ?? []}
+        ispName={isp?.name}
+      />
+      <Panel className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
         <Legend
           title={describeFilter(filter, isp?.name)}
           asOf={vintage?.asOf}
