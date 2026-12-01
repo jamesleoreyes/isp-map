@@ -11,7 +11,7 @@ import {
 import { Spinner } from "@isp-map/ui/components/spinner";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   type Suggestion,
   searchPlaces,
@@ -67,6 +67,27 @@ function Suggestions({ status, busy }: { status: ReactNode; busy: boolean }) {
 }
 
 /**
+ * The place last found, kept apart from the box's value, which editing the
+ * text can empty, so the × still knows which place it's clearing.
+ */
+function useFound(
+  onPick: (place: Suggestion) => void,
+  onClear?: (found: Suggestion | null) => void,
+) {
+  const found = useRef<Suggestion | null>(null);
+  return {
+    pick(place: Suggestion) {
+      found.current = place;
+      onPick(place);
+    },
+    clear() {
+      onClear?.(found.current);
+      found.current = null;
+    },
+  };
+}
+
+/**
  * The search box. What someone types goes to Mapbox for suggestions; a
  * picked address is looked up, and a wider place is shown on the map. Its
  * × clears it, and says which place it had found.
@@ -83,6 +104,7 @@ export function AddressSearch({
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
+  const found = useFound(onPick, onClear);
   const query = useDebounced(text.trim(), 250);
   const asking =
     query.length >= MIN_LETTERS &&
@@ -108,7 +130,7 @@ export function AddressSearch({
       value={picked}
       onValueChange={(place: Suggestion | null) => {
         setPicked(place);
-        if (place) onPick(place);
+        if (place) found.pick(place);
       }}
       inputValue={text}
       onInputValueChange={setText}
@@ -122,10 +144,7 @@ export function AddressSearch({
         startAddon={<SearchIcon aria-hidden="true" />}
         showTrigger={false}
         showClear
-        clearProps={{
-          "aria-label": "Clear search",
-          onClick: () => onClear?.(picked),
-        }}
+        clearProps={{ "aria-label": "Clear search", onClick: found.clear }}
       />
       {text.trim() !== "" && (
         <Suggestions status={status} busy={search.isFetching} />
