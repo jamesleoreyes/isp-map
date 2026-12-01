@@ -6,7 +6,8 @@
      @import "@isp-map/ui/theme.css";
 
    This is the only place colors are written down, the map's included: the
-   map reads its ramp from the --map-* variables at run time.
+   map reads its ramp and its basemap's colors from the --map-* variables
+   at run time.
 --------------------------------------------------------------------------- */
 
 /* Tailwind finds the classes of the shared components here, as it finds the
@@ -130,6 +131,23 @@
   --map-tier-4: #4a85d3;
   --map-tier-5: #2a5fb4;
   --map-tier-6: #123f86;
+
+  /* The basemap, drawn over the cells: water, roads, borders and the names
+     of places, dark enough to read on any of the ramp's colors. Water is
+     cyan where the ramp is blue, so a lake never reads as a cell. A halo
+     sets a name or a border apart from what's under it, and paper fills
+     a highway's badge. */
+  --map-water: #bfe1ee;
+  --map-shore: #6ba8c7;
+  --map-road: #ffffff;
+  --map-road-edge: rgba(39, 49, 73, 0.55);
+  --map-border: #3b4254;
+  --map-label: var(--color-ink);
+  --map-label-muted: #393f4c;
+  --map-label-faint: var(--color-slate);
+  --map-label-water: #305d7e;
+  --map-halo: rgba(255, 255, 255, 0.92);
+  --map-paper: var(--color-paper);
 }
 
 @layer base {
@@ -189,4 +207,17 @@
   --map-tier-4: #3e7cce;
   --map-tier-5: #64a0ee;
   --map-tier-6: #a3cbff;
+
+  /* Water darker than the land, roads and names lighter. */
+  --map-water: #18282f;
+  --map-shore: #396a7f;
+  --map-road: #b8bdc6;
+  --map-road-edge: rgba(9, 11, 17, 0.75);
+  --map-border: #b6bac3;
+  --map-label: var(--color-snow);
+  --map-label-muted: #cdd0d6;
+  --map-label-faint: var(--color-ash);
+  --map-label-water: #81b8cf;
+  --map-halo: rgba(22, 24, 28, 0.88);
+  --map-paper: var(--color-night);
 }
