@@ -77,6 +77,24 @@ export default function AboutPage() {
           one&apos;s offer there.
         </li>
       </Section>
+      <Section title="What the prices are">
+        <li>
+          Each price is from the provider&apos;s own broadband label, the FCC
+          disclosure every provider publishes for its plans. A panel shows the
+          cheapest plan that meets your filter, links its label, and says what
+          an introductory price becomes.
+        </li>
+        <li>
+          Prices can vary by address, and only the larger providers&apos; labels
+          have been read so far. A provider with no price shown has none on file
+          yet.
+        </li>
+        <li>
+          A price limit sorts the providers in the panels and the picker. It
+          doesn&apos;t change the map&apos;s colors, since a label isn&apos;t
+          tied to a place.
+        </li>
+      </Section>
       <Section title="How fine it is">
         <li>
           The FCC doesn&apos;t publish where each location is, only its census

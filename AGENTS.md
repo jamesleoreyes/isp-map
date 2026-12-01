@@ -29,7 +29,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
-  codec, ISP names, the zoom table, and speed wording. No dependencies.
+  codec, ISP names, providers' labeled prices, the zoom table, and speed
+  wording. No dependencies.
 - `packages/validation`: the schemas, in Zod Mini, of every request the API
   takes and every answer and error it gives (`API_ERRORS`).
 - `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
@@ -79,6 +80,13 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   reports for the most homes, tidied, unless `PROVIDER_NAMES` in
   `packages/core/src/providers.ts` gives a better one. An offer shows the
   brand its provider reports for that technology.
+- **Prices are curated, not the FCC's.** `packages/core/src/prices` keeps
+  the larger providers' plans as their FCC broadband labels state them,
+  each with the label's address and the day it was read. The API serves
+  them at `/v1/prices`, so they change with its deploys and need no new
+  vintage. A price never colors the map, since a label isn't tied to a
+  place; the price limit only sorts the providers in the panels and the
+  picker.
 - **A vintage never changes once loaded.** Each FCC release loads into its
   own schema (`bdc_2025_12`), and `public.vintages` says which one is live.
   Switching is one update, and so is going back. Answers carry the vintage in
