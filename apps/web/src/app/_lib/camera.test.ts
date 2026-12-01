@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MapRef } from "react-map-gl/mapbox";
-import { middleOfView, offsetFor, showPoint, zoomStep } from "./camera.ts";
+import {
+  middleOfView,
+  offsetFor,
+  showCountry,
+  showPoint,
+  zoomStep,
+} from "./camera.ts";
 
 /** A map that only records the camera moves asked of it. */
 function fakeMap(zoom: number) {
@@ -10,6 +16,7 @@ function fakeMap(zoom: number) {
     getContainer: () => ({ clientWidth: 1440, clientHeight: 900 }),
     getZoom: () => zoom,
     unproject: ([x, y]: [number, number]) => ({ x, y }),
+    cameraForBounds: () => ({ center: { lng: -95.85, lat: 37.95 }, zoom: 3.4 }),
     easeTo: (options: unknown, eventData?: unknown) =>
       moves.push({ kind: "ease", options, eventData }),
     flyTo: (options: unknown, eventData?: unknown) =>
@@ -65,4 +72,16 @@ test("finding the visitor is the site's own move, so the page's address never ho
       eventData: undefined,
     },
   ]);
+});
+
+test("the whole country lands in the middle of what the cards leave in view", () => {
+  const { map, moves } = fakeMap(9);
+  // A phone with its sheet open covers more at the foot than at the top.
+  const cover = { top: 132, right: 0, bottom: 380, left: 0 };
+  const byHand = { originalEvent: new Event("click") };
+  showCountry(map, cover, byHand);
+  assert.equal(moves.length, 1);
+  const [{ options, eventData }] = moves;
+  assert.deepEqual((options as { offset: unknown }).offset, offsetFor(cover));
+  assert.equal(eventData, byHand);
 });

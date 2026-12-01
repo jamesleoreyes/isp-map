@@ -249,7 +249,11 @@ export function zoomStep(
   );
 }
 
-/** Eases the map out (or in) to the whole country, clear of the cards, facing north. */
+/**
+ * Eases the map out (or in) to the whole country, in the middle of what the
+ * cards leave in view, facing north. Mapbox fits a box inside the padding
+ * but centers it on the whole map, so the fit is moved to that middle.
+ */
 export function showCountry(map: MapRef, cover: Cover, byHand: ByHand): void {
   const camera = map.cameraForBounds(COUNTRY, {
     padding: {
@@ -264,6 +268,7 @@ export function showCountry(map: MapRef, cover: Cover, byHand: ByHand): void {
     {
       center: camera.center,
       zoom: camera.zoom,
+      offset: offsetFor(cover),
       bearing: 0,
       pitch: 0,
       duration: SHOW_MS,
