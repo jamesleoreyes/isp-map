@@ -99,7 +99,7 @@ export function shortOfFilter(
   if (only === "price" && limit !== null) return `Over $${limit}/mo here`;
   const down = filter.down > 1 ? tierLabel(DOWN_THRESHOLDS, filter.down) : null;
   const up = filter.up > 1 ? tierLabel(UP_THRESHOLDS, filter.up) : null;
-  if (only !== "speed" || (!down && !up)) return "Short of your filter here";
+  if (only !== "speed" || (!down && !up)) return "Don't match your filters";
   if (down && up) return `Below ${down}/${up} here`;
   if (down) return `Below ${down}${down.endsWith("Gig") ? "" : " Mbps"} here`;
   return `Under ${up} Mbps up here`;

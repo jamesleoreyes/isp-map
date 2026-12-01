@@ -45,15 +45,15 @@ test("the heading over left-out providers says what they lack when it's one thin
   assert.equal(shortOfFilter(at(1, 3), speed, null), "Under 20 Mbps up here");
   assert.equal(
     shortOfFilter(at(1, 0), speed, null),
-    "Short of your filter here",
+    "Don't match your filters",
   );
   const price = new Set(["price"] as const);
   assert.equal(shortOfFilter(at(3, 3), price, 50), "Over $50/mo here");
   const mixed = new Set(["speed", "price"] as const);
-  assert.equal(shortOfFilter(at(3, 3), mixed, 50), "Short of your filter here");
+  assert.equal(shortOfFilter(at(3, 3), mixed, 50), "Don't match your filters");
   const other = new Set(["other"] as const);
   assert.equal(
     shortOfFilter(at(3, 3), other, null),
-    "Short of your filter here",
+    "Don't match your filters",
   );
 });
