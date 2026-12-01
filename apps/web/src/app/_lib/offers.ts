@@ -48,6 +48,11 @@ export function offerMeets(offer: Speeds, filter: Filter): boolean {
   return meets(profile, filter);
 }
 
+/** The same filter at any speed, to tell a provider that's too slow from one that's left out. */
+export function anySpeed(filter: Filter): Filter {
+  return { ...filter, down: 1, up: 0 };
+}
+
 /**
  * Whether a provider in a cell meets the filter. A cell's own answer counts
  * its matching homes. A lookup's nearby providers have only their best
@@ -55,6 +60,11 @@ export function offerMeets(offer: Speeds, filter: Filter): boolean {
  */
 export function cellIspMeets(isp: CellIsp, filter: Filter): boolean {
   if (isp.matched !== undefined) return isp.matched > 0;
+  return cellIspTiersMeet(isp, filter);
+}
+
+/** Whether a provider's best tiers in a cell meet the filter, read loosely. */
+export function cellIspTiersMeet(isp: CellIsp, filter: Filter): boolean {
   const tiers: Tiers[] = SLOTS.map(() => ({ down: 0, up: 0 }));
   for (const offer of isp.offers) {
     const slot = SLOTS.findIndex(

@@ -4,7 +4,8 @@ import type { Filter } from "@isp-map/core";
 import type { CellAnswer } from "@isp-map/validation";
 import { filterPhrase } from "../_lib/describe";
 import { cellArea, homesWord, percent } from "../_lib/offers";
-import { CellIspRow, FinePrint, Loading, PanelShell } from "./panel-parts";
+import { FinePrint, Loading, PanelShell } from "./panel-parts";
+import { CellIspList } from "./provider-lists";
 
 function CellDetails({
   answer,
@@ -23,16 +24,7 @@ function CellDetails({
         {filterPhrase(filter, ispNames)}.
       </p>
       {isps.length > 0 ? (
-        <ul className="divide-y">
-          {isps.map((isp) => (
-            <CellIspRow
-              key={isp.isp.id}
-              isp={isp}
-              of={cell.homes}
-              filter={filter}
-            />
-          ))}
-        </ul>
+        <CellIspList isps={isps} of={cell.homes} filter={filter} />
       ) : (
         <p className="text-muted-foreground text-sm">
           No ground provider reports service here.

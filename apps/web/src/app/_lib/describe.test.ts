@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_FILTER } from "@isp-map/core";
-import { describeFilter, filterSummary, ispsPhrase } from "./describe.ts";
+import {
+  describeFilter,
+  filterSummary,
+  ispsPhrase,
+  shortOfFilter,
+} from "./describe.ts";
 
 test("picked providers read as a list, shortened after three", () => {
   assert.equal(ispsPhrase([]), "");
@@ -28,4 +33,15 @@ test("the legend and the phone's filter button name the picked providers", () =>
     "100/20+ · fiber · Spectrum +2",
   );
   assert.equal(filterSummary(filter), "100/20+ · fiber");
+});
+
+test("the heading over left-out providers names the speed when that's all they lack", () => {
+  const at = (down: number, up: number) => ({ ...DEFAULT_FILTER, down, up });
+  assert.equal(shortOfFilter(at(3, 3), true), "Below 100/20 here");
+  assert.equal(shortOfFilter(at(6, 5), true), "Below 2 Gig/500 here");
+  assert.equal(shortOfFilter(at(5, 0), true), "Below 1 Gig here");
+  assert.equal(shortOfFilter(at(4, 0), true), "Below 250 Mbps here");
+  assert.equal(shortOfFilter(at(1, 3), true), "Under 20 Mbps up here");
+  assert.equal(shortOfFilter(at(3, 3), false), "Short of your filter here");
+  assert.equal(shortOfFilter(at(1, 0), true), "Short of your filter here");
 });

@@ -6,15 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiFailure, lookupQuery } from "../_lib/api";
 import type { Suggestion } from "../_lib/geocode";
 import { cellArea, theHomes } from "../_lib/offers";
-import {
-  CellIspRow,
-  FinePrint,
-  Loading,
-  OfferRow,
-  PanelShell,
-  SatelliteRow,
-  Section,
-} from "./panel-parts";
+import { FinePrint, Loading, PanelShell, Section } from "./panel-parts";
+import { CellIspList, OfferList, SatelliteList } from "./provider-lists";
 
 /**
  * What the offers are for, in a sentence. A place with no homes and no
@@ -55,48 +48,22 @@ function PlaceDetails({
         </p>
       )}
       {offers.length > 0 && (
-        <ul className="divide-y">
-          {offers.map((offer) => (
-            <OfferRow
-              key={`${offer.isp.id}-${offer.tech}`}
-              offer={offer}
-              of={place.homes}
-              filter={filter}
-            />
-          ))}
-        </ul>
+        <OfferList offers={offers} of={place.homes} filter={filter} />
       )}
       {areaOnly && nearby.length > 0 && (
-        <ul className="divide-y">
-          {nearby.map((isp) => (
-            <CellIspRow
-              key={isp.isp.id}
-              isp={isp}
-              of={place.homes}
-              filter={filter}
-            />
-          ))}
-        </ul>
+        <CellIspList isps={nearby} of={place.homes} filter={filter} />
       )}
       {!areaOnly && nearby.length > 0 && (
         <Section
           title="Nearby, not reported for these homes"
           count={nearby.length}
         >
-          {nearby.map((isp) => (
-            <CellIspRow key={isp.isp.id} isp={isp} of={null} filter={filter} />
-          ))}
+          <CellIspList isps={nearby} of={null} filter={filter} />
         </Section>
       )}
       {satellite.length > 0 && (
         <Section title="Satellite" count={satellite.length}>
-          {satellite.map((offer) => (
-            <SatelliteRow
-              key={`${offer.isp.id}-${offer.tech}`}
-              offer={offer}
-              filter={filter}
-            />
-          ))}
+          <SatelliteList offers={satellite} filter={filter} />
         </Section>
       )}
     </>

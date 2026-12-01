@@ -233,7 +233,7 @@ export function Section({
         />
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <ul className="divide-y">{children}</ul>
+        <div className="flex flex-col gap-3">{children}</div>
       </CollapsiblePanel>
     </Collapsible>
   );

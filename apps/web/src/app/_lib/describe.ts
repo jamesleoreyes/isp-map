@@ -85,6 +85,19 @@ export function filterSummary(
   return parts.join(" · ");
 }
 
+/**
+ * The heading over the providers a filter leaves out. When speed is all
+ * they lack, it says which: "Below 100/20 here", "Below 1 Gig here".
+ */
+export function shortOfFilter(filter: Filter, speedOnly: boolean): string {
+  const down = filter.down > 1 ? tierLabel(DOWN_THRESHOLDS, filter.down) : null;
+  const up = filter.up > 1 ? tierLabel(UP_THRESHOLDS, filter.up) : null;
+  if (!speedOnly || (!down && !up)) return "Short of your filter here";
+  if (down && up) return `Below ${down}/${up} here`;
+  if (down) return `Below ${down}${down.endsWith("Gig") ? "" : " Mbps"} here`;
+  return `Under ${up} Mbps up here`;
+}
+
 const DATE = new Intl.DateTimeFormat("en-US", {
   month: "long",
   day: "numeric",
