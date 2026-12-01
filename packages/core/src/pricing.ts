@@ -17,7 +17,7 @@ export type LabeledPlan = {
   /** The label's monthly price, in US dollars. */
   monthly: number;
   /** When that price is introductory: for how many months, and the price after. */
-  intro?: { months: number; then: number };
+  intro?: { months: number; after: number };
 };
 
 /** A provider's labeled plans, where they were read, and when. */

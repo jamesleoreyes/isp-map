@@ -4,9 +4,11 @@ import { gunzipSync } from "node:zlib";
 import { profileFromOffers, TECH } from "@isp-map/core";
 import type { Db } from "@isp-map/db";
 import { createTestDb, createTestVintage } from "@isp-map/db/testing";
+import { pricesAnswer } from "@isp-map/validation";
 import { VectorTile } from "@mapbox/vector-tile";
 import { cellToLatLng, latLngToCell } from "h3-js";
 import Pbf from "pbf";
+import { z } from "zod/mini";
 import { createApp } from "./app.ts";
 import { CELLS_LAYER } from "./lib/mvt.ts";
 
@@ -166,6 +168,14 @@ test("unknown releases, unknown ISPs and tiles off the map are refused", async (
   );
   const offMap = await app.request("/v1/2025-06/tiles/2/9/1.mvt");
   assert.equal(offMap.status, 400);
+});
+
+test("every provider's labeled prices come in one answer, kept for a day", async () => {
+  const res = await app.request("/v1/prices");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Cache-Control") ?? "", /max-age=86400/);
+  const body = z.safeParse(pricesAnswer, await res.json());
+  assert.equal(body.success, true);
 });
 
 test("a browser on the site may draw the tiles", async () => {

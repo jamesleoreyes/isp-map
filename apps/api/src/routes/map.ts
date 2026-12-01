@@ -10,6 +10,7 @@ import { FOREVER } from "../answer.ts";
 import type { AppEnv, Deps } from "../context.ts";
 import { areaIsps } from "../handlers/area.ts";
 import { isps, meta } from "../handlers/meta.ts";
+import { prices } from "../handlers/prices.ts";
 import { tile } from "../handlers/tile.ts";
 import { validate } from "../middleware/validate.ts";
 import { cacheControl, send } from "./send.ts";
@@ -26,10 +27,11 @@ function sendTile(c: Context<AppEnv>, gzipped: Uint8Array): Response {
   return c.body(gunzipSync(gzipped) as Uint8Array<ArrayBuffer>);
 }
 
-/** The map's routes: what is live, the ISPs, those in a view, and the tiles. */
+/** The map's routes: what is live, the ISPs and their prices, those in a view, and the tiles. */
 export function mapRoutes(deps: Deps) {
   return new Hono<AppEnv>()
     .get("/v1/meta", async (c) => send(c, await meta(deps)))
+    .get("/v1/prices", (c) => send(c, prices()))
     .get("/v1/:vintage/isps", validate("param", vintageParams), async (c) =>
       send(c, await isps(deps, c.req.valid("param").vintage)),
     )
