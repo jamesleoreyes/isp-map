@@ -98,6 +98,7 @@ function LowLatency({
       <Switch
         id={id}
         aria-describedby={hintId}
+        className="data-checked:bg-info"
         checked={checked}
         onCheckedChange={onChange}
       />

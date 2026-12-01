@@ -14,7 +14,7 @@ export type Segment<T extends string = string> = { value: T; label: string };
 // option's radius plus its padding, so the two curves run parallel.
 const TRACK = "rounded-lg bg-muted p-0.5";
 const OPTION =
-  "rounded-md px-2.5 text-muted-foreground text-sm transition-[color,background-color,box-shadow] duration-150 ease-out hover:bg-transparent hover:text-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-(--shadow-border) dark:data-pressed:bg-input";
+  "rounded-md px-2.5 text-muted-foreground text-sm transition-[color,background-color,box-shadow] duration-150 ease-out hover:bg-transparent hover:text-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-(--shadow-raised) dark:data-pressed:bg-input";
 // Filling its row, the options share the width evenly; otherwise each is as
 // wide as its name, which a shared width would cut short.
 const SHARED = "flex-1 px-2";
