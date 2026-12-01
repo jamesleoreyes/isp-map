@@ -125,7 +125,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   in `packages/db/src/vintage/tables.ts`, not from migrations. Providers'
   names are their own text, so they go in as parameters.
 - **An address never leaves the browser.** What someone types goes to Mapbox
-  only, and Mapbox's results are never stored. The API is sent coordinates,
+  only, as do the point of a house number clicked at street zoom, which
+  Mapbox names the address of, and a clicked hexagon's middle, which it
+  names the state of for its satellite offers. Mapbox's results are never
+  stored. The API is sent coordinates,
   in a `POST`'s body, never in an address, because addresses end up in
   hosts' logs and browser history. The API passes the point on to the
   Census geocoder and keeps nothing. Logs hold neither coordinates nor
