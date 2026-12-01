@@ -79,7 +79,7 @@ export function CellIspRow({
     <ProviderItem isp={isp.isp} meets={meets} quote={quote} more>
       {(open) =>
         fastestFirst(isp.offers).map((offer) => {
-          const coverage = coverageOf(offer, filter);
+          const coverage = coverageOf(offer, filter, isp.isp.slug);
           const top = fastestOf(offer);
           return (
             <Fragment key={`${offer.group}-${offer.lowLatency}`}>

@@ -51,37 +51,45 @@ function pairMatches(slot: number, tiers: Tiers, filter: Filter): boolean {
  * The homes past the fastest in an answer from after the API counted the
  * fastest tiers but before it counted the slower ones: they reach
  * something slower, and it doesn't say what. Where the filter takes even
- * the slowest service they all match; otherwise there's no telling.
+ * the slowest service they all match, where it leaves the provider out
+ * none do, and otherwise there's no telling.
  */
 function unreportedOf(
   offer: TierOffer,
-  slot: number,
-  filter: Filter,
+  matches: (tiers: Tiers) => boolean,
+  counts: boolean,
 ): Unreported | null {
   if (!offer.fastest || offer.slower) return null;
   const homes = offer.homes - offer.fastest.homes;
   if (homes <= 0) return null;
-  return { homes, matches: pairMatches(slot, SLOWEST, filter) || null };
+  return { homes, matches: matches(SLOWEST) || (counts ? null : false) };
 }
 
 /**
- * An offer's homes by the tiers they reach, and how many match the filter.
- * An answer from before the API counted the pairs has only the best tiers,
+ * A provider's offer's homes by the tiers they reach, and how many match
+ * the filter, as the map counts them: none, when the filter names other
+ * providers. An answer from before the API counted the pairs has only the best tiers,
  * read as if every home reached them; one from before it counted the
  * slower pairs keeps the rest of its homes, at speeds it doesn't give.
  */
-export function coverageOf(offer: TierOffer, filter: Filter): Coverage {
+export function coverageOf(
+  offer: TierOffer,
+  filter: Filter,
+  isp: string,
+): Coverage {
   const slot = SLOTS.findIndex(
     (s) => s.group === offer.group && s.highLatency !== offer.lowLatency,
   );
+  const counts = filter.isps.length === 0 || filter.isps.includes(isp);
+  const matches = (tiers: Tiers) => counts && pairMatches(slot, tiers, filter);
   const counted = offer.fastest
     ? [offer.fastest, ...(offer.slower ?? [])]
     : [{ down: offer.down, up: offer.up, homes: offer.homes }];
   const pairs = counted.map((pair) => ({
     ...pair,
-    matches: pairMatches(slot, pair, filter),
+    matches: matches(pair),
   }));
-  const unreported = unreportedOf(offer, slot, filter);
+  const unreported = unreportedOf(offer, matches, counts);
   const open = unreported?.matches === null ? unreported.homes : 0;
   const match =
     pairs.reduce((sum, p) => sum + (p.matches ? p.homes : 0), 0) +
