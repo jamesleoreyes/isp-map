@@ -17,8 +17,12 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   open in a modal drawer and what's picked in a sheet that leaves the map
   usable. Dark mode is the visitor's choice of light, dark or the
   system's, kept in their browser and set before the first paint, and the
-  basemap follows it. Providers' logos are in `public/providers`, each from
-  the provider's own site, as `SOURCES.md` there says.
+  basemap follows it. The basemap is Mapbox's light or dark style,
+  restyled as each loads (`_lib/basemap.ts`): the cells sit under its
+  water, roads, borders and names, which are drawn to read on any of their
+  colors, and highways carry their numbers. Providers' logos are in
+  `public/providers`, each from the provider's own site, as `SOURCES.md`
+  there says.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
