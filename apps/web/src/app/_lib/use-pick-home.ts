@@ -1,31 +1,33 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { placeAt } from "./geocode";
 import type { Home } from "./homes";
 import type { useSelection } from "./use-selection";
 
-type Picked = Pick<ReturnType<typeof useSelection>, "pickPlace">;
+type Picked = Pick<
+  ReturnType<typeof useSelection>,
+  "pickPlace" | "startLookup"
+>;
 
 /**
  * Picks the home whose house number someone clicked: Mapbox's geocoder
  * names its address, and its panel opens as a searched address's does,
- * without the camera flying. Only the latest click counts.
+ * without the camera flying. Another click, or any pick or close before
+ * the address comes back, calls it off.
  */
-export function usePickHome({ pickPlace }: Picked) {
-  const latest = useRef(0);
+export function usePickHome({ pickPlace, startLookup }: Picked) {
   return useCallback(
     (home: Home) => {
-      latest.current += 1;
-      const click = latest.current;
-      void placeAt(home, "address")
+      const signal = startLookup();
+      void placeAt(home, "address", signal)
         .catch(() => null)
         .then((place) => {
-          if (click === latest.current && place?.isAddress) {
+          if (!signal.aborted && place?.isAddress) {
             pickPlace(place, { fly: false });
           }
         });
     },
-    [pickPlace],
+    [pickPlace, startLookup],
   );
 }

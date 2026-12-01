@@ -7,6 +7,7 @@ import type { MapRef } from "react-map-gl/mapbox";
 import { cellQuery } from "./api";
 import { panelCover, reveal, showPlace } from "./camera";
 import type { Suggestion } from "./geocode";
+import { pendingLookup } from "./pending-lookup";
 
 /** What a panel is open for: an address someone picked, or a hexagon they clicked. */
 export type Selection =
@@ -20,11 +21,25 @@ export type Selection =
  */
 type Picked = { selection: Selection; fromCell: boolean };
 
+/** While a panel is open, Escape closes it, unless something inside already took the key. */
+function useEscapeCloses(open: boolean, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, close]);
+}
+
 /**
  * The open panel's subject, and the cell's answer when it is a cell. The
  * last answer stays on screen while a changed filter or another cell loads,
  * but a panel opening anew starts from its loading state. What's picked is
- * kept clear of the panel, and Escape closes it.
+ * kept clear of the panel, and Escape closes it. A pick still waiting on a
+ * lookup, such as a clicked house number's address, is called off by any
+ * pick or close made before its answer comes.
  */
 export function useSelection(
   mapRef: RefObject<MapRef | null>,
@@ -36,6 +51,7 @@ export function useSelection(
     selection: null,
     fromCell: false,
   });
+  const [lookup] = useState(pendingLookup);
   const h3 = selection?.kind === "cell" ? selection.h3 : "";
   const cell = useQuery({
     ...cellQuery(vintage ?? "", h3, filter),
@@ -48,6 +64,7 @@ export function useSelection(
   // it of the panel; a searched place is flown to.
   const pickPlace = useCallback(
     (place: Suggestion, { fly = true }: { fly?: boolean } = {}) => {
+      lookup.callOff();
       const map = mapRef.current;
       const cover = map ? panelCover(map, wide) : null;
       if (map && cover && fly) showPlace(map, place, cover);
@@ -57,10 +74,11 @@ export function useSelection(
         fromCell: false,
       });
     },
-    [mapRef, wide],
+    [mapRef, wide, lookup],
   );
   const pickCell = useCallback(
     (picked: string | null, at?: { lng: number; lat: number }) => {
+      lookup.callOff();
       const map = mapRef.current;
       if (picked && at && map) reveal(map, at, panelCover(map, wide));
       setPicked((current) => {
@@ -71,21 +89,20 @@ export function useSelection(
         return wasCell ? { selection: null, fromCell: false } : current;
       });
     },
-    [mapRef, wide],
+    [mapRef, wide, lookup],
   );
-  const close = useCallback(
-    () => setPicked({ selection: null, fromCell: false }),
-    [],
-  );
+  const close = useCallback(() => {
+    lookup.callOff();
+    setPicked({ selection: null, fromCell: false });
+  }, [lookup]);
+  useEscapeCloses(selection !== null, close);
 
-  useEffect(() => {
-    if (!selection) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selection, close]);
-
-  return { selection, cell, pickPlace, pickCell, close };
+  return {
+    selection,
+    cell,
+    pickPlace,
+    pickCell,
+    close,
+    startLookup: lookup.start,
+  };
 }
