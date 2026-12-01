@@ -22,7 +22,8 @@ function middleOf(
  * what Mapbox's geocoder places at its middle: a postcode, which knows its
  * state. Cells a kilometer or so apart share the question, so a click
  * nearby asks nothing new, and while another hexagon's state is asked for
- * the last offers stay, which most often are the same state's anyway.
+ * the last offers stay, which most often are the same state's anyway. A
+ * place with no state has none.
  */
 export function useCellSatellite(
   vintage: string,
@@ -47,7 +48,8 @@ export function useCellSatellite(
     enabled: state !== null,
     placeholderData: keepPreviousData,
   });
+  const offers = state === null ? undefined : satellite.data;
   const loading =
-    satellite.data === undefined && (place.isLoading || satellite.isLoading);
-  return { offers: satellite.data, loading };
+    offers === undefined && (place.isLoading || satellite.isLoading);
+  return { offers, loading };
 }
