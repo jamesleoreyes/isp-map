@@ -1,13 +1,17 @@
 import { type Quote, quoteText } from "../_lib/prices";
 
-/** A provider's price from its broadband label, what an introductory price becomes, and the label. */
+/**
+ * A provider's price from its broadband label: the plan it's for, any
+ * range by area, what an introductory price becomes, and the label.
+ */
 export function PriceLine({ quote, name }: { quote: Quote; name: string }) {
-  const { price, intro } = quoteText(quote);
+  const { price, terms } = quoteText(quote);
   return (
     <p className="ps-7 text-xs">
       <span className="font-medium">{price}</span>
       <span className="text-muted-foreground">
-        {intro ? `, ${intro}` : ""} ·{" "}
+        {" "}
+        {terms} ·{" "}
         <a
           href={quote.source}
           target="_blank"

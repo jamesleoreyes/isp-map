@@ -26,10 +26,25 @@ test("a quote is the cheapest plan that meets the filter, with its label", () =>
   assert.equal(quote?.plan.name, "Fiber 300");
   assert.equal(quote?.source, "https://example.com/labels");
   assert.deepEqual(quote && quoteText(quote), {
-    price: "From $55/mo",
-    intro: "then $80/mo after 12 months",
+    price: "$55/mo",
+    terms: "for Fiber 300, then $80/mo after 12 months",
   });
   assert.equal(quoteFor(undefined, DEFAULT_FILTER, ["fiber"]), null);
+});
+
+test("a plan priced by area reads as its range", () => {
+  const plan = {
+    name: "Fiber 1 Gig",
+    group: "fiber" as const,
+    down: 1000,
+    up: 1000,
+    monthly: 49,
+    upTo: 89.99,
+  };
+  assert.deepEqual(quoteText({ plan, meets: true, source: "https://x.test" }), {
+    price: "$49–$89.99/mo",
+    terms: "for Fiber 1 Gig, by area",
+  });
 });
 
 test("a price limit is met by any plan that meets the filter at it or under", () => {

@@ -65,12 +65,16 @@ export function dollars(amount: number): string {
 }
 
 /** A quote as a panel writes it: "From $55/mo", and what an introductory price becomes. */
-export function quoteText(quote: Quote): { price: string; intro?: string } {
-  const { monthly, intro } = quote.plan;
-  const price = `From ${dollars(monthly)}/mo`;
-  if (!intro) return { price };
-  return {
-    price,
-    intro: `then ${dollars(intro.after)}/mo after ${intro.months} months`,
-  };
+export function quoteText(quote: Quote): { price: string; terms: string } {
+  const { name, monthly, upTo, intro } = quote.plan;
+  const price =
+    upTo === undefined
+      ? `${dollars(monthly)}/mo`
+      : `${dollars(monthly)}–${dollars(upTo)}/mo`;
+  const terms = [`for ${name}`];
+  if (upTo !== undefined) terms.push("by area");
+  if (intro) {
+    terms.push(`then ${dollars(intro.after)}/mo after ${intro.months} months`);
+  }
+  return { price, terms: terms.join(", ") };
 }
