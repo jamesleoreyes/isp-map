@@ -3,7 +3,6 @@ import {
   type BlockOffer,
   blockOffers,
   cellProfiles,
-  type SatelliteOffer,
   satelliteOffers,
 } from "@isp-map/db";
 import type { LookupAnswer, LookupBody } from "@isp-map/validation";
@@ -12,6 +11,7 @@ import { type Answer, refusal } from "../answer.ts";
 import type { Deps } from "../context.ts";
 import { cellIsps, summarizeCell } from "../lib/cell-summary.ts";
 import { placeUnit, unitOffers } from "../lib/place-offers.ts";
+import { satelliteOf } from "../lib/satellite.ts";
 import type { Namer } from "../lib/vintages.ts";
 import { listCellIsps } from "./cell.ts";
 
@@ -32,18 +32,6 @@ async function findBlock(
     });
     return { block: null, failed: true };
   }
-}
-
-function satelliteOf(rows: readonly SatelliteOffer[], name: Namer) {
-  return rows.map((row) => ({
-    isp: name(row.ispId, row.tech),
-    tech: row.tech,
-    group: groupOfTech(row.tech),
-    maxDown: row.maxDown ?? 0,
-    maxUp: row.maxUp ?? 0,
-    lowLatency: row.lowLatency ?? false,
-    share: row.share,
-  }));
 }
 
 /** The place's homes and ground offers, and the providers in its cell that report nothing for them. */

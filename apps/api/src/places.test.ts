@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { profileFromOffers, TECH } from "@isp-map/core";
 import type { Db } from "@isp-map/db";
 import { createTestDb, createTestVintage } from "@isp-map/db/testing";
-import { cellAnswer, lookupAnswer } from "@isp-map/validation";
+import { cellAnswer, lookupAnswer, satelliteAnswer } from "@isp-map/validation";
 import { cellToParent, latLngToCell } from "h3-js";
 import { z } from "zod/mini";
 import { createApp, type LogEntry } from "./app.ts";
@@ -130,6 +130,31 @@ test("a cell's matches follow the filter and its ISP, as the tile does", async (
   assert.equal(fast.body?.cell.matched, 0);
   const unknown = await cellAt(app, CELL, "isp=nobody");
   assert.equal(unknown.res.status, 404);
+});
+
+test("a state's satellite offers answer, the widest first, kept for good", async () => {
+  const { app } = appWith(async () => BLOCK);
+  const res = await app.request("/v1/2025-06/satellite/RI");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Cache-Control") ?? "", /immutable/);
+  const body = z.parse(satelliteAnswer, await res.json());
+  assert.deepEqual(
+    body.map((offer) => [offer.isp.slug, offer.group, offer.share]),
+    [
+      ["hughesnet", "geoSatellite", 1],
+      ["starlink", "leoSatellite", 0.99],
+    ],
+  );
+  const none = await app.request("/v1/2025-06/satellite/NC");
+  assert.deepEqual(await none.json(), []);
+});
+
+test("only a real state, written as its USPS code, has satellite offers", async () => {
+  const { app } = appWith(async () => BLOCK);
+  const unknown = await app.request("/v1/2025-06/satellite/ZZ");
+  assert.equal(unknown.status, 404);
+  const lower = await app.request("/v1/2025-06/satellite/ri");
+  assert.equal(lower.status, 400);
 });
 
 test("only a cell at a map resolution is there", async () => {
