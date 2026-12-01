@@ -55,7 +55,8 @@ export function PanelShell({
           <XIcon />
         </Button>
       </header>
-      <div className="-mx-3.5 flex min-h-0 flex-col gap-3 overflow-y-auto px-3.5">
+      {/* touch-auto: a sheet takes touches to drag, and this part scrolls instead. */}
+      <div className="-mx-3.5 flex min-h-0 touch-auto flex-col gap-3 overflow-y-auto px-3.5">
         {children}
       </div>
     </section>

@@ -4,6 +4,9 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const DARK = "(prefers-color-scheme: dark)";
 
+/** Tailwind's lg: wide enough for the filters and a panel beside the map. */
+export const WIDE = "(min-width: 64rem)";
+
 /**
  * Whether a media query matches, kept current as it changes. The server and
  * the first render in the browser say no, so the page they draw agrees.
