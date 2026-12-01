@@ -6,6 +6,7 @@ import {
   anySpeed,
   cellIspMeets,
   cellIspTiersMeet,
+  fastestOf,
   offerMeets,
 } from "../_lib/offers";
 import { missOf, type Quote, quoteFor, withinLimit } from "../_lib/prices";
@@ -46,10 +47,16 @@ type ListProps = { filter: Filter; byPrice?: boolean };
 
 const cellGroups = (isp: CellIsp) => isp.offers.map((offer) => offer.group);
 
-/** A hexagon's providers the fastest first, as an address's offers come: by their fastest offer's tiers. */
+/**
+ * A hexagon's providers the fastest first, as an address's offers come: by
+ * the fastest tiers their homes get, then by how many homes get them. No
+ * cell has a billion homes, so the tiers always come first.
+ */
 function fastest(isp: CellIsp): number {
   const best = fastestFirst(isp.offers)[0];
-  return best ? -(best.down * 10 + best.up) : 0;
+  if (!best) return 0;
+  const { down, up, homes } = fastestOf(best);
+  return -((down * 10 + up) * 1e9 + homes);
 }
 
 const offerGroups = (offer: { group: Group | null }) =>

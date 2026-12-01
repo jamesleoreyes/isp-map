@@ -3,8 +3,10 @@
 import { GROUP_LABELS, type Group } from "@isp-map/core";
 import { Badge } from "@isp-map/ui/components/badge";
 import type { CellIsp, PlaceOffer, SatelliteOffer } from "@isp-map/validation";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
+  fastestHomes,
+  fastestOf,
   homesWord,
   offerSpeed,
   percent,
@@ -108,23 +110,44 @@ export function OfferRow({
 
 type TierOffer = CellIsp["offers"][number];
 
-/** A hexagon's offers, the fastest download first, then the fastest upload, then the most homes. */
+/**
+ * A hexagon's offers by the fastest tiers their homes get: the fastest
+ * download first, then the fastest upload, then the most homes at them.
+ */
 export function fastestFirst(offers: readonly TierOffer[]): TierOffer[] {
-  return [...offers].sort(
-    (a, b) => b.down - a.down || b.up - a.up || b.homes - a.homes,
+  return [...offers].sort((a, b) => {
+    const x = fastestOf(a);
+    const y = fastestOf(b);
+    return y.down - x.down || y.up - x.up || y.homes - x.homes;
+  });
+}
+
+/** Phrases run together with middle dots, which a line breaks after but never inside. */
+function Phrases({ parts }: { parts: readonly string[] }) {
+  return (
+    <span className="tabular-nums">
+      {parts.map((part, i) => (
+        <Fragment key={part}>
+          {i > 0 && " · "}
+          <span className="whitespace-nowrap">{part}</span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
-/** A speed's tiers at the start of a line: "Under 25 / under 3 Mbps", "1 Gig+ / 20+ Mbps". */
+/** An offer's fastest tiers at the start of a line: "Under 25 / under 3 Mbps", "1 Gig+ / 20+ Mbps". */
 function tierSpeed(offer: TierOffer): string {
-  const pair = tierPair(offer.down, offer.up);
+  const { down, up } = fastestOf(offer);
+  const pair = tierPair(down, up);
   return pair.charAt(0).toUpperCase() + pair.slice(1);
 }
 
 /**
  * A provider in a hexagon, read like an offer at an address: its fastest
- * offer's tiers beside its name, then that offer's group and homes, then a
- * line for each other group it offers there. Without the hexagon's homes,
+ * offer's tiers beside its name, then that offer's group and the homes
+ * that get those tiers, then a line for each other group it offers there.
+ * Each counts too the homes it reaches slower. Without the hexagon's homes,
  * as under an address's "Nearby", its homes are counted plainly.
  */
 export function CellIspRow({
@@ -139,7 +162,6 @@ export function CellIspRow({
   quote: Quote | null;
 }) {
   const [first, ...others] = fastestFirst(isp.offers);
-  const homes = (count: number) => (of ? reach(count, of) : homesWord(count));
   return (
     <Row meets={meets}>
       <NameLine
@@ -148,7 +170,7 @@ export function CellIspRow({
       />
       {first && (
         <Details group={first.group} lowLatency={first.lowLatency}>
-          <span>{homes(first.homes)}</span>
+          <Phrases parts={fastestHomes(first, of)} />
         </Details>
       )}
       {others.map((offer) => (
@@ -157,9 +179,7 @@ export function CellIspRow({
           group={offer.group}
           lowLatency={offer.lowLatency}
         >
-          <span className="tabular-nums">
-            {tierSpeed(offer)} · {homes(offer.homes)}
-          </span>
+          <Phrases parts={[tierSpeed(offer), ...fastestHomes(offer, of)]} />
         </Details>
       ))}
       {quote && <PriceLine quote={quote} name={isp.isp.name} />}

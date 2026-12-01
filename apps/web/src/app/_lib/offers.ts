@@ -120,6 +120,33 @@ export function reach(homes: number, of: number): string {
   return of === 2 ? "Both homes" : `All ${COUNT.format(of)} homes`;
 }
 
+type TierOffer = CellIsp["offers"][number];
+
+/**
+ * The fastest tiers some of a hexagon's homes get from an offer, and how
+ * many homes get them. An answer from before the API counted them has only
+ * the best tiers of any home, read as if every home got them.
+ */
+export function fastestOf(offer: TierOffer): Tiers & { homes: number } {
+  return (
+    offer.fastest ?? { down: offer.down, up: offer.up, homes: offer.homes }
+  );
+}
+
+/**
+ * How many homes get an offer's fastest tiers, then how many more get it
+ * slower, as phrases a line runs together: "90 of 120 homes", "slower at
+ * 30 more". Without the place's homes, they're counted plainly.
+ */
+export function fastestHomes(offer: TierOffer, of: number | null): string[] {
+  const { homes } = fastestOf(offer);
+  const count = of ? reach(homes, of) : homesWord(homes);
+  const slower = offer.homes - homes;
+  return slower > 0
+    ? [count, `slower at ${COUNT.format(slower)} more`]
+    : [count];
+}
+
 /** A share as a whole percent, which says 0% and 100% only when it means it. */
 export function percent(part: number, whole: number): string {
   if (whole <= 0) return "0%";

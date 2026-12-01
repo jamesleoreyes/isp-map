@@ -4,6 +4,8 @@ import { DEFAULT_FILTER, type Filter, TECH } from "@isp-map/core";
 import {
   cellArea,
   cellIspMeets,
+  fastestHomes,
+  fastestOf,
   offerMeets,
   offerSpeed,
   percent,
@@ -77,6 +79,37 @@ test("a nearby provider meets the filter by its best tiers", () => {
     cellIspMeets({ ...isp, matched: 0 }, filter({})),
     false,
     "a cell's own count wins",
+  );
+});
+
+test("a hexagon's offer counts the homes that get its fastest tiers, then those that get it slower", () => {
+  // Its best upload, 100+, is at homes slower than 1 Gig+.
+  const cached = {
+    group: "cable" as const,
+    lowLatency: true,
+    down: 5,
+    up: 4,
+    homes: 120,
+  };
+  const cable = { ...cached, fastest: { down: 5, up: 3, homes: 90 } };
+  assert.deepEqual(fastestOf(cable), { down: 5, up: 3, homes: 90 });
+  assert.deepEqual(fastestHomes(cable, 120), [
+    "90 of 120 homes",
+    "slower at 30 more",
+  ]);
+  assert.deepEqual(fastestHomes(cable, null), [
+    "90 homes",
+    "slower at 30 more",
+  ]);
+  assert.deepEqual(
+    fastestHomes({ ...cable, homes: 90 }, 90),
+    ["All 90 homes"],
+    "every home gets its fastest tiers",
+  );
+  assert.deepEqual(
+    fastestOf(cached),
+    { down: 5, up: 4, homes: 120 },
+    "an answer from before they were counted has only the best tiers",
   );
 });
 
