@@ -6,6 +6,7 @@ import {
   offsetFor,
   showCountry,
   showPoint,
+  zoomAt,
   zoomStep,
 } from "./camera.ts";
 
@@ -84,4 +85,18 @@ test("the whole country lands in the middle of what the cards leave in view", ()
   const [{ options, eventData }] = moves;
   assert.deepEqual((options as { offset: unknown }).offset, offsetFor(cover));
   assert.equal(eventData, byHand);
+});
+
+test("a double click's zoom is a move by hand, so the page's address follows it", () => {
+  const { map, moves } = fakeMap(6);
+  const byHand = { originalEvent: new Event("dblclick") };
+  const cover = { top: 0, right: 0, bottom: 0, left: 504 };
+  zoomAt(map, { lng: -78.6, lat: 35.8 }, cover, null, false, byHand);
+  assert.deepEqual(moves, [
+    {
+      kind: "ease",
+      options: { zoom: 7, around: [-78.6, 35.8], duration: 300 },
+      eventData: byHand,
+    },
+  ]);
 });

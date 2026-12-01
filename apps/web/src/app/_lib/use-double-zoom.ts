@@ -2,7 +2,7 @@
 
 import { type RefObject, useCallback } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { type Bounds, panelCover, zoomAt } from "./camera";
+import { type Bounds, type ByHand, panelCover, zoomAt } from "./camera";
 
 /**
  * What a double click or tap does: zooms in on the hexagon it's on, clear
@@ -10,9 +10,14 @@ import { type Bounds, panelCover, zoomAt } from "./camera";
  */
 export function useDoubleZoom(mapRef: RefObject<MapRef | null>, wide: boolean) {
   return useCallback(
-    (at: { lng: number; lat: number }, bounds: Bounds | null, out: boolean) => {
+    (
+      at: { lng: number; lat: number },
+      bounds: Bounds | null,
+      out: boolean,
+      byHand: ByHand,
+    ) => {
       const map = mapRef.current;
-      if (map) zoomAt(map, at, panelCover(map, wide), bounds, out);
+      if (map) zoomAt(map, at, panelCover(map, wide), bounds, out, byHand);
     },
     [mapRef, wide],
   );

@@ -2,7 +2,7 @@
 
 import { type RefObject, useCallback, useRef } from "react";
 import type { MapMouseEvent, MapRef } from "react-map-gl/mapbox";
-import type { Bounds } from "./camera";
+import type { Bounds, ByHand } from "./camera";
 import { cellBounds } from "./cell-bounds";
 import { HOME_ZOOM, type Home, homeNear, REACH } from "./homes";
 import { cellOf } from "./use-cell-hover";
@@ -19,8 +19,17 @@ export type ClickHandlers = {
   onCellClick: (h3: string | null, at: Point, bounds: Bounds | null) => void;
   /** A click on a house number at street zoom. */
   onHomeClick: (home: Home) => void;
-  /** A double click or tap: where, the box of the cell its first click picked, if any, and whether Shift asks to zoom out. */
-  onDoubleClick: (at: Point, bounds: Bounds | null, out: boolean) => void;
+  /**
+   * A double click or tap: where, the box of the cell its first click
+   * picked, if any, whether Shift asks to zoom out, and the click, which
+   * makes its zoom a move by hand.
+   */
+  onDoubleClick: (
+    at: Point,
+    bounds: Bounds | null,
+    out: boolean,
+    byHand: ByHand,
+  ) => void;
 };
 
 type First = { time: number; x: number; y: number; bounds: Bounds | null };
@@ -51,6 +60,7 @@ export function useMapClick(
           event.lngLat,
           before.bounds,
           event.originalEvent.shiftKey,
+          { originalEvent: event.originalEvent },
         );
         return;
       }

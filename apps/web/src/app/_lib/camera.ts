@@ -161,7 +161,8 @@ function halfFillZoom(
  * A double click or tap. On a hexagon it zooms in until the hexagon sits
  * large in the middle of what the cards leave in view, and always at least
  * a step closer. Anywhere else, or with Shift held, it steps in or out
- * around the point, as maps do.
+ * around the point, as maps do. Either way it's a move by hand, so the
+ * page's address follows it.
  */
 export function zoomAt(
   map: MapRef,
@@ -169,24 +170,31 @@ export function zoomAt(
   cover: Cover,
   bounds: Bounds | null,
   out: boolean,
+  byHand: ByHand,
 ): void {
   const zoom = map.getZoom();
   const fit = bounds && !out ? halfFillZoom(map, bounds, cover) : null;
   if (!bounds || fit === null) {
-    map.easeTo({
-      zoom: zoom + (out ? -1 : 1),
-      around: [point.lng, point.lat],
-      duration: STEP_MS,
-    });
+    map.easeTo(
+      {
+        zoom: zoom + (out ? -1 : 1),
+        around: [point.lng, point.lat],
+        duration: STEP_MS,
+      },
+      byHand,
+    );
     return;
   }
-  map.easeTo({
-    center: middleOf(bounds),
-    zoom: Math.max(fit, zoom + 1),
-    offset: offsetFor(cover),
-    duration: ZOOM_MS,
-    easing: easeInOut,
-  });
+  map.easeTo(
+    {
+      center: middleOf(bounds),
+      zoom: Math.max(fit, zoom + 1),
+      offset: offsetFor(cover),
+      duration: ZOOM_MS,
+      easing: easeInOut,
+    },
+    byHand,
+  );
 }
 
 /**
