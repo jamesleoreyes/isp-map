@@ -31,9 +31,18 @@ export function Legend({
         </div>
       </div>
       <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
-        {hovered
-          ? `${hovered.share}% of ${COUNT.format(hovered.homes)} homes here (${COUNT.format(hovered.matched)})`
-          : "Point at a hexagon to see its homes."}
+        {hovered ? (
+          `${hovered.share}% of ${COUNT.format(hovered.homes)} homes here (${COUNT.format(hovered.matched)})`
+        ) : (
+          <>
+            <span className="pointer-coarse:hidden">
+              Point at a hexagon to see its homes.
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              Tap a hexagon to see its homes.
+            </span>
+          </>
+        )}
       </p>
       <p className="text-muted-foreground text-xs">
         {asOf ? `FCC data as of ${asOfDate(asOf)}` : "FCC data"} · reported by
