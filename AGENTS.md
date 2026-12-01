@@ -15,7 +15,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   map's view and what its colors stand for live in the page's address
   (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
   open in a modal drawer and what's picked in a sheet that leaves the map
-  usable. Dark mode follows the system, and so does the basemap.
+  usable. Dark mode is the visitor's choice of light, dark or the
+  system's, kept in their browser and set before the first paint, and the
+  basemap follows it. Providers' logos are in `public/providers`, each from
+  the provider's own site, as `SOURCES.md` there says.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
@@ -59,6 +62,12 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   bits each, 48 bits in all. Each cell keeps how many homes have each
   profile, for all providers together and for each ground ISP alone, so a
   filter's share of homes is an exact sum with no double counting.
+- **A filter can name several ISPs**, and a home counts once if any of them
+  meets it. Each cell also keeps how many homes have each mix: the ground
+  ISPs that reach them, each with its own profile (`cell_mixes` and
+  `mixes`). A filter that names two or more ISPs sums those, so a home they
+  share is never counted twice. Coloring by best speed needs no mixes: it
+  is the best any of them reaches.
 - **The profile's layout is written in three places**: `packages/core`
   (`profile.ts`, `tiers.ts`, `tech.ts`), the pipeline's SQL, and the
   database's `bb_match`. The pipeline's SQL fragments are generated from
