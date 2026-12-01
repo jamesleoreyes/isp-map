@@ -1,14 +1,29 @@
 // The API's entry point: read the settings, open the database, listen.
 
+import { readFileSync } from "node:fs";
+import { createServer } from "node:https";
 import { serve } from "@hono/node-server";
 import { connect } from "@isp-map/db";
 
 import { createApp, type LogEntry } from "./app.ts";
-import { readEnv } from "./env.ts";
+import { type Env, readEnv } from "./env.ts";
 
 const log = (entry: LogEntry) => console.log(JSON.stringify(entry));
 
+/** HTTPS, when the settings name a certificate and its key. */
+function httpsFrom({ HTTPS_CERT, HTTPS_KEY }: Env) {
+  if (!HTTPS_CERT || !HTTPS_KEY) return null;
+  return {
+    createServer,
+    serverOptions: {
+      cert: readFileSync(HTTPS_CERT),
+      key: readFileSync(HTTPS_KEY),
+    },
+  };
+}
+
 const env = readEnv();
+const https = httpsFrom(env);
 const { db, close } = connect(env.DATABASE_URL, (error) =>
   // Neon closed a connection nobody was using. The next query opens another.
   log({ event: "database_connection_closed", name: error.name }),
@@ -21,9 +36,16 @@ const app = createApp({
   log,
 });
 
+// On Render, HTTPS is answered in front of the API, which listens on IPv4.
+// On a developer's machine serving HTTPS itself, a phone may reach it by
+// the machine's .local name over IPv6 as readily as over IPv4, so it
+// listens on both, as the site's own dev server does.
+const hostname = https ? "::" : "0.0.0.0";
+
 const server = serve(
-  { fetch: app.fetch, port: env.PORT, hostname: "0.0.0.0" },
-  (address) => log({ event: "listening", port: address.port }),
+  { fetch: app.fetch, port: env.PORT, hostname, ...https },
+  (address) =>
+    log({ event: "listening", port: address.port, https: https !== null }),
 );
 
 // Render sends SIGTERM before it replaces this version with a new one.
