@@ -56,6 +56,7 @@ function CellDetails({
 /** A hexagon someone clicked: its homes, and every ground provider in it. */
 export function CellPanel({
   answer,
+  stale,
   failed,
   filter,
   ispNames,
@@ -63,6 +64,8 @@ export function CellPanel({
   onClose,
 }: {
   answer: CellAnswer | undefined;
+  /** Whether the answer is the last one, kept on screen while the new one loads. */
+  stale: boolean;
   failed: boolean;
   filter: Filter;
   ispNames: readonly string[];
@@ -73,9 +76,21 @@ export function CellPanel({
     ? `${homesWord(answer.cell.homes)} in ${cellArea(answer.cell.resolution)}`
     : undefined;
   return (
-    <PanelShell title="This area" detail={detail} onClose={onClose}>
+    <PanelShell
+      title="This area"
+      detail={detail}
+      busy={stale}
+      onClose={onClose}
+    >
       {answer ? (
-        <CellDetails answer={answer} filter={filter} ispNames={ispNames} />
+        // A quick answer swaps in place; a slow one fades the last a little first.
+        <div
+          aria-busy={stale || undefined}
+          data-stale={stale || undefined}
+          className="flex flex-col gap-3 transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150"
+        >
+          <CellDetails answer={answer} filter={filter} ispNames={ispNames} />
+        </div>
       ) : failed ? (
         <p className="text-sm">This area couldn't be loaded right now.</p>
       ) : (

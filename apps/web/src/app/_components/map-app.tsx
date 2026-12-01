@@ -155,10 +155,12 @@ function LegendCard({
   );
 }
 
-/** The outline of the hexagon a panel is open for, once its answer is in. */
+/** The outline of the hexagon a panel is open for, once its own answer is in. */
 function selectedBoundary(picked: ReturnType<typeof useSelection>) {
-  return picked.selection?.kind === "cell"
-    ? (picked.cell.data?.cell.boundary ?? null)
+  const { selection } = picked;
+  const cell = picked.cell.data?.cell;
+  return selection?.kind === "cell" && cell?.h3 === selection.h3
+    ? cell.boundary
     : null;
 }
 

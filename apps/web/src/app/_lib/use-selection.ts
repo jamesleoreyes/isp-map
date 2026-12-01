@@ -15,10 +15,16 @@ export type Selection =
   | null;
 
 /**
+ * What's picked, and whether a cell's panel was already open when it was:
+ * then the last cell's answer stays on screen while the new one loads.
+ */
+type Picked = { selection: Selection; fromCell: boolean };
+
+/**
  * The open panel's subject, and the cell's answer when it is a cell. The
- * answer stays on screen while a changed filter loads, but not when another
- * cell is picked. What's picked is kept clear of the panel, and Escape
- * closes it.
+ * last answer stays on screen while a changed filter or another cell loads,
+ * but a panel opening anew starts from its loading state. What's picked is
+ * kept clear of the panel, and Escape closes it.
  */
 export function useSelection(
   mapRef: RefObject<MapRef | null>,
@@ -26,20 +32,26 @@ export function useSelection(
   filter: Filter,
   wide: boolean,
 ) {
-  const [selection, setSelection] = useState<Selection>(null);
+  const [{ selection, fromCell }, setPicked] = useState<Picked>({
+    selection: null,
+    fromCell: false,
+  });
   const h3 = selection?.kind === "cell" ? selection.h3 : "";
   const cell = useQuery({
     ...cellQuery(vintage ?? "", h3, filter),
     enabled: !!vintage && h3 !== "",
     placeholderData: (previous, query) =>
-      query?.queryKey[2] === h3 ? previous : undefined,
+      fromCell || query?.queryKey[2] === h3 ? previous : undefined,
   });
 
   const pickPlace = useCallback(
     (place: Suggestion) => {
       const map = mapRef.current;
       if (map) showPlace(map, place, panelCover(map, wide));
-      setSelection(place.isAddress ? { kind: "place", place } : null);
+      setPicked({
+        selection: place.isAddress ? { kind: "place", place } : null,
+        fromCell: false,
+      });
     },
     [mapRef, wide],
   );
@@ -47,14 +59,20 @@ export function useSelection(
     (picked: string | null, at?: { lng: number; lat: number }) => {
       const map = mapRef.current;
       if (picked && at && map) reveal(map, at, panelCover(map, wide));
-      setSelection((current) => {
-        if (picked) return { kind: "cell", h3: picked };
-        return current?.kind === "cell" ? null : current;
+      setPicked((current) => {
+        const wasCell = current.selection?.kind === "cell";
+        if (picked) {
+          return { selection: { kind: "cell", h3: picked }, fromCell: wasCell };
+        }
+        return wasCell ? { selection: null, fromCell: false } : current;
       });
     },
     [mapRef, wide],
   );
-  const close = useCallback(() => setSelection(null), []);
+  const close = useCallback(
+    () => setPicked({ selection: null, fromCell: false }),
+    [],
+  );
 
   useEffect(() => {
     if (!selection) return;

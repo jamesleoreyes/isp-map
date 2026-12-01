@@ -24,15 +24,20 @@ import type { Quote } from "../_lib/prices";
 import { PriceLine } from "./price-line";
 import { ProviderMark } from "./provider-mark";
 
-/** A panel's frame: its heading, a close button, and what it shows, which scrolls. */
+/**
+ * A panel's frame: its heading, a close button, and what it shows, which
+ * scrolls. While it loads something new, a small spinner sits by the title.
+ */
 export function PanelShell({
   title,
   detail,
+  busy = false,
   onClose,
   children,
 }: {
   title: string;
   detail?: string;
+  busy?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -43,7 +48,17 @@ export function PanelShell({
     >
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold leading-snug">{title}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold leading-snug">{title}</h2>
+            {busy && (
+              <span
+                aria-hidden="true"
+                className="flex text-muted-foreground transition-opacity delay-150 duration-150 starting:opacity-0"
+              >
+                <Spinner className="size-3.5" />
+              </span>
+            )}
+          </div>
           {detail && <p className="text-muted-foreground text-sm">{detail}</p>}
         </div>
         <Button

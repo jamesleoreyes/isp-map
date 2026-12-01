@@ -67,6 +67,7 @@ function SelectionBody({
   ) : (
     <CellPanel
       answer={answer}
+      stale={picked.cell.isPlaceholderData}
       failed={picked.cell.isError}
       filter={filter}
       ispNames={ispNames}
