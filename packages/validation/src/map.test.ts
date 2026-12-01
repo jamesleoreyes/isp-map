@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_FILTER, filterQuery as writeFilter } from "@isp-map/core";
 import { z } from "zod/mini";
-import { filterQuery, tileParams } from "./map.ts";
+import { areaQuery, filterQuery, tileParams } from "./map.ts";
 
 function readQuery(query: string) {
   return z.safeParse(
@@ -56,4 +56,31 @@ test("a tile's address is read, and tiles off the map are refused", () => {
       JSON.stringify(bad),
     );
   }
+});
+
+test("a view reads its box and zoom", () => {
+  const view = z.safeParse(areaQuery, {
+    bbox: "-78.7,35.7,-78.5,35.9",
+    z: "11.5",
+  });
+  assert.ok(view.success);
+  assert.deepEqual(view.data, {
+    west: -78.7,
+    south: 35.7,
+    east: -78.5,
+    north: 35.9,
+    zoom: 11.5,
+  });
+});
+
+test("a view that isn't a box on the map is refused", () => {
+  for (const bbox of [
+    "-78.5,35.7,-78.7,35.9",
+    "-190,0,1,1",
+    "1,2,3",
+    "a,b,c,d",
+  ]) {
+    assert.ok(!z.safeParse(areaQuery, { bbox, z: "8" }).success, bbox);
+  }
+  assert.ok(!z.safeParse(areaQuery, { bbox: "0,0,1,1", z: "30" }).success);
 });

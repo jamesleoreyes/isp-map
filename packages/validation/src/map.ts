@@ -61,6 +61,43 @@ export const tileParams = z
 
 export type TileParams = z.output<typeof tileParams>;
 
+const DEGREES = String.raw`-?\d{1,3}(?:\.\d{1,8})?`;
+
+/**
+ * The map's view, as the ISP picker asks about it: its box in degrees,
+ * written west,south,east,north, and its zoom, which picks the cells.
+ */
+export const areaQuery = z
+  .pipe(
+    z.object({
+      bbox: z
+        .string()
+        .check(z.regex(new RegExp(`^${DEGREES}(?:,${DEGREES}){3}$`))),
+      z: z.string().check(z.regex(/^\d{1,2}(?:\.\d{1,4})?$/)),
+    }),
+    z.transform(({ bbox, z: zoom }) => {
+      const [west = 0, south = 0, east = 0, north = 0] = bbox
+        .split(",")
+        .map(Number);
+      return { west, south, east, north, zoom: Number(zoom) };
+    }),
+  )
+  .check(
+    z.refine(
+      (view) =>
+        view.west >= -180 &&
+        view.east <= 180 &&
+        view.west < view.east &&
+        view.south >= -90 &&
+        view.north <= 90 &&
+        view.south < view.north &&
+        view.zoom <= 22,
+      "That view isn't on the map.",
+    ),
+  );
+
+export type AreaQuery = z.output<typeof areaQuery>;
+
 /** What /v1/meta answers: the live release. */
 export const metaAnswer = z.object({
   vintage: z.object({ id: z.string(), asOf: z.string() }),
@@ -81,3 +118,10 @@ export const ispsAnswer = z.array(
 );
 
 export type IspsAnswer = z.infer<typeof ispsAnswer>;
+
+/** What /v1/{vintage}/area/isps answers: the ground ISPs with homes in a view, the most first. */
+export const areaIspsAnswer = z.array(
+  z.object({ id: z.number(), homes: z.number() }),
+);
+
+export type AreaIspsAnswer = z.infer<typeof areaIspsAnswer>;
