@@ -109,6 +109,11 @@ export default function AboutPage() {
           Data from the FCC&apos;s Broadband Data Collection. This site uses the
           FCC&apos;s data but is not endorsed or certified by the FCC.
         </li>
+        <li>
+          Providers&apos; logos come from their own websites and are their
+          owners&apos; trademarks, shown only to name them. No provider endorses
+          this site.
+        </li>
         <li>Map © Mapbox, © OpenStreetMap contributors.</li>
         <li>Census blocks from the U.S. Census Bureau.</li>
       </Section>

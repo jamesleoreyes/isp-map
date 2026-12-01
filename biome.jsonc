@@ -15,7 +15,9 @@
       "!**/build",
       "!**/.turbo",
       "!packages/db/drizzle",
-      "!tools/pipeline/data"
+      "!tools/pipeline/data",
+      // Providers' own logos, kept as they publish them.
+      "!apps/web/public/providers/*.svg"
     ]
   },
   "formatter": {
