@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@isp-map/ui/components/button";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -23,6 +24,11 @@ function Price({ quote }: { quote: Quote }) {
     </span>
   );
 }
+
+// COSS's ghost button, laid out as the row it heads: as wide as the row,
+// the name free to wrap, and its type, padding and icon as the rows'.
+const HEADER =
+  "group -mx-1.5 flex h-auto justify-start gap-2 whitespace-normal rounded-md border-0 px-1.5 py-1 text-left font-normal text-base transition-colors duration-150 sm:h-auto sm:text-base [&_svg]:mx-0";
 
 /** A provider's logo, name and price, which open the rest when there's more to show. */
 function Header({
@@ -49,19 +55,19 @@ function Header({
   );
   if (!onToggle) return <div className="flex items-center gap-2">{line}</div>;
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="group -mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className={HEADER}
     >
       {line}
       <ChevronDownIcon
         aria-hidden="true"
-        className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-200 ease-out group-hover:text-foreground group-aria-expanded:rotate-180"
+        className="size-4 shrink-0 text-muted-foreground opacity-100 transition-[rotate] duration-200 ease-out group-hover:text-foreground group-aria-expanded:rotate-180"
       />
-    </button>
+    </Button>
   );
 }
 
