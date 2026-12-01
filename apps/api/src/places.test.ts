@@ -118,7 +118,14 @@ test("a cell answers with its homes, its matches, and every ground provider, kep
     ],
   );
   assert.deepEqual(body?.isps[1]?.offers, [
-    { group: "dsl", lowLatency: true, down: 2, up: 2, homes: 10 },
+    {
+      group: "dsl",
+      lowLatency: true,
+      down: 2,
+      up: 2,
+      homes: 10,
+      fastest: { down: 2, up: 2, homes: 10 },
+    },
   ]);
 });
 

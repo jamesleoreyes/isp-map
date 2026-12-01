@@ -4,16 +4,25 @@ import {
   SLOTS,
   slotTiers,
   TERRESTRIAL_SLOTS,
+  type Tiers,
 } from "@isp-map/core";
 import type { CellProfile } from "@isp-map/db";
 
-/** What a provider offers over one slot in a cell: the best tiers any of its homes there reach. */
+/** The fastest tiers some homes reach together, download first, and how many homes reach them. */
+export type Fastest = Tiers & { homes: number };
+
+/**
+ * What a provider offers over one slot in a cell: the best tiers any of its
+ * homes there reach, which can come from different homes, and the fastest
+ * that some of them reach together.
+ */
 export type TierOffer = {
   group: Group;
   lowLatency: boolean;
   down: number;
   up: number;
   homes: number;
+  fastest: Fastest;
 };
 
 /** A provider in a cell: its homes, those where it meets a filter, and what it offers. */
@@ -30,6 +39,18 @@ export type ProfileMatch = { mask: number; minDown: number; minUp: number };
 const fastestFirst = (a: TierOffer, b: TierOffer) =>
   b.down - a.down || b.up - a.up || b.homes - a.homes;
 
+/** Counts homes into the fastest tiers: faster ones start the count over, the same ones add to it. */
+function addFastest(fastest: Fastest, tiers: Tiers, homes: number): void {
+  const faster = tiers.down - fastest.down || tiers.up - fastest.up;
+  if (faster > 0) {
+    fastest.down = tiers.down;
+    fastest.up = tiers.up;
+    fastest.homes = homes;
+  } else if (faster === 0) {
+    fastest.homes += homes;
+  }
+}
+
 function addOffers(offers: Map<number, TierOffer>, row: CellProfile): void {
   for (const i of TERRESTRIAL_SLOTS) {
     const slot = SLOTS[i];
@@ -40,6 +61,7 @@ function addOffers(offers: Map<number, TierOffer>, row: CellProfile): void {
       known.down = Math.max(known.down, tiers.down);
       known.up = Math.max(known.up, tiers.up);
       known.homes += row.homes;
+      addFastest(known.fastest, tiers, row.homes);
     } else {
       offers.set(i, {
         group: slot.group,
@@ -47,6 +69,7 @@ function addOffers(offers: Map<number, TierOffer>, row: CellProfile): void {
         down: tiers.down,
         up: tiers.up,
         homes: row.homes,
+        fastest: { ...tiers, homes: row.homes },
       });
     }
   }

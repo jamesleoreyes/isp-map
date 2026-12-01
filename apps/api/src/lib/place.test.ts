@@ -106,15 +106,53 @@ test("a cell's providers come with their homes, matches and best tiers per slot"
   const wireless = summaries.get(999);
   assert.equal(wireless?.homes, 5);
   assert.equal(wireless?.matched, 1);
+  // Each slot's homes all reach the same tiers, so those are the fastest.
+  const uniform = (
+    group: string,
+    lowLatency: boolean,
+    tier: number,
+    n: number,
+  ) => {
+    const fastest = { down: tier, up: tier, homes: n };
+    return { group, lowLatency, down: tier, up: tier, homes: n, fastest };
+  };
   assert.deepEqual(wireless?.offers, [
-    { group: "fiber", lowLatency: true, down: 4, up: 4, homes: 1 },
-    { group: "fixedWireless", lowLatency: true, down: 3, up: 3, homes: 1 },
-    { group: "fixedWireless", lowLatency: false, down: 2, up: 2, homes: 4 },
+    uniform("fiber", true, 4, 1),
+    uniform("fixedWireless", true, 3, 1),
+    uniform("fixedWireless", false, 2, 4),
   ]);
   assert.deepEqual(
     cellIsps(summaries).map((s) => s.ispId),
     [777, 999],
   );
+});
+
+test("a provider's fastest tiers are ones some of its homes reach together", () => {
+  const fiberAt = (down: number, up: number) =>
+    profileFromOffers([{ tech: TECH.fiber, down, up, lowLatency: true }]);
+  const withDsl = profileFromOffers([
+    { tech: TECH.fiber, down: 2000, up: 300, lowLatency: true },
+    { tech: TECH.copper, down: 25, up: 3, lowLatency: true },
+  ]);
+  // No home gets both 2 Gig+ down and 500+ up, so the fastest any home
+  // gets is 2 Gig+ / 100+, at the 3 homes whose fiber is 2000/300.
+  const summaries = summarizeCell(
+    [
+      { ispId: 777, profile: fiberAt(1000, 1000), homes: 4 },
+      { ispId: 777, profile: fiberAt(2000, 300), homes: 2 },
+      { ispId: 777, profile: withDsl, homes: 1 },
+      { ispId: 777, profile: fiberAt(300, 300), homes: 5 },
+    ],
+    null,
+  );
+  assert.deepEqual(summaries.get(777)?.offers[0], {
+    group: "fiber",
+    lowLatency: true,
+    down: 6,
+    up: 5,
+    homes: 12,
+    fastest: { down: 6, up: 4, homes: 3 },
+  });
 });
 
 test("without a filter, nothing is matched", () => {
