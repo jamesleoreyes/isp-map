@@ -2,6 +2,7 @@
 
 import { Layer, Source } from "react-map-gl/mapbox";
 import { FILL_OPACITY } from "../_lib/blend";
+import { ZOOM_LIMITS } from "../_lib/camera";
 import {
   CELLS_LAYER,
   COPIES,
@@ -130,7 +131,7 @@ function CoverageCopy({
         id={ids.source}
         type="vector"
         tiles={[look.tiles]}
-        minzoom={3}
+        minzoom={ZOOM_LIMITS.min}
         maxzoom={12}
         promoteId={{ [CELLS_LAYER]: "h3" }}
       >

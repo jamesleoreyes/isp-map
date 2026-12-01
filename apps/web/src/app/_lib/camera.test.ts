@@ -6,6 +6,7 @@ import {
   offsetFor,
   showCountry,
   showPoint,
+  ZOOM_LIMITS,
   zoomAt,
   zoomStep,
 } from "./camera.ts";
@@ -99,4 +100,12 @@ test("a double click's zoom is a move by hand, so the page's address follows it"
       eventData: byHand,
     },
   ]);
+});
+
+test("the map zooms out far enough for the lower 48 to fit beside an open panel", () => {
+  // At zoom z the world is 512 × 2^z pixels around; the lower 48 spans 57.9° of it.
+  const width = (zoom: number) => (512 * 2 ** zoom * (124.8 - 66.9)) / 360;
+  // A 1440px screen with the search card and a panel open, less the margins.
+  const beside = 1440 - 504 - 408 - 2 * 32;
+  assert.ok(width(ZOOM_LIMITS.min) <= beside, `${width(ZOOM_LIMITS.min)}px`);
 });

@@ -12,8 +12,12 @@ export type Cover = {
 /** How far up a narrow screen's sheet comes: about half the screen, or nearly all of it. */
 export const SHEET_SNAP_POINTS = [0.45, 0.92];
 
-/** How far the map zooms out and in: the country, and a street close enough to pick a home. */
-export const ZOOM_LIMITS = { min: 3, max: 18 } as const;
+/**
+ * How far the map zooms out and in: far enough for the lower 48 to fit in
+ * what a panel or a phone's sheet leaves in view, and close enough to pick
+ * a home. Out there it draws the coarsest cells, as it does at zoom 3.
+ */
+export const ZOOM_LIMITS = { min: 2, max: 18 } as const;
 
 // On a wide screen the side card is w-96 at right-3, and the search card,
 // filters and all, w-[30rem] at left-3, each with as much again to spare.
