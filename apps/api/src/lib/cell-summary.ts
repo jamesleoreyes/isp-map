@@ -8,13 +8,13 @@ import {
 } from "@isp-map/core";
 import type { CellProfile } from "@isp-map/db";
 
-/** The fastest tiers some homes reach together, download first, and how many homes reach them. */
-export type Fastest = Tiers & { homes: number };
+/** A pair of tiers some homes reach together, and how many homes reach it. */
+export type TierHomes = Tiers & { homes: number };
 
 /**
  * What a provider offers over one slot in a cell: the best tiers any of its
- * homes there reach, which can come from different homes, and the fastest
- * that some of them reach together.
+ * homes there reach, which can come from different homes, then each pair
+ * of tiers its homes reach together, the fastest apart from the slower.
  */
 export type TierOffer = {
   group: Group;
@@ -22,7 +22,8 @@ export type TierOffer = {
   down: number;
   up: number;
   homes: number;
-  fastest: Fastest;
+  fastest: TierHomes;
+  slower: TierHomes[];
 };
 
 /** A provider in a cell: its homes, those where it meets a filter, and what it offers. */
@@ -36,43 +37,54 @@ export type CellSummary = {
 /** A filter as profiles are matched against it (core's filterMask, filterMinDown, filterMinUp). */
 export type ProfileMatch = { mask: number; minDown: number; minUp: number };
 
+/** A provider's homes over one slot, counted by the pair of tiers each reaches. */
+type SlotCount = {
+  group: Group;
+  lowLatency: boolean;
+  homes: number;
+  pairs: Map<number, TierHomes>;
+};
+
 const fastestFirst = (a: TierOffer, b: TierOffer) =>
   b.down - a.down || b.up - a.up || b.homes - a.homes;
 
-/** Counts homes into the fastest tiers: faster ones start the count over, the same ones add to it. */
-function addFastest(fastest: Fastest, tiers: Tiers, homes: number): void {
-  const faster = tiers.down - fastest.down || tiers.up - fastest.up;
-  if (faster > 0) {
-    fastest.down = tiers.down;
-    fastest.up = tiers.up;
-    fastest.homes = homes;
-  } else if (faster === 0) {
-    fastest.homes += homes;
-  }
-}
+/** Download first, then upload: the order the panels read speeds in. */
+const fasterPair = (a: Tiers, b: Tiers) => b.down - a.down || b.up - a.up;
 
-function addOffers(offers: Map<number, TierOffer>, row: CellProfile): void {
+function addOffers(slots: Map<number, SlotCount>, row: CellProfile): void {
   for (const i of TERRESTRIAL_SLOTS) {
     const slot = SLOTS[i];
     const tiers = slotTiers(row.profile, i);
     if (!slot || tiers.down === 0) continue;
-    const known = offers.get(i);
-    if (known) {
-      known.down = Math.max(known.down, tiers.down);
-      known.up = Math.max(known.up, tiers.up);
-      known.homes += row.homes;
-      addFastest(known.fastest, tiers, row.homes);
-    } else {
-      offers.set(i, {
-        group: slot.group,
-        lowLatency: !slot.highLatency,
-        down: tiers.down,
-        up: tiers.up,
-        homes: row.homes,
-        fastest: { ...tiers, homes: row.homes },
-      });
+    let count = slots.get(i);
+    if (!count) {
+      const { group, highLatency } = slot;
+      count = { group, lowLatency: !highLatency, homes: 0, pairs: new Map() };
+      slots.set(i, count);
     }
+    count.homes += row.homes;
+    // A tier takes 3 bits, so a pair is one number.
+    const key = tiers.down * 8 + tiers.up;
+    const pair = count.pairs.get(key);
+    if (pair) pair.homes += row.homes;
+    else count.pairs.set(key, { ...tiers, homes: row.homes });
   }
+}
+
+/** A slot's count as an offer. Each count has a pair, from the row that began it. */
+function offerOf(count: SlotCount): TierOffer | null {
+  const pairs = [...count.pairs.values()].sort(fasterPair);
+  const [fastest, ...slower] = pairs;
+  if (!fastest) return null;
+  return {
+    group: count.group,
+    lowLatency: count.lowLatency,
+    down: fastest.down,
+    up: Math.max(...pairs.map((pair) => pair.up)),
+    homes: count.homes,
+    fastest,
+    slower,
+  };
 }
 
 /**
@@ -86,7 +98,7 @@ export function summarizeCell(
 ): Map<number, CellSummary> {
   const byIsp = new Map<
     number,
-    { homes: number; matched: number; offers: Map<number, TierOffer> }
+    { homes: number; matched: number; offers: Map<number, SlotCount> }
   >();
   for (const row of rows) {
     let isp = byIsp.get(row.ispId);
@@ -109,7 +121,9 @@ export function summarizeCell(
       ispId,
       homes: isp.homes,
       matched: isp.matched,
-      offers: [...isp.offers.values()].sort(fastestFirst),
+      offers: [...isp.offers.values()]
+        .flatMap((count) => offerOf(count) ?? [])
+        .sort(fastestFirst),
     });
   }
   return summaries;

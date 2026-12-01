@@ -125,6 +125,7 @@ test("a cell answers with its homes, its matches, and every ground provider, kep
       up: 2,
       homes: 10,
       fastest: { down: 2, up: 2, homes: 10 },
+      slower: [],
     },
   ]);
 });
