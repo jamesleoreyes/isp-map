@@ -1,6 +1,7 @@
 "use client";
 
 import { Layer, Marker, Source } from "react-map-gl/mapbox";
+import type { Home } from "../_lib/homes";
 
 /**
  * The outline of the hexagon a panel is about. It comes with the panel's
@@ -31,6 +32,55 @@ export function SelectedCell({
         type="line"
         beforeId={beforeId}
         paint={{ "line-color": color, "line-width": 3 }}
+      />
+    </Source>
+  );
+}
+
+/**
+ * The house number under the pointer at street zoom, raised in a ringed
+ * badge over the rest, so it's plain which home a click would pick.
+ */
+export function HoveredHome({
+  home,
+  color,
+}: {
+  home: Home | null;
+  color: string;
+}) {
+  return (
+    <Source
+      id="hovered-home"
+      type="geojson"
+      data={{
+        type: "FeatureCollection",
+        features: home
+          ? [
+              {
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [home.lng, home.lat] },
+                properties: { number: home.number },
+              },
+            ]
+          : [],
+      }}
+    >
+      <Layer
+        id="hovered-home"
+        type="symbol"
+        layout={{
+          "text-field": ["get", "number"],
+          "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
+          "text-size": 12,
+          "icon-image": "isp-badge-home",
+          "icon-text-fit": "both",
+          "icon-text-fit-padding": [2, 5, 2, 5],
+          "text-allow-overlap": true,
+          "icon-allow-overlap": true,
+          "text-ignore-placement": true,
+          "icon-ignore-placement": true,
+        }}
+        paint={{ "text-color": color }}
       />
     </Source>
   );

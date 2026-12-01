@@ -87,18 +87,29 @@ function hoveredText(cell: HoveredCell, coloring: Coloring): string {
   return `Up to ${tierWord(DOWN_THRESHOLDS, cell.best)}${unit} here · ${homes}`;
 }
 
-/** The cell under the pointer, or how to see one. */
+/** The cell under the pointer, or what a click shows: a hexagon's homes, or at street zoom, a house's providers. */
 function HoverLine({
   hovered,
   coloring,
+  streetZoom,
 }: {
   hovered: HoveredCell | null;
   coloring: Coloring;
+  streetZoom: boolean;
 }) {
   return (
     <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
       {hovered ? (
         hoveredText(hovered, coloring)
+      ) : streetZoom ? (
+        <>
+          <span className="pointer-coarse:hidden">
+            Point at a house number to see what it can get.
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Tap a house number to see what it can get.
+          </span>
+        </>
       ) : (
         <>
           <span className="pointer-coarse:hidden">
@@ -148,6 +159,7 @@ export function Legend({
   hovered,
   noMatches = false,
   onReset,
+  streetZoom = false,
 }: {
   title: string;
   coloring: Coloring;
@@ -157,6 +169,8 @@ export function Legend({
   noMatches?: boolean;
   /** Puts the filter back as the site first shows it. */
   onReset?: () => void;
+  /** Whether the map is close enough to show house numbers, which a click picks. */
+  streetZoom?: boolean;
 }) {
   const [limit] = useMaxPrice();
   return (
@@ -172,7 +186,11 @@ export function Legend({
           ) : (
             <ShareScale />
           )}
-          <HoverLine hovered={hovered} coloring={coloring} />
+          <HoverLine
+            hovered={hovered}
+            coloring={coloring}
+            streetZoom={streetZoom}
+          />
         </>
       )}
       {limit !== null && (

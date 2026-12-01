@@ -35,6 +35,8 @@ export type BasemapColors = {
   halo: string;
   /** What a highway's badge is filled with. */
   paper: string;
+  /** What marks what a click would pick: the house number under the pointer. */
+  accent: string;
 };
 
 /**
@@ -83,6 +85,7 @@ export function readBasemapColors(): BasemapColors {
     labelWater: read("label-water"),
     halo: read("halo"),
     paper: read("paper"),
+    accent: read("accent"),
   };
 }
 

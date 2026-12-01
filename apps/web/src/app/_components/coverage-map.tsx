@@ -2,13 +2,13 @@
 
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import MapGL, {
-  type MapMouseEvent,
   type MapProps,
   type MapRef,
   type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { copyIds } from "../_lib/coverage-buffer";
+import type { Home } from "../_lib/homes";
 import {
   type Coloring,
   type MapColors,
@@ -16,12 +16,13 @@ import {
   readMapColors,
 } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
-import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
+import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import { useMapPointer } from "../_lib/use-map-pointer";
 import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
-import { PlaceMarker, SelectedCell } from "./selection-layers";
+import { HoveredHome, PlaceMarker, SelectedCell } from "./selection-layers";
 
 // The two share their layers' ids, so the cells go under the same water in
 // each, and one restyle serves both.
@@ -33,7 +34,8 @@ const STYLES = {
 /** The map's settings that never change, the page it fills among them. */
 const SETTINGS = {
   minZoom: 3,
-  maxZoom: 16,
+  // Close enough to pick a home: see use-pick-at.ts.
+  maxZoom: 18,
   projection: "mercator",
   // The styles' sprites differ, which Mapbox can't diff, so a change of
   // scheme rebuilds the style anyway; asking for that spares its warning.
@@ -113,23 +115,9 @@ type CoverageMapProps = {
   mapStyle?: MapProps["mapStyle"];
   /** Whenever the map settles: whether any home in view matches the filter. */
   onMatches?: (matches: Matches) => void;
+  /** A click on a house number, at street zoom. */
+  onHomeClick: (home: Home) => void;
 };
-
-/** The pointer over the cells: the one it's over, and a click on one or on none. */
-function usePointer(
-  mapRef: RefObject<MapRef | null>,
-  source: string,
-  onHover: CoverageMapProps["onHover"],
-  onCellClick: CoverageMapProps["onCellClick"],
-) {
-  const hover = useCellHover(mapRef, source, onHover);
-  const onClick = useCallback(
-    (event: MapMouseEvent) =>
-      onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
-    [onCellClick],
-  );
-  return { ...hover, onClick };
-}
 
 /** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
 export function CoverageMap({
@@ -144,12 +132,17 @@ export function CoverageMap({
   onMoveEnd,
   mapStyle,
   onMatches,
+  onHomeClick,
 }: CoverageMapProps) {
   const { scheme } = useTheme();
   const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
   const buffer = useCoverageBuffer(mapRef, tiles);
   const front = copyIds(buffer.front);
-  const pointer = usePointer(mapRef, front.source, onHover, onCellClick);
+  const pointer = useMapPointer(mapRef, colors !== null, front.source, {
+    onHover,
+    onCellClick,
+    onHomeClick,
+  });
   useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
@@ -163,11 +156,11 @@ export function CoverageMap({
       }}
       {...SETTINGS}
       mapStyle={mapStyle ?? STYLES[scheme]}
-      interactiveLayerIds={colors ? [front.fill] : []}
+      interactiveLayerIds={colors && !pointer.street ? [front.fill] : []}
       onLoad={onLoaded}
       onStyleData={restyle}
       onMoveEnd={onMoved}
-      {...pointer}
+      {...pointer.handlers}
     >
       {colors && (
         <CoverageLayers
@@ -184,6 +177,7 @@ export function CoverageMap({
           beforeId={beforeIds.line}
         />
       )}
+      {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
     </MapGL>
   );

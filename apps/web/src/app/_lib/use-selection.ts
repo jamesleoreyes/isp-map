@@ -44,10 +44,14 @@ export function useSelection(
       fromCell || query?.queryKey[2] === h3 ? previous : undefined,
   });
 
+  // A home picked on the map is already in view, so the camera only clears
+  // it of the panel; a searched place is flown to.
   const pickPlace = useCallback(
-    (place: Suggestion) => {
+    (place: Suggestion, { fly = true }: { fly?: boolean } = {}) => {
       const map = mapRef.current;
-      if (map) showPlace(map, place, panelCover(map, wide));
+      const cover = map ? panelCover(map, wide) : null;
+      if (map && cover && fly) showPlace(map, place, cover);
+      else if (map && cover) reveal(map, place, cover);
       setPicked({
         selection: place.isAddress ? { kind: "place", place } : null,
         fromCell: false,

@@ -8,8 +8,8 @@ const IMAGES = { interstate: "isp-badge-interstate", route: "isp-badge-route" };
 /** A badge's size in its image's own pixels, twice its size on screen so it stays sharp. */
 const SIZE = { width: 48, height: 36, radius: 8, line: 3, ratio: 2 };
 
-/** A rounded badge that stretches to fit a highway's number, its corners kept round. */
-function addBadgeImage(
+/** A rounded badge that stretches to fit a number, its corners kept round: a highway's, or a house's. */
+export function addBadgeImage(
   map: MapboxMap,
   id: string,
   fill: string,

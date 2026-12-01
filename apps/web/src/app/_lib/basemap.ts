@@ -3,8 +3,9 @@ import type {
   FilterSpecification,
   Map as MapboxMap,
 } from "mapbox-gl";
+import { HOME_ZOOM, HOUSE_NUMBERS } from "./homes";
 import type { BasemapColors } from "./map-colors";
-import { addRoadBadges } from "./road-badges";
+import { addBadgeImage, addRoadBadges } from "./road-badges";
 import { addNextTo, byZoom, setPaint, swapClause } from "./style-edits";
 
 /*
@@ -227,6 +228,36 @@ function restyleLabels(map: MapboxMap, colors: BasemapColors): void {
   }
 }
 
+/**
+ * House numbers, once the map is close enough to pick a home by them, and
+ * the badge the one under the pointer is marked with: see homes.ts.
+ */
+function addHouseNumbers(map: MapboxMap, colors: BasemapColors): void {
+  addBadgeImage(map, "isp-badge-home", colors.paper, colors.accent);
+  addNextTo(
+    map,
+    {
+      id: HOUSE_NUMBERS,
+      type: "symbol",
+      source: "composite",
+      "source-layer": "housenum_label",
+      minzoom: HOME_ZOOM,
+      layout: {
+        "text-field": ["get", "house_num"],
+        "text-font": ["DIN Pro Regular", "Arial Unicode MS Regular"],
+        "text-size": 10.5,
+        "text-padding": 2,
+      },
+      paint: {
+        "text-color": colors.labelFaint,
+        "text-halo-color": colors.halo,
+        "text-halo-width": 1,
+      },
+    },
+    { under: "road-label-simple" },
+  );
+}
+
 /** The styles restyled already. A change of scheme brings a new one, as Mapbox drew it. */
 const restyled = new WeakSet<object>();
 
@@ -248,6 +279,7 @@ export function restyleBasemap(
   restyleRoads(map, colors);
   restyleBorders(map, colors);
   restyleLabels(map, colors);
+  addHouseNumbers(map, colors);
   addRoadBadges(map, colors);
 }
 

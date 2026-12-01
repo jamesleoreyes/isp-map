@@ -16,6 +16,7 @@ import {
 import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery, tileUrl } from "../_lib/api";
 import { describeBest, describeFilter } from "../_lib/describe";
+import { HOME_ZOOM } from "../_lib/homes";
 import type { ColorBy, Coloring } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { HoveredCell } from "../_lib/use-cell-hover";
@@ -24,6 +25,7 @@ import { useFilter } from "../_lib/use-filter";
 import { useMapView } from "../_lib/use-map-view";
 import type { Matches } from "../_lib/use-matches-in-view";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
+import { usePickHome } from "../_lib/use-pick-home";
 import { useSelection } from "../_lib/use-selection";
 import { AddressSearch } from "./address-search";
 import { FilterBar } from "./filter-bar";
@@ -181,6 +183,7 @@ function useMapApp() {
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
   const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
+  const pickHome = usePickHome(picked);
   const near = useNear(mapRef);
   const mapView = useMapView(mapRef);
   const area = useQuery(areaIspsQuery(release.vintage?.id ?? "", mapView.view));
@@ -199,6 +202,7 @@ function useMapApp() {
     setMatches,
     mapRef,
     picked,
+    pickHome,
     near,
     area,
   };
@@ -218,6 +222,7 @@ function MapView({ app }: { app: App }) {
           coloring={app.coloring}
           onHover={app.setHovered}
           onCellClick={picked.pickCell}
+          onHomeClick={app.pickHome}
           selectedCell={selectedBoundary(picked)}
           marker={
             picked.selection?.kind === "place" ? picked.selection.place : null
@@ -262,6 +267,7 @@ export function MapApp() {
         coloring={app.coloring}
         asOf={vintage?.asOf}
         hovered={app.hovered}
+        streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
         noMatches={app.matches === "none"}
         onReset={() => app.setFilter({ ...DEFAULT_FILTER })}
       />
