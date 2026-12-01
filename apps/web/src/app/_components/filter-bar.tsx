@@ -3,6 +3,7 @@
 import {
   DOWN_THRESHOLDS,
   type Filter,
+  PRICE_LIMITS,
   TECH_CHOICE_LABELS,
   TECH_CHOICES,
   type TechChoice,
@@ -18,6 +19,7 @@ import {
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { type ReactNode, useId } from "react";
 import type { ColorBy } from "../_lib/map-colors";
+import { useMaxPrice } from "../_lib/use-max-price";
 import { IspPicker } from "./isp-picker";
 
 const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
@@ -178,6 +180,47 @@ function SpeedRows({
   );
 }
 
+type Limit = (typeof PRICE_LIMITS)[number];
+
+/**
+ * The most a month a provider may cost. It narrows the picker and sorts
+ * the panels' providers, never the map, since a price isn't tied to a place.
+ */
+function PriceRow() {
+  const [limit, setLimit] = useMaxPrice();
+  return (
+    <Row label="Price, up to">
+      {(id) => (
+        <ToggleGroup
+          aria-labelledby={id}
+          size="sm"
+          variant="outline"
+          value={[limit === null ? "any" : String(limit)]}
+          onValueChange={(next) => {
+            if (!next[0]) return;
+            void setLimit(
+              next[0] === "any" ? null : (Number(next[0]) as Limit),
+            );
+          }}
+        >
+          <ToggleGroupItem value="any" className={ITEM_TEXT}>
+            Any
+          </ToggleGroupItem>
+          {PRICE_LIMITS.map((price) => (
+            <ToggleGroupItem
+              key={price}
+              value={String(price)}
+              className={ITEM_TEXT}
+            >
+              ${price}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+    </Row>
+  );
+}
+
 /** The map's filters, and what its colors stand for. The page's address keeps both. */
 export function FilterBar({
   filter,
@@ -213,6 +256,7 @@ export function FilterBar({
         {(id) => (
           <IspPicker
             labelId={id}
+            filter={filter}
             isps={isps}
             area={area}
             value={filter.isps}
@@ -220,6 +264,7 @@ export function FilterBar({
           />
         )}
       </Row>
+      <PriceRow />
       <div className="flex items-center gap-2">
         <Switch
           id={lowLatencyId}

@@ -1,6 +1,6 @@
 "use client";
 
-import { type Filter, GROUP_LABELS, type Group } from "@isp-map/core";
+import { GROUP_LABELS, type Group } from "@isp-map/core";
 import { Badge } from "@isp-map/ui/components/badge";
 import { Button } from "@isp-map/ui/components/button";
 import {
@@ -14,14 +14,14 @@ import { ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { asOfDate } from "../_lib/describe";
 import {
-  cellIspMeets,
   homesWord,
-  offerMeets,
   offerSpeed,
   percent,
   reach,
   tierPair,
 } from "../_lib/offers";
+import type { Quote } from "../_lib/prices";
+import { PriceLine } from "./price-line";
 import { ProviderMark } from "./provider-mark";
 
 /** A panel's frame: its heading, a close button, and what it shows, which scrolls. */
@@ -82,7 +82,8 @@ export function FinePrint({ asOf }: { asOf?: string }) {
     <p className="text-muted-foreground text-xs">
       What providers report to the FCC{asOf ? `, as of ${asOfDate(asOf)}` : ""}.
       A home is a building the FCC counts, so an apartment building counts once.
-      Check with a provider before you sign up.
+      Prices are from each provider&apos;s broadband label and can vary by
+      address. Check with a provider before you sign up.
     </p>
   );
 }
@@ -130,14 +131,16 @@ function NameLine({
 export function OfferRow({
   offer,
   of,
-  filter,
+  meets,
+  quote,
 }: {
   offer: PlaceOffer;
   of: number;
-  filter: Filter;
+  meets: boolean;
+  quote: Quote | null;
 }) {
   return (
-    <Row meets={offerMeets(offer, filter)}>
+    <Row meets={meets}>
       <NameLine
         isp={offer.isp}
         aside={offerSpeed(offer.maxDown, offer.maxUp)}
@@ -147,6 +150,7 @@ export function OfferRow({
         {!offer.lowLatency && <span>High latency</span>}
         <span>{reach(offer.homes, of)}</span>
       </div>
+      {quote && <PriceLine quote={quote} name={offer.isp.name} />}
     </Row>
   );
 }
@@ -155,17 +159,19 @@ export function OfferRow({
 export function CellIspRow({
   isp,
   of,
-  filter,
+  meets,
+  quote,
 }: {
   isp: CellIsp;
   of: number | null;
-  filter: Filter;
+  meets: boolean;
+  quote: Quote | null;
 }) {
   const homes = of
     ? `${percent(isp.homes, of)} of homes`
     : homesWord(isp.homes);
   return (
-    <Row meets={cellIspMeets(isp, filter)}>
+    <Row meets={meets}>
       <NameLine isp={isp.isp} aside={homes} />
       <ul className="flex flex-col gap-0.5 ps-7 text-muted-foreground text-xs">
         {isp.offers.map((offer) => (
@@ -183,6 +189,7 @@ export function CellIspRow({
           </li>
         ))}
       </ul>
+      {quote && <PriceLine quote={quote} name={isp.isp.name} />}
     </Row>
   );
 }
@@ -190,13 +197,15 @@ export function CellIspRow({
 /** A satellite offer across the place's state. */
 export function SatelliteRow({
   offer,
-  filter,
+  meets,
+  quote,
 }: {
   offer: SatelliteOffer;
-  filter: Filter;
+  meets: boolean;
+  quote: Quote | null;
 }) {
   return (
-    <Row meets={offerMeets(offer, filter)}>
+    <Row meets={meets}>
       <NameLine
         isp={offer.isp}
         aside={offerSpeed(offer.maxDown, offer.maxUp)}
@@ -206,6 +215,7 @@ export function SatelliteRow({
         {!offer.lowLatency && <span>High latency</span>}
         <span>Reported for {percent(offer.share, 1)} of the state's homes</span>
       </div>
+      {quote && <PriceLine quote={quote} name={offer.isp.name} />}
     </Row>
   );
 }

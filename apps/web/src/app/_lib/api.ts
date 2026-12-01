@@ -11,6 +11,8 @@ import {
   lookupAnswer,
   type MetaAnswer,
   metaAnswer,
+  type PricesAnswer,
+  pricesAnswer,
 } from "@isp-map/validation";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { z } from "zod/mini";
@@ -40,6 +42,12 @@ async function read<S extends z.core.$ZodType>(
 export const metaQuery = queryOptions<MetaAnswer>({
   queryKey: ["meta"],
   queryFn: () => read("/v1/meta", metaAnswer),
+});
+
+/** Every provider's labeled prices, which belong to no vintage. */
+export const pricesQuery = queryOptions<PricesAnswer>({
+  queryKey: ["prices"],
+  queryFn: () => read("/v1/prices", pricesAnswer),
 });
 
 export const ispsQuery = (vintage: string) =>

@@ -3,6 +3,7 @@ import { asOfDate } from "../_lib/describe";
 import type { Coloring } from "../_lib/map-colors";
 import { tierWord } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
+import { useMaxPrice } from "../_lib/use-max-price";
 import { AboutLink } from "./map-links";
 
 const COUNT = new Intl.NumberFormat("en-US");
@@ -96,6 +97,7 @@ export function Legend({
   asOf?: string;
   hovered: HoveredCell | null;
 }) {
+  const [limit] = useMaxPrice();
   return (
     <div className="flex flex-col gap-2.5">
       {/* A narrow screen's filter button already says it. */}
@@ -119,6 +121,13 @@ export function Legend({
           </>
         )}
       </p>
+      {limit !== null && (
+        <p className="text-muted-foreground text-xs">
+          The ${limit}/mo limit sorts the providers in the panels. The
+          map&apos;s colors don&apos;t follow it, since a price isn&apos;t tied
+          to a place.
+        </p>
+      )}
       <p className="text-muted-foreground text-xs">
         {asOf ? `FCC data as of ${asOfDate(asOf)}` : "FCC data"} · reported by
         providers · <AboutLink />

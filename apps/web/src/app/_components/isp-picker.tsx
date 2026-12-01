@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_FILTER_ISPS } from "@isp-map/core";
+import { type Filter, MAX_FILTER_ISPS } from "@isp-map/core";
 import {
   Combobox,
   ComboboxChip,
@@ -19,6 +19,9 @@ import {
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { Fragment, useMemo } from "react";
 import { type IspGroup, type IspItem, pickerGroups } from "../_lib/isp-groups";
+import { pricedGroups } from "../_lib/isp-prices";
+import { useMaxPrice } from "../_lib/use-max-price";
+import { usePrices } from "../_lib/use-prices";
 import { ProviderMark } from "./provider-mark";
 
 function IspRow({ item }: { item: IspItem }) {
@@ -76,23 +79,32 @@ function PickedChips({ labelId }: { labelId: string }) {
  */
 export function IspPicker({
   labelId,
+  filter,
   isps,
   area,
   value,
   onChange,
 }: {
   labelId: string;
+  filter: Filter;
   isps: IspsAnswer;
   area: AreaIspsAnswer;
   value: readonly string[];
   onChange: (slugs: string[]) => void;
 }) {
-  const groups = useMemo(() => pickerGroups(isps, area), [isps, area]);
+  const prices = usePrices();
+  const [limit] = useMaxPrice();
+  const every = useMemo(() => pickerGroups(isps, area), [isps, area]);
+  // The price limit narrows what can be added, never what's picked.
+  const groups = useMemo(
+    () => pricedGroups(every, prices, filter, limit),
+    [every, prices, filter, limit],
+  );
   const picked = useMemo(() => {
-    const items = groups.flatMap((group) => group.items);
+    const items = every.flatMap((group) => group.items);
     const bySlug = new Map(items.map((item) => [item.slug, item]));
     return value.flatMap((slug) => bySlug.get(slug) ?? []);
-  }, [groups, value]);
+  }, [every, value]);
   return (
     <Combobox
       multiple

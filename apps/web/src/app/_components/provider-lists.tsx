@@ -1,4 +1,6 @@
-import type { Filter } from "@isp-map/core";
+"use client";
+
+import type { Filter, Group } from "@isp-map/core";
 import type { CellIsp, PlaceOffer, SatelliteOffer } from "@isp-map/validation";
 import {
   anySpeed,
@@ -6,28 +8,76 @@ import {
   cellIspTiersMeet,
   offerMeets,
 } from "../_lib/offers";
+import { missOf, type Quote, quoteFor, withinLimit } from "../_lib/prices";
+import { useMaxPrice } from "../_lib/use-max-price";
+import { usePrices } from "../_lib/use-prices";
 import { FilterSplit } from "./filter-split";
 import { CellIspRow, OfferRow, SatelliteRow } from "./panel-parts";
+
+/**
+ * How each list reads a provider's price: its quote in the groups it
+ * offers, whether it's within the price limit, and, sorted by price, its
+ * rank.
+ */
+function usePricing<T>(
+  filter: Filter,
+  ispOf: (item: T) => number,
+  groupsOf: (item: T) => Group[],
+  byPrice: boolean,
+) {
+  const prices = usePrices();
+  const [limit] = useMaxPrice();
+  const quote = (item: T): Quote | null =>
+    quoteFor(prices.get(ispOf(item)), filter, groupsOf(item));
+  const within = (item: T) =>
+    withinLimit(prices.get(ispOf(item)), filter, groupsOf(item), limit);
+  const rank = byPrice
+    ? (item: T) => quote(item)?.plan.monthly ?? null
+    : undefined;
+  return { limit, quote, within, rank };
+}
+
+type ListProps = { filter: Filter; byPrice?: boolean };
+
+const cellGroups = (isp: CellIsp) => isp.offers.map((offer) => offer.group);
+const offerGroups = (offer: { group: Group | null }) =>
+  offer.group ? [offer.group] : [];
 
 /** A cell's providers: those that meet the filter, then those that don't. */
 export function CellIspList({
   isps,
   of,
   filter,
-}: {
-  isps: readonly CellIsp[];
-  of: number | null;
-  filter: Filter;
-}) {
+  byPrice = false,
+}: ListProps & { isps: readonly CellIsp[]; of: number | null }) {
+  const { limit, quote, within, rank } = usePricing(
+    filter,
+    (isp: CellIsp) => isp.isp.id,
+    cellGroups,
+    byPrice,
+  );
   return (
     <FilterSplit
       items={isps}
       filter={filter}
-      meets={(isp) => cellIspMeets(isp, filter)}
-      meetsAtAnySpeed={(isp) => cellIspTiersMeet(isp, anySpeed(filter))}
+      limit={limit}
+      rank={rank}
+      missOf={(isp) =>
+        missOf(
+          cellIspMeets(isp, filter),
+          cellIspTiersMeet(isp, anySpeed(filter)),
+          within(isp),
+        )
+      }
     >
-      {(isp) => (
-        <CellIspRow key={isp.isp.id} isp={isp} of={of} filter={filter} />
+      {(isp, meets) => (
+        <CellIspRow
+          key={isp.isp.id}
+          isp={isp}
+          of={of}
+          meets={meets}
+          quote={quote(isp)}
+        />
       )}
     </FilterSplit>
   );
@@ -38,24 +88,35 @@ export function OfferList({
   offers,
   of,
   filter,
-}: {
-  offers: readonly PlaceOffer[];
-  of: number;
-  filter: Filter;
-}) {
+  byPrice = false,
+}: ListProps & { offers: readonly PlaceOffer[]; of: number }) {
+  const { limit, quote, within, rank } = usePricing(
+    filter,
+    (offer: PlaceOffer) => offer.isp.id,
+    offerGroups,
+    byPrice,
+  );
   return (
     <FilterSplit
       items={offers}
       filter={filter}
-      meets={(offer) => offerMeets(offer, filter)}
-      meetsAtAnySpeed={(offer) => offerMeets(offer, anySpeed(filter))}
+      limit={limit}
+      rank={rank}
+      missOf={(offer) =>
+        missOf(
+          offerMeets(offer, filter),
+          offerMeets(offer, anySpeed(filter)),
+          within(offer),
+        )
+      }
     >
-      {(offer) => (
+      {(offer, meets) => (
         <OfferRow
           key={`${offer.isp.id}-${offer.tech}`}
           offer={offer}
           of={of}
-          filter={filter}
+          meets={meets}
+          quote={quote(offer)}
         />
       )}
     </FilterSplit>
@@ -66,22 +127,34 @@ export function OfferList({
 export function SatelliteList({
   offers,
   filter,
-}: {
-  offers: readonly SatelliteOffer[];
-  filter: Filter;
-}) {
+  byPrice = false,
+}: ListProps & { offers: readonly SatelliteOffer[] }) {
+  const { limit, quote, within, rank } = usePricing(
+    filter,
+    (offer: SatelliteOffer) => offer.isp.id,
+    offerGroups,
+    byPrice,
+  );
   return (
     <FilterSplit
       items={offers}
       filter={filter}
-      meets={(offer) => offerMeets(offer, filter)}
-      meetsAtAnySpeed={(offer) => offerMeets(offer, anySpeed(filter))}
+      limit={limit}
+      rank={rank}
+      missOf={(offer) =>
+        missOf(
+          offerMeets(offer, filter),
+          offerMeets(offer, anySpeed(filter)),
+          within(offer),
+        )
+      }
     >
-      {(offer) => (
+      {(offer, meets) => (
         <SatelliteRow
           key={`${offer.isp.id}-${offer.tech}`}
           offer={offer}
-          filter={filter}
+          meets={meets}
+          quote={quote(offer)}
         />
       )}
     </FilterSplit>
