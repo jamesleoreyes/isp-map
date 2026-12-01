@@ -50,18 +50,22 @@ function boxRing(b: Bounds): number[][] {
   return ring;
 }
 
-/**
- * The cells at a resolution whose shapes may reach into a tile: those whose
- * centres are inside the tile grown by about two cells on each side. The
- * growth stops at the antimeridian, where tiles meet anyway.
- */
+/** The cells at a resolution whose shapes may reach into a tile. */
 export function cellsForTile(
   z: number,
   x: number,
   y: number,
   resolution: number,
 ): string[] {
-  const b = tileBounds(z, x, y);
+  return cellsForBounds(tileBounds(z, x, y), resolution);
+}
+
+/**
+ * The cells at a resolution whose shapes may reach into a box: those whose
+ * centres are inside the box grown by about two cells on each side. The
+ * growth stops at the antimeridian, where tiles meet anyway.
+ */
+export function cellsForBounds(b: Bounds, resolution: number): string[] {
   const km = 2 * getHexagonEdgeLengthAvg(resolution, "km");
   const dLat = km / 111;
   const poleward = Math.max(Math.abs(b.north), Math.abs(b.south)) + dLat;

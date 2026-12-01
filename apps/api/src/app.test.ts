@@ -136,3 +136,28 @@ test("a browser on the site may draw the tiles", async () => {
     "http://localhost:3000",
   );
 });
+
+test("the ISPs in a view come with their homes there", async () => {
+  const [lat, lng] = cellToLatLng(CELL);
+  const bbox = [lng - 0.05, lat - 0.05, lng + 0.05, lat + 0.05]
+    .map((degrees) => degrees.toFixed(5))
+    .join(",");
+  const res = await app.request(`/v1/2025-06/area/isps?bbox=${bbox}&z=12`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Cache-Control") ?? "", /immutable/);
+  assert.deepEqual(await res.json(), [{ id: 777, homes: 6 }]);
+  // Zoomed far out, the same place is read at a coarser resolution.
+  const wide = await app.request(`/v1/2025-06/area/isps?bbox=${bbox}&z=3`);
+  assert.deepEqual(await wide.json(), []);
+});
+
+test("a view off the map, or of an unknown release, is refused", async () => {
+  const flipped = await app.request(
+    "/v1/2025-06/area/isps?bbox=-71.3,41.8,-71.5,41.9&z=10",
+  );
+  assert.equal(flipped.status, 400);
+  const unknown = await app.request(
+    "/v1/2019-06/area/isps?bbox=-71.5,41.8,-71.3,41.9&z=10",
+  );
+  assert.equal(unknown.status, 404);
+});
