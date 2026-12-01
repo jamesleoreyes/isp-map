@@ -118,3 +118,15 @@ test("any other look asked for while the copies fade waits until they're done", 
     "asking for the look on show drops the wait",
   );
 });
+
+test("turning a fade back drops the look waiting behind it, so the latest wins", () => {
+  const fading = swapBuffer(requestLook(startBuffer(look("one")), look("two")));
+  const waiting = requestLook(fading, look("three"));
+  assert.deepEqual(waiting.next, look("three"));
+  const back = requestLook(waiting, look("one"));
+  assert.equal(back.front, "a");
+  assert.equal(back.next, null);
+  const settled = settleBuffer(back);
+  assert.equal(settled.loading, false, "nothing loads once the fade ends");
+  assert.deepEqual(settled.looks[settled.front], look("one"));
+});

@@ -91,8 +91,9 @@ function trade(buffer: CoverageBuffer): CoverageBuffer {
 
 /**
  * The buffer once the map is asked to show `look`. While the copies fade,
- * the one fading out comes straight back if it's asked for again, and any
- * other look waits for the fade to end.
+ * the one fading out comes straight back if it's asked for again, and a
+ * look waiting for the fade is dropped, since it's no longer the latest;
+ * any other look waits for the fade to end.
  */
 export function requestLook(
   buffer: CoverageBuffer,
@@ -104,7 +105,8 @@ export function requestLook(
     return buffer.next ? { ...buffer, next: null } : buffer;
   }
   if (buffer.fading) {
-    if (sameLook(look, buffer.looks[back])) return trade(buffer);
+    if (sameLook(look, buffer.looks[back]))
+      return { ...trade(buffer), next: null };
     return sameLook(look, buffer.next) ? buffer : { ...buffer, next: look };
   }
   if (buffer.loading && sameLook(look, buffer.looks[back])) return buffer;
