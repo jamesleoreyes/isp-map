@@ -66,6 +66,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-meter-match: var(--meter-match);
+  --color-meter-miss: var(--meter-miss);
+  --color-meter-track: var(--meter-track);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -125,6 +128,9 @@
   --map-ramp-5: #123f86;
   --map-outline: #ffffff;
   --map-hover: var(--color-ink);
+  /* A hexagon lit for a moment where the camera has landed on an address,
+     under an outline in the hover color. */
+  --map-flash: rgba(255, 255, 255, 0.72);
 
   /* The map colored by speed: the best download a cell's homes can get, one
      step for each download tier, from any speed to 2 Gig. */
@@ -134,6 +140,13 @@
   --map-tier-4: #4a85d3;
   --map-tier-5: #2a5fb4;
   --map-tier-6: #123f86;
+
+  /* A panel's coverage bars, out of an area's homes: those a provider
+     reaches that match the filter, in the ramp's blue; those it reaches
+     that don't, in gray; and the rest, as the track. */
+  --meter-match: var(--map-ramp-4);
+  --meter-miss: --alpha(var(--color-ink) / 24%);
+  --meter-track: --alpha(var(--color-ink) / 7%);
 
   /* The basemap, drawn over the cells: water, roads, borders and the names
      of places, dark enough to read on any of the ramp's colors. Water is
@@ -212,12 +225,17 @@
   --map-ramp-5: #92c2ff;
   --map-outline: #101215;
   --map-hover: var(--color-snow);
+  --map-flash: rgba(233, 237, 244, 0.5);
   --map-tier-1: #1c2c48;
   --map-tier-2: #213f6b;
   --map-tier-3: #2a5a9a;
   --map-tier-4: #3e7cce;
   --map-tier-5: #64a0ee;
   --map-tier-6: #a3cbff;
+
+  /* The bars' gray and track, lighter than the card under them. */
+  --meter-miss: --alpha(var(--color-snow) / 24%);
+  --meter-track: --alpha(var(--color-snow) / 8%);
 
   /* Water darker than the land, roads and names lighter. */
   --map-water: #18282f;
