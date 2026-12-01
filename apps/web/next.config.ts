@@ -10,6 +10,10 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // A phone on the same Wi-Fi reaches the dev server by the computer's
+  // Bonjour name, which ends in .local; Next serves its dev files to
+  // localhost alone unless told otherwise. Development only.
+  allowedDevOrigins: ["*.local"],
   turbopack: {
     rules: {
       "*.css": {
