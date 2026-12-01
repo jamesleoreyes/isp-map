@@ -170,10 +170,10 @@ test("unknown releases, unknown ISPs and tiles off the map are refused", async (
   assert.equal(offMap.status, 400);
 });
 
-test("every provider's labeled prices come in one answer, kept for a day", async () => {
+test("every provider's labeled prices come in one answer, kept for an hour", async () => {
   const res = await app.request("/v1/prices");
   assert.equal(res.status, 200);
-  assert.match(res.headers.get("Cache-Control") ?? "", /max-age=86400/);
+  assert.match(res.headers.get("Cache-Control") ?? "", /max-age=3600/);
   const body = z.safeParse(pricesAnswer, await res.json());
   assert.equal(body.success, true);
 });
