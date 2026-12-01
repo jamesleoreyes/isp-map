@@ -17,12 +17,14 @@ import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { describeBest, describeFilter, filterSummary } from "../_lib/describe";
 import type { ColorBy } from "../_lib/map-colors";
+import type { FilterReset } from "../_lib/use-reset-filters";
 import { FilterBar } from "./filter-bar";
+import { ResetFilters } from "./reset-filters";
 
 /**
  * On a narrow screen the filter is one line, which opens the whole filter
- * bar in a sheet. The sheet is modal, so the tap that closes it never picks
- * a hexagon too.
+ * bar in a sheet, with Reset at its foot beside the way back to the map.
+ * The sheet is modal, so the tap that closes it never picks a hexagon too.
  */
 export function FilterSheet({
   filter,
@@ -32,6 +34,7 @@ export function FilterSheet({
   ispNames,
   colorBy,
   onColorBy,
+  reset,
 }: {
   filter: Filter;
   onChange: (next: Filter) => void;
@@ -40,6 +43,7 @@ export function FilterSheet({
   ispNames: readonly string[];
   colorBy: ColorBy;
   onColorBy: (next: ColorBy) => void;
+  reset: FilterReset;
 }) {
   const summary = filterSummary(filter, ispNames, colorBy);
   const sentence =
@@ -78,8 +82,11 @@ export function FilterSheet({
             onColorBy={onColorBy}
           />
         </DrawerPanel>
-        <DrawerFooter>
-          <DrawerClose render={<Button />}>Show the map</DrawerClose>
+        <DrawerFooter className="flex-row">
+          <ResetFilters {...reset} variant="outline" size="default" />
+          <DrawerClose render={<Button className="flex-1" />}>
+            Show the map
+          </DrawerClose>
         </DrawerFooter>
       </DrawerPopup>
     </Drawer>

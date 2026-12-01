@@ -39,17 +39,47 @@ function statusOf(
   return count === 0 ? "No places match." : null;
 }
 
+/** The places that match what's typed, under a word on how the search is going. */
+function Suggestions({ status, busy }: { status: ReactNode; busy: boolean }) {
+  return (
+    <ComboboxPopup aria-busy={busy || undefined}>
+      {status && (
+        <ComboboxStatus className="text-muted-foreground">
+          {status}
+        </ComboboxStatus>
+      )}
+      <ComboboxList>
+        {(place: Suggestion) => (
+          <ComboboxItem key={place.id} value={place}>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium">{place.name}</span>
+              {place.detail && (
+                <span className="truncate text-muted-foreground text-xs">
+                  {place.detail}
+                </span>
+              )}
+            </span>
+          </ComboboxItem>
+        )}
+      </ComboboxList>
+    </ComboboxPopup>
+  );
+}
+
 /**
  * The search box. What someone types goes to Mapbox for suggestions; a
- * picked address is looked up, and a wider place is shown on the map.
+ * picked address is looked up, and a wider place is shown on the map. Its
+ * × clears it, and says which place it had found.
  */
 export function AddressSearch({
   near,
   onPick,
+  onClear,
 }: {
   /** Where the map is, so nearby places come first. */
   near: () => { lng: number; lat: number } | null;
   onPick: (place: Suggestion) => void;
+  onClear?: (found: Suggestion | null) => void;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
@@ -92,30 +122,13 @@ export function AddressSearch({
         startAddon={<SearchIcon aria-hidden="true" />}
         showTrigger={false}
         showClear
-        clearProps={{ "aria-label": "Clear search" }}
+        clearProps={{
+          "aria-label": "Clear search",
+          onClick: () => onClear?.(picked),
+        }}
       />
       {text.trim() !== "" && (
-        <ComboboxPopup aria-busy={search.isFetching || undefined}>
-          {status && (
-            <ComboboxStatus className="text-muted-foreground">
-              {status}
-            </ComboboxStatus>
-          )}
-          <ComboboxList>
-            {(place: Suggestion) => (
-              <ComboboxItem key={place.id} value={place}>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{place.name}</span>
-                  {place.detail && (
-                    <span className="truncate text-muted-foreground text-xs">
-                      {place.detail}
-                    </span>
-                  )}
-                </span>
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxPopup>
+        <Suggestions status={status} busy={search.isFetching} />
       )}
     </Combobox>
   );
