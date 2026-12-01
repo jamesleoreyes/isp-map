@@ -1,6 +1,6 @@
 import { GROUP_LABELS, type Group } from "@isp-map/core";
 import type { CellIsp } from "@isp-map/validation";
-import type { Coverage } from "../_lib/coverage";
+import type { Coverage, Unreported } from "../_lib/coverage";
 import { fastestOf, homesWord, shortPercent, tierSpeed } from "../_lib/offers";
 import { CoverageMeter } from "./coverage-meter";
 
@@ -57,7 +57,12 @@ export function MeterLine({
     <div className={METER_LINE}>
       <Over group={offer.group} lowLatency={offer.lowLatency} />
       <span className="tabular-nums">{tierSpeed(top.down, top.up)}</span>
-      <CoverageMeter match={coverage.match} miss={coverage.miss} of={of} />
+      <CoverageMeter
+        match={coverage.match}
+        miss={coverage.miss}
+        open={coverage.open}
+        of={of}
+      />
       <span className="text-right tabular-nums">
         {shortPercent(offer.homes, of)}
       </span>
@@ -83,6 +88,35 @@ export function NoteLine({
       <span className="tabular-nums">{speed}</span>
       <span className="text-right text-muted-foreground tabular-nums">
         {note}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The homes an older answer gives no speeds for, past its fastest: slower,
+ * by how much it doesn't say. Marked in outline unless they surely match.
+ */
+function UnreportedLine({ unreported }: { unreported: Unreported }) {
+  return (
+    <div className={NOTE_LINE}>
+      <span />
+      <span className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={
+            unreported.matches
+              ? "size-1.5 shrink-0 rounded-full bg-meter-match"
+              : "size-1.5 shrink-0 rounded-full ring-1 ring-meter-miss ring-inset"
+          }
+        />
+        Slower
+        <span className="sr-only">
+          {unreported.matches ? ", matches your filters" : ", speeds not given"}
+        </span>
+      </span>
+      <span className="text-right text-muted-foreground tabular-nums">
+        {homesWord(unreported.homes)}
       </span>
     </div>
   );
@@ -114,6 +148,9 @@ export function PairLines({ coverage }: { coverage: Coverage }) {
           </span>
         </div>
       ))}
+      {coverage.unreported && (
+        <UnreportedLine unreported={coverage.unreported} />
+      )}
     </div>
   );
 }

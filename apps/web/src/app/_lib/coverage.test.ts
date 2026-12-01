@@ -61,3 +61,25 @@ test("an answer from before the pairs were counted reads its best tiers as every
   assert.deepEqual(pairs, [{ down: 3, up: 3, homes: 396, matches: true }]);
   assert.equal(match, 396);
 });
+
+test("an answer with the fastest tiers but not the slower keeps the rest of its homes, at speeds it doesn't give", () => {
+  const between = {
+    group: "dsl" as const,
+    lowLatency: true,
+    down: 3,
+    up: 3,
+    homes: 396,
+    fastest: { down: 3, up: 3, homes: 9 },
+  };
+  const coverage = coverageOf(between, filter({}));
+  assert.deepEqual(coverage.unreported, { homes: 387, matches: null });
+  assert.deepEqual([coverage.match, coverage.miss, coverage.open], [9, 0, 387]);
+  const any = coverageOf(between, filter({ down: 1, up: 0 }));
+  assert.deepEqual(any.unreported, { homes: 387, matches: true });
+  assert.deepEqual([any.match, any.miss, any.open], [396, 0, 0]);
+  assert.equal(
+    coverageOf(dsl, filter({})).unreported,
+    null,
+    "an answer with the slower pairs has none",
+  );
+});

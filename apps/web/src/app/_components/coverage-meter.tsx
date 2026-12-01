@@ -14,23 +14,27 @@ function Part({ homes, className }: { homes: number; className: string }) {
 
 /**
  * A thin bar out of an area's homes: those a provider reaches that match
- * the filters, those it reaches that don't, and the rest. The share beside
- * it says the same in words, so screen readers skip it.
+ * the filters, those it reaches that don't, in outline any whose speeds an
+ * older answer doesn't give, and the rest. The share beside it says the
+ * same in words, so screen readers skip it.
  */
 export function CoverageMeter({
   match,
   miss,
+  open = 0,
   of,
 }: {
   match: number;
   miss: number;
+  open?: number;
   of: number;
 }) {
   return (
     <span aria-hidden="true" className="flex h-1.5 min-w-0 gap-0.5">
       <Part homes={match} className="bg-meter-match" />
       <Part homes={miss} className="bg-meter-miss" />
-      <Part homes={of - match - miss} className="bg-meter-track" />
+      <Part homes={open} className="ring-1 ring-meter-miss ring-inset" />
+      <Part homes={of - match - miss - open} className="bg-meter-track" />
     </span>
   );
 }
