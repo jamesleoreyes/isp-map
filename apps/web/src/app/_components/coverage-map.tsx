@@ -18,6 +18,7 @@ import {
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import { PlaceMarker, SelectedCell } from "./selection-layers";
@@ -110,7 +111,25 @@ type CoverageMapProps = {
   onMoveEnd?: (byHand: boolean) => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
+  /** Whenever the map settles: whether any home in view matches the filter. */
+  onMatches?: (matches: Matches) => void;
 };
+
+/** The pointer over the cells: the one it's over, and a click on one or on none. */
+function usePointer(
+  mapRef: RefObject<MapRef | null>,
+  source: string,
+  onHover: CoverageMapProps["onHover"],
+  onCellClick: CoverageMapProps["onCellClick"],
+) {
+  const hover = useCellHover(mapRef, source, onHover);
+  const onClick = useCallback(
+    (event: MapMouseEvent) =>
+      onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
+    [onCellClick],
+  );
+  return { ...hover, onClick };
+}
 
 /** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
 export function CoverageMap({
@@ -124,21 +143,14 @@ export function CoverageMap({
   initial,
   onMoveEnd,
   mapStyle,
+  onMatches,
 }: CoverageMapProps) {
   const { scheme } = useTheme();
   const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
   const buffer = useCoverageBuffer(mapRef, tiles);
   const front = copyIds(buffer.front);
-  const { onMouseMove, onMouseLeave } = useCellHover(
-    mapRef,
-    front.source,
-    onHover,
-  );
-  const onClick = useCallback(
-    (event: MapMouseEvent) =>
-      onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
-    [onCellClick],
-  );
+  const pointer = usePointer(mapRef, front.source, onHover, onCellClick);
+  useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
     <MapGL
@@ -155,9 +167,7 @@ export function CoverageMap({
       onLoad={onLoaded}
       onStyleData={restyle}
       onMoveEnd={onMoved}
-      onClick={onClick}
-      onMouseMove={onMouseMove}
-      onMouseLeave={onMouseLeave}
+      {...pointer}
     >
       {colors && (
         <CoverageLayers

@@ -1,4 +1,6 @@
 import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
+import { Button } from "@isp-map/ui/components/button";
+import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
 import type { Coloring } from "../_lib/map-colors";
 import { tierWord } from "../_lib/offers";
@@ -85,42 +87,94 @@ function hoveredText(cell: HoveredCell, coloring: Coloring): string {
   return `Up to ${tierWord(DOWN_THRESHOLDS, cell.best)}${unit} here · ${homes}`;
 }
 
+/** The cell under the pointer, or how to see one. */
+function HoverLine({
+  hovered,
+  coloring,
+}: {
+  hovered: HoveredCell | null;
+  coloring: Coloring;
+}) {
+  return (
+    <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
+      {hovered ? (
+        hoveredText(hovered, coloring)
+      ) : (
+        <>
+          <span className="pointer-coarse:hidden">
+            Point at a hexagon to see its homes.
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Tap a hexagon to see its homes.
+          </span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * Said in place of the scale when not one home in view matches: why the
+ * map is all grey, and the way back to a map that isn't.
+ */
+function NoMatches({ onReset }: { onReset: () => void }) {
+  return (
+    <div role="status" className="flex gap-2.5 rounded-lg bg-muted p-3">
+      <FunnelXIcon
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <div className="flex min-w-0 flex-col items-start gap-2">
+        <div className="flex flex-col gap-0.5">
+          <p className="font-medium text-sm">No homes in view match</p>
+          <p className="text-muted-foreground text-xs">
+            Zoom out, or try a slower speed, more connection types or other
+            providers.
+          </p>
+        </div>
+        <Button size="xs" variant="outline" onClick={onReset}>
+          Reset filters
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** The legend: the filter as a sentence, the scale, the cell under the pointer, and where the data is from. */
 export function Legend({
   title,
   coloring,
   asOf,
   hovered,
+  noMatches = false,
+  onReset,
 }: {
   title: string;
   coloring: Coloring;
   asOf?: string;
   hovered: HoveredCell | null;
+  /** Whether not one home in view matches, so the map is all grey. */
+  noMatches?: boolean;
+  /** Puts the filter back as the site first shows it. */
+  onReset?: () => void;
 }) {
   const [limit] = useMaxPrice();
   return (
     <div className="flex flex-col gap-2.5">
       {/* A narrow screen's filter button already says it. */}
       <p className="font-medium text-sm leading-snug max-lg:hidden">{title}</p>
-      {coloring.by === "best" ? (
-        <SpeedScale minDown={coloring.minDown} />
+      {noMatches && onReset ? (
+        <NoMatches onReset={onReset} />
       ) : (
-        <ShareScale />
+        <>
+          {coloring.by === "best" ? (
+            <SpeedScale minDown={coloring.minDown} />
+          ) : (
+            <ShareScale />
+          )}
+          <HoverLine hovered={hovered} coloring={coloring} />
+        </>
       )}
-      <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
-        {hovered ? (
-          hoveredText(hovered, coloring)
-        ) : (
-          <>
-            <span className="pointer-coarse:hidden">
-              Point at a hexagon to see its homes.
-            </span>
-            <span className="hidden pointer-coarse:inline">
-              Tap a hexagon to see its homes.
-            </span>
-          </>
-        )}
-      </p>
       {limit !== null && (
         <p className="text-muted-foreground text-xs">
           The ${limit}/mo limit sorts the providers in the panels. The

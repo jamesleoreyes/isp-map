@@ -1,6 +1,6 @@
 "use client";
 
-import type { Filter } from "@isp-map/core";
+import { DEFAULT_FILTER, type Filter } from "@isp-map/core";
 import { Separator } from "@isp-map/ui/components/separator";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useColorBy } from "../_lib/use-color-by";
 import { useFilter } from "../_lib/use-filter";
 import { useMapView } from "../_lib/use-map-view";
+import type { Matches } from "../_lib/use-matches-in-view";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
 import { useSelection } from "../_lib/use-selection";
 import { AddressSearch } from "./address-search";
@@ -175,6 +176,7 @@ function useMapApp() {
   const [filter, setFilter] = useFilter();
   const [colorBy, setColorBy] = useColorBy();
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
+  const [matches, setMatches] = useState<Matches>("unknown");
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
@@ -193,6 +195,8 @@ function useMapApp() {
     coloring,
     hovered,
     setHovered,
+    matches,
+    setMatches,
     mapRef,
     picked,
     near,
@@ -220,6 +224,7 @@ function MapView({ app }: { app: App }) {
           }
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
+          onMatches={app.setMatches}
         />
       )}
       {app.meta.isError && (
@@ -257,6 +262,8 @@ export function MapApp() {
         coloring={app.coloring}
         asOf={vintage?.asOf}
         hovered={app.hovered}
+        noMatches={app.matches === "none"}
+        onReset={() => app.setFilter({ ...DEFAULT_FILTER })}
       />
       {vintage && (
         <SelectionPanel
