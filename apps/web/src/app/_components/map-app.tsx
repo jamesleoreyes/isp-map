@@ -14,9 +14,11 @@ import {
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery, tileUrl } from "../_lib/api";
-import { describeFilter } from "../_lib/describe";
+import { describeBest, describeFilter } from "../_lib/describe";
+import type { ColorBy, Coloring } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { HoveredCell } from "../_lib/use-cell-hover";
+import { useColorBy } from "../_lib/use-color-by";
 import { useFilter } from "../_lib/use-filter";
 import { useMapView } from "../_lib/use-map-view";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
@@ -55,6 +57,8 @@ function SearchCard({
   isps,
   area,
   ispName,
+  colorBy,
+  onColorBy,
 }: {
   near: SearchProps["near"];
   onPick: SearchProps["onPick"];
@@ -63,6 +67,8 @@ function SearchCard({
   isps: IspsAnswer;
   area: AreaIspsAnswer;
   ispName?: string;
+  colorBy: ColorBy;
+  onColorBy: (next: ColorBy) => void;
 }) {
   return (
     <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
@@ -73,6 +79,8 @@ function SearchCard({
           onChange={onChange}
           isps={isps}
           area={area}
+          colorBy={colorBy}
+          onColorBy={onColorBy}
         />
       </div>
       <div className="lg:hidden">
@@ -82,6 +90,8 @@ function SearchCard({
           isps={isps}
           area={area}
           ispName={ispName}
+          colorBy={colorBy}
+          onColorBy={onColorBy}
         />
       </div>
     </MapCard>
@@ -118,11 +128,22 @@ function MissingToken() {
   );
 }
 
-/** The legend: across the foot of a narrow screen, at the corner of a wide one. */
-function LegendCard(props: ComponentProps<typeof Legend>) {
+/** The legend, titled with the filter: across the foot of a narrow screen, at the corner of a wide one. */
+function LegendCard({
+  filter,
+  ispName,
+  ...props
+}: Omit<ComponentProps<typeof Legend>, "title"> & {
+  filter: Filter;
+  ispName?: string;
+}) {
+  const title =
+    props.coloring.by === "best"
+      ? describeBest(filter, ispName)
+      : describeFilter(filter, ispName);
   return (
     <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
-      <Legend {...props} />
+      <Legend title={title} {...props} />
     </MapCard>
   );
 }
@@ -134,53 +155,93 @@ function selectedBoundary(picked: ReturnType<typeof useSelection>) {
     : null;
 }
 
-/** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
-export function MapApp() {
+/** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
+function useMapApp() {
   const [filter, setFilter] = useFilter();
+  const [colorBy, setColorBy] = useColorBy();
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
   const mapRef = useRef<MapRef>(null);
-  const { meta, vintage, isps, isp } = useRelease(filter);
+  const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
-  const picked = useSelection(mapRef, vintage?.id, filter, wide);
+  const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
   const near = useNear(mapRef);
-  const { initial, view, onMoveEnd } = useMapView(mapRef);
-  const area = useQuery(areaIspsQuery(vintage?.id ?? "", view));
-  const { selection } = picked;
+  const mapView = useMapView(mapRef);
+  const area = useQuery(areaIspsQuery(release.vintage?.id ?? "", mapView.view));
+  const coloring: Coloring = { by: colorBy, minDown: filter.down };
+  return {
+    ...release,
+    ...mapView,
+    filter,
+    setFilter,
+    colorBy,
+    setColorBy,
+    coloring,
+    hovered,
+    setHovered,
+    mapRef,
+    picked,
+    near,
+    area,
+  };
+}
 
-  if (!MAPBOX_TOKEN) return <MissingToken />;
+type App = ReturnType<typeof useMapApp>;
+
+/** The map, once the live release is known, or word that its data can't be reached. */
+function MapView({ app }: { app: App }) {
+  const { vintage, picked } = app;
   return (
     <>
       {vintage && (
         <CoverageMap
-          mapRef={mapRef}
-          tiles={tileUrl(vintage.id, filter)}
-          onHover={setHovered}
+          mapRef={app.mapRef}
+          tiles={tileUrl(vintage.id, app.filter)}
+          coloring={app.coloring}
+          onHover={app.setHovered}
           onCellClick={picked.pickCell}
           selectedCell={selectedBoundary(picked)}
-          marker={selection?.kind === "place" ? selection.place : null}
-          initial={initial}
-          onMoveEnd={onMoveEnd}
+          marker={
+            picked.selection?.kind === "place" ? picked.selection.place : null
+          }
+          initial={app.initial}
+          onMoveEnd={app.onMoveEnd}
         />
       )}
-      {meta.isError && (
+      {app.meta.isError && (
         <Notice>
           The map&apos;s data isn&apos;t reachable right now. Try again in a
           moment.
         </Notice>
       )}
+    </>
+  );
+}
+
+/** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
+export function MapApp() {
+  const app = useMapApp();
+  const { filter, vintage, isp } = app;
+  if (!MAPBOX_TOKEN) return <MissingToken />;
+  return (
+    <>
+      <MapView app={app} />
       <SearchCard
-        near={near}
-        onPick={picked.pickPlace}
+        near={app.near}
+        onPick={app.picked.pickPlace}
         filter={filter}
-        onChange={setFilter}
-        isps={isps.data ?? []}
-        area={area.data ?? []}
+        onChange={app.setFilter}
+        isps={app.isps.data ?? []}
+        area={app.area.data ?? []}
         ispName={isp?.name}
+        colorBy={app.colorBy}
+        onColorBy={app.setColorBy}
       />
       <LegendCard
-        title={describeFilter(filter, isp?.name)}
+        filter={filter}
+        ispName={isp?.name}
+        coloring={app.coloring}
         asOf={vintage?.asOf}
-        hovered={hovered}
+        hovered={app.hovered}
       />
       {vintage && (
         <SelectionPanel
@@ -188,7 +249,7 @@ export function MapApp() {
           asOf={vintage.asOf}
           filter={filter}
           ispName={isp?.name}
-          picked={picked}
+          picked={app.picked}
         />
       )}
     </>

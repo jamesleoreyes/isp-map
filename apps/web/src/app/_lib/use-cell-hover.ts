@@ -10,6 +10,8 @@ export type HoveredCell = {
   share: number;
   homes: number;
   matched: number;
+  /** The best download tier the filter's technologies and upload reach there, or 0. */
+  best: number;
 };
 
 /** A tile feature's cell, from the properties mvt.ts in the API writes. */
@@ -23,6 +25,7 @@ export function cellOf(feature: unknown): HoveredCell | null {
     share: Number(props.s),
     homes: Number(props.n),
     matched: Number(props.m),
+    best: Number(props.b ?? 0),
   };
 }
 

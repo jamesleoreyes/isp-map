@@ -1,15 +1,97 @@
+import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
 import { asOfDate } from "../_lib/describe";
+import type { Coloring } from "../_lib/map-colors";
+import { tierWord } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 
 const COUNT = new Intl.NumberFormat("en-US");
+const TIERS = [1, 2, 3, 4, 5, 6];
+// One plain class for each tier, so Tailwind finds every one.
+const TIER_COLOR = [
+  "bg-(--map-tier-1)",
+  "bg-(--map-tier-2)",
+  "bg-(--map-tier-3)",
+  "bg-(--map-tier-4)",
+  "bg-(--map-tier-5)",
+  "bg-(--map-tier-6)",
+];
 
-/** The legend: the filter as a sentence, the ramp, the cell under the pointer, and where the data is from. */
+function Swatch({ color, label }: { color: string; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className={`h-2.5 w-5 rounded-sm ${color}`} />
+      <span className="whitespace-nowrap text-muted-foreground text-xs">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/** The share ramp: none, then a few homes to all of them. */
+function ShareScale() {
+  return (
+    <div className="flex items-end gap-3">
+      <Swatch color="bg-(--map-none)" label="None" />
+      <div className="flex flex-1 flex-col gap-1">
+        <span className="h-2.5 rounded-sm bg-linear-to-r from-(--map-ramp-1) via-(--map-ramp-3) to-(--map-ramp-5)" />
+        <div className="flex justify-between text-muted-foreground text-xs">
+          <span>Few</span>
+          <span>Half</span>
+          <span>All homes</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The speed steps: grey under the filter's download, then each tier from it up. */
+function SpeedScale({ minDown }: { minDown: number }) {
+  const from = Math.max(1, minDown);
+  const under = from > 1 ? `Under ${tierLabel(DOWN_THRESHOLDS, from)}` : "None";
+  return (
+    <div className="flex items-end gap-3">
+      <Swatch color="bg-(--map-none)" label={under} />
+      <div className="flex flex-1 gap-0.5">
+        {TIERS.filter((tier) => tier >= from).map((tier) => (
+          <div key={tier} className="flex flex-1 flex-col items-center gap-1">
+            <span
+              className={`h-2.5 w-full rounded-sm ${TIER_COLOR[tier - 1]}`}
+            />
+            <span className="whitespace-nowrap text-muted-foreground text-xs">
+              {tier === 1 ? "<25" : tierLabel(DOWN_THRESHOLDS, tier)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What the legend says of the cell under the pointer, in the map's own terms. */
+function hoveredText(cell: HoveredCell, coloring: Coloring): string {
+  const homes = `${COUNT.format(cell.homes)} homes`;
+  if (coloring.by === "share") {
+    return `${cell.share}% of ${homes} here (${COUNT.format(cell.matched)})`;
+  }
+  const from = Math.max(1, coloring.minDown);
+  if (cell.best === 0) return `None of this service here · ${homes}`;
+  if (cell.best < from) {
+    return `Under ${tierLabel(DOWN_THRESHOLDS, from)} here · ${homes}`;
+  }
+  if (cell.best === 1) return `Under 25 Mbps here · ${homes}`;
+  const unit = cell.best >= 5 ? "" : " Mbps";
+  return `Up to ${tierWord(DOWN_THRESHOLDS, cell.best)}${unit} here · ${homes}`;
+}
+
+/** The legend: the filter as a sentence, the scale, the cell under the pointer, and where the data is from. */
 export function Legend({
   title,
+  coloring,
   asOf,
   hovered,
 }: {
   title: string;
+  coloring: Coloring;
   asOf?: string;
   hovered: HoveredCell | null;
 }) {
@@ -17,23 +99,14 @@ export function Legend({
     <div className="flex flex-col gap-2.5">
       {/* A narrow screen's filter button already says it. */}
       <p className="font-medium text-sm leading-snug max-lg:hidden">{title}</p>
-      <div className="flex items-end gap-3">
-        <div className="flex flex-col items-center gap-1">
-          <span className="h-2.5 w-5 rounded-sm bg-(--map-none)" />
-          <span className="text-muted-foreground text-xs">None</span>
-        </div>
-        <div className="flex flex-1 flex-col gap-1">
-          <span className="h-2.5 rounded-sm bg-linear-to-r from-(--map-ramp-1) via-(--map-ramp-3) to-(--map-ramp-5)" />
-          <div className="flex justify-between text-muted-foreground text-xs">
-            <span>Few</span>
-            <span>Half</span>
-            <span>All homes</span>
-          </div>
-        </div>
-      </div>
+      {coloring.by === "best" ? (
+        <SpeedScale minDown={coloring.minDown} />
+      ) : (
+        <ShareScale />
+      )}
       <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
         {hovered ? (
-          `${hovered.share}% of ${COUNT.format(hovered.homes)} homes here (${COUNT.format(hovered.matched)})`
+          hoveredText(hovered, coloring)
         ) : (
           <>
             <span className="pointer-coarse:hidden">

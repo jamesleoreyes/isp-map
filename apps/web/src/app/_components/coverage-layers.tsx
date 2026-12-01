@@ -10,7 +10,7 @@ import {
   copyIds,
   copyState,
 } from "../_lib/coverage-buffer";
-import { fillColor, type MapColors } from "../_lib/map-colors";
+import { type Coloring, fillColor, type MapColors } from "../_lib/map-colors";
 
 const IS_HOVERED = ["boolean", ["feature-state", "hover"], false];
 // A copy goes on show only once its tiles are in, so it appears at once
@@ -28,12 +28,14 @@ function CoverageCopy({
   tiles,
   state,
   colors,
+  coloring,
   beforeId,
 }: {
   copy: Copy;
   tiles: string;
   state: CopyState;
   colors: MapColors;
+  coloring: Coloring;
   beforeId: string | undefined;
 }) {
   const ids = copyIds(copy);
@@ -54,7 +56,7 @@ function CoverageCopy({
         beforeId={beforeId}
         layout={{ visibility: state === "idle" ? "none" : "visible" }}
         paint={{
-          "fill-color": fillColor(colors) as never,
+          "fill-color": fillColor(colors, coloring) as never,
           "fill-opacity": shown
             ? ["interpolate", ["linear"], ["zoom"], 4, 0.85, 12, 0.6]
             : 0,
@@ -95,10 +97,12 @@ function CoverageCopy({
 export function CoverageLayers({
   buffer,
   colors,
+  coloring,
   beforeId,
 }: {
   buffer: CoverageBuffer;
   colors: MapColors;
+  coloring: Coloring;
   beforeId: string | undefined;
 }) {
   return COPIES.map((copy) => {
@@ -110,6 +114,7 @@ export function CoverageLayers({
         tiles={tiles}
         state={copyState(buffer, copy)}
         colors={colors}
+        coloring={coloring}
         beforeId={beforeId}
       />
     ) : null;

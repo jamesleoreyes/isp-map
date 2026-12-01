@@ -8,7 +8,11 @@ import MapGL, {
   type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
 import { copyIds } from "../_lib/coverage-buffer";
-import { type MapColors, readMapColors } from "../_lib/map-colors";
+import {
+  type Coloring,
+  type MapColors,
+  readMapColors,
+} from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
@@ -73,6 +77,7 @@ function useMoves(onLoad: () => void, onMoveEnd?: (byHand: boolean) => void) {
 export function CoverageMap({
   mapRef,
   tiles,
+  coloring,
   onHover,
   onCellClick,
   selectedCell,
@@ -83,6 +88,8 @@ export function CoverageMap({
 }: {
   mapRef: RefObject<MapRef | null>;
   tiles: string;
+  /** What the cells' colors stand for, and the filter's slowest download. */
+  coloring: Coloring;
   onHover: (cell: HoveredCell | null) => void;
   /** A click on a cell, or null for a click anywhere else, and where it landed. */
   onCellClick: (h3: string | null, at: { lng: number; lat: number }) => void;
@@ -134,7 +141,12 @@ export function CoverageMap({
       style={{ position: "absolute", inset: 0 }}
     >
       {colors && (
-        <CoverageLayers buffer={buffer} colors={colors} beforeId={beforeId} />
+        <CoverageLayers
+          buffer={buffer}
+          colors={colors}
+          coloring={coloring}
+          beforeId={beforeId}
+        />
       )}
       {colors && selectedCell && (
         <SelectedCell

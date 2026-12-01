@@ -17,10 +17,15 @@ import {
 } from "@isp-map/ui/components/toggle-group";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { type ReactNode, useId } from "react";
+import type { ColorBy } from "../_lib/map-colors";
 import { IspPicker } from "./isp-picker";
 
 const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
 const UP_TIERS = [0, 2, 3, 4, 5];
+const COLOR_BY: { value: ColorBy; label: string }[] = [
+  { value: "share", label: "Share of homes" },
+  { value: "best", label: "Best speed" },
+];
 // COSS's toggles grow to 16px text on phones, where the Technology row then
 // runs past a 375px screen; its small text fits on one line. A chosen item
 // is filled, so the filter reads at a glance, and hovering it keeps the fill.
@@ -106,32 +111,47 @@ function TechGroup({
   );
 }
 
-/** The map's filters. Each change is a new filter, which the page's address keeps. */
-export function FilterBar({
-  filter,
+/** What the map's colors stand for: the share of homes that get the filter, or the best download there. */
+function ColorByGroup({
+  labelId,
+  value,
   onChange,
-  isps,
-  area,
+}: {
+  labelId: string;
+  value: ColorBy;
+  onChange: (next: ColorBy) => void;
+}) {
+  return (
+    <ToggleGroup
+      aria-labelledby={labelId}
+      size="sm"
+      variant="outline"
+      value={[value]}
+      onValueChange={(next) => next[0] && onChange(next[0] as ColorBy)}
+    >
+      {COLOR_BY.map((choice) => (
+        <ToggleGroupItem
+          key={choice.value}
+          value={choice.value}
+          className={ITEM_TEXT}
+        >
+          {choice.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** The slowest download and upload that count. */
+function SpeedRows({
+  filter,
+  set,
 }: {
   filter: Filter;
-  onChange: (next: Filter) => void;
-  isps: IspsAnswer;
-  /** The ground ISPs in the map's view, for the picker's "In this area". */
-  area: AreaIspsAnswer;
+  set: (changes: Partial<Filter>) => void;
 }) {
-  const set = (changes: Partial<Filter>) => onChange({ ...filter, ...changes });
-  const lowLatencyId = useId();
   return (
-    <div className="flex flex-col gap-3">
-      <Row label="Technology">
-        {(id) => (
-          <TechGroup
-            labelId={id}
-            value={filter.tech}
-            onChange={(tech) => set({ tech })}
-          />
-        )}
-      </Row>
+    <>
       <Row label="Download, Mbps">
         {(id) => (
           <SpeedGroup
@@ -154,6 +174,41 @@ export function FilterBar({
           />
         )}
       </Row>
+    </>
+  );
+}
+
+/** The map's filters, and what its colors stand for. The page's address keeps both. */
+export function FilterBar({
+  filter,
+  onChange,
+  isps,
+  area,
+  colorBy,
+  onColorBy,
+}: {
+  filter: Filter;
+  onChange: (next: Filter) => void;
+  isps: IspsAnswer;
+  /** The ground ISPs in the map's view, for the picker's "In this area". */
+  area: AreaIspsAnswer;
+  colorBy: ColorBy;
+  onColorBy: (next: ColorBy) => void;
+}) {
+  const set = (changes: Partial<Filter>) => onChange({ ...filter, ...changes });
+  const lowLatencyId = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <Row label="Technology">
+        {(id) => (
+          <TechGroup
+            labelId={id}
+            value={filter.tech}
+            onChange={(tech) => set({ tech })}
+          />
+        )}
+      </Row>
+      <SpeedRows filter={filter} set={set} />
       <Row label="Provider">
         {(id) => (
           <IspPicker
@@ -173,6 +228,11 @@ export function FilterBar({
         />
         <Label htmlFor={lowLatencyId}>Low latency only</Label>
       </div>
+      <Row label="Color the map by">
+        {(id) => (
+          <ColorByGroup labelId={id} value={colorBy} onChange={onColorBy} />
+        )}
+      </Row>
     </div>
   );
 }

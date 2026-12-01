@@ -15,7 +15,8 @@ import {
 } from "@isp-map/ui/components/drawer";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
-import { describeFilter, filterSummary } from "../_lib/describe";
+import { describeBest, describeFilter, filterSummary } from "../_lib/describe";
+import type { ColorBy } from "../_lib/map-colors";
 import { FilterBar } from "./filter-bar";
 
 /**
@@ -29,14 +30,22 @@ export function FilterSheet({
   isps,
   area,
   ispName,
+  colorBy,
+  onColorBy,
 }: {
   filter: Filter;
   onChange: (next: Filter) => void;
   isps: IspsAnswer;
   area: AreaIspsAnswer;
   ispName?: string;
+  colorBy: ColorBy;
+  onColorBy: (next: ColorBy) => void;
 }) {
-  const summary = filterSummary(filter, ispName);
+  const summary = filterSummary(filter, ispName, colorBy);
+  const sentence =
+    colorBy === "best"
+      ? describeBest(filter, ispName)
+      : describeFilter(filter, ispName);
   return (
     <Drawer>
       <DrawerTrigger
@@ -57,9 +66,7 @@ export function FilterSheet({
       <DrawerPopup showBar>
         <DrawerHeader>
           <DrawerTitle>Filters</DrawerTitle>
-          <DrawerDescription>
-            {describeFilter(filter, ispName)}
-          </DrawerDescription>
+          <DrawerDescription>{sentence}</DrawerDescription>
         </DrawerHeader>
         <DrawerPanel>
           <FilterBar
@@ -67,6 +74,8 @@ export function FilterSheet({
             onChange={onChange}
             isps={isps}
             area={area}
+            colorBy={colorBy}
+            onColorBy={onColorBy}
           />
         </DrawerPanel>
         <DrawerFooter>

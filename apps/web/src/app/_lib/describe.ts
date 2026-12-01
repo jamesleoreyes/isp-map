@@ -42,9 +42,25 @@ export function describeFilter(filter: Filter, ispName?: string): string {
   return `Homes that ${filterPhrase(filter, ispName)}`;
 }
 
+/** The legend's title when the map is colored by speed: "The fastest download over fiber or cable". */
+export function describeBest(filter: Filter, ispName?: string): string {
+  const parts = [`The fastest download over ${techPhrase(filter)}`];
+  if (filter.up > 1) {
+    parts.push(`with ${tierLabel(UP_THRESHOLDS, filter.up)}+ up`);
+  }
+  if (ispName) parts.push(`from ${ispName}`);
+  if (filter.lowLatency) parts.push("with low latency");
+  return parts.join(" ");
+}
+
 /** The filter in a line, for a narrow screen's filter button: "100/20+ · fiber or cable". */
-export function filterSummary(filter: Filter, ispName?: string): string {
-  const parts = [speedPhrase(filter), techPhrase(filter)];
+export function filterSummary(
+  filter: Filter,
+  ispName?: string,
+  colorBy: "share" | "best" = "share",
+): string {
+  const lead = colorBy === "best" ? "Best speed" : speedPhrase(filter);
+  const parts = [lead, techPhrase(filter)];
   if (ispName) parts.push(ispName);
   if (filter.lowLatency) parts.push("low latency");
   return parts.join(" · ");
