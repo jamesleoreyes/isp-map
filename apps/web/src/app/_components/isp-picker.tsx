@@ -19,17 +19,21 @@ import {
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { Fragment, useMemo } from "react";
 import { type IspGroup, type IspItem, pickerGroups } from "../_lib/isp-groups";
+import { ProviderMark } from "./provider-mark";
 
 function IspRow({ item }: { item: IspItem }) {
   return (
     <ComboboxItem value={item} disabled={item.satellite}>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate">{item.name}</span>
-        {item.detail && (
-          <span className="truncate text-muted-foreground text-xs">
-            {item.detail}
-          </span>
-        )}
+      <span className="flex min-w-0 items-center gap-2">
+        <ProviderMark isp={item} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{item.name}</span>
+          {item.detail && (
+            <span className="truncate text-muted-foreground text-xs">
+              {item.detail}
+            </span>
+          )}
+        </span>
       </span>
     </ComboboxItem>
   );
@@ -48,6 +52,7 @@ function PickedChips({ labelId }: { labelId: string }) {
                 aria-label={item.name}
                 removeProps={{ "aria-label": `Remove ${item.name}` }}
               >
+                <ProviderMark isp={item} className="-ms-1 me-1.5 size-4" />
                 {item.name}
               </ComboboxChip>
             ))}

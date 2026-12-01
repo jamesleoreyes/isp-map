@@ -2,6 +2,7 @@ import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 
 /** One choice in the ISP picker. Satellite providers report nearly everywhere, so they have no layer to pick. */
 export type IspItem = {
+  id: number;
   slug: string;
   name: string;
   detail?: string;
@@ -22,7 +23,7 @@ function nearbyItems(byId: Map<number, Isp>, area: AreaIspsAnswer): IspItem[] {
       const isp = byId.get(row.id);
       if (!isp || isp.isSatellite) return [];
       const detail = `${COUNT.format(row.homes)} homes in view`;
-      return [{ slug: isp.slug, name: isp.name, detail }];
+      return [{ id: isp.id, slug: isp.slug, name: isp.name, detail }];
     })
     .slice(0, NEARBY);
 }
@@ -36,11 +37,12 @@ function otherItems(isps: IspsAnswer, shown: Set<string>): IspItem[] {
     .map((isp) =>
       (named.get(isp.name) ?? 0) > 1
         ? {
+            id: isp.id,
             slug: isp.slug,
             name: isp.name,
             detail: `${COUNT.format(isp.homes)} homes in all`,
           }
-        : { slug: isp.slug, name: isp.name },
+        : { id: isp.id, slug: isp.slug, name: isp.name },
     );
 }
 
@@ -58,6 +60,7 @@ export function pickerGroups(
   const satellite = isps
     .filter((isp) => isp.isSatellite)
     .map((isp) => ({
+      id: isp.id,
       slug: isp.slug,
       name: isp.name,
       detail: "Reported nearly everywhere, so not drawn",

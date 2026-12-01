@@ -22,6 +22,7 @@ import {
   reach,
   tierPair,
 } from "../_lib/offers";
+import { ProviderMark } from "./provider-mark";
 
 /** A panel's frame: its heading, a close button, and what it shows, which scrolls. */
 export function PanelShell({
@@ -106,10 +107,20 @@ function Row({ meets, children }: { meets: boolean; children: ReactNode }) {
   );
 }
 
-function NameLine({ name, aside }: { name: string; aside: string }) {
+/** A provider's mark and name, with a number beside it. */
+function NameLine({
+  isp,
+  aside,
+}: {
+  isp: { id: number; name: string };
+  aside: string;
+}) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="font-medium">{name}</span>
+    <div className="flex items-center justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-2">
+        <ProviderMark isp={isp} />
+        <span className="font-medium">{isp.name}</span>
+      </span>
       <span className="shrink-0 text-sm tabular-nums">{aside}</span>
     </div>
   );
@@ -128,10 +139,10 @@ export function OfferRow({
   return (
     <Row meets={offerMeets(offer, filter)}>
       <NameLine
-        name={offer.isp.name}
+        isp={offer.isp}
         aside={offerSpeed(offer.maxDown, offer.maxUp)}
       />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 ps-7 text-muted-foreground text-xs">
         <Badge variant="outline">{groupLabel(offer.group)}</Badge>
         {!offer.lowLatency && <span>High latency</span>}
         <span>{reach(offer.homes, of)}</span>
@@ -155,8 +166,8 @@ export function CellIspRow({
     : homesWord(isp.homes);
   return (
     <Row meets={cellIspMeets(isp, filter)}>
-      <NameLine name={isp.isp.name} aside={homes} />
-      <ul className="flex flex-col gap-0.5 text-muted-foreground text-xs">
+      <NameLine isp={isp.isp} aside={homes} />
+      <ul className="flex flex-col gap-0.5 ps-7 text-muted-foreground text-xs">
         {isp.offers.map((offer) => (
           <li
             key={`${offer.group}-${offer.lowLatency}`}
@@ -187,10 +198,10 @@ export function SatelliteRow({
   return (
     <Row meets={offerMeets(offer, filter)}>
       <NameLine
-        name={offer.isp.name}
+        isp={offer.isp}
         aside={offerSpeed(offer.maxDown, offer.maxUp)}
       />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 ps-7 text-muted-foreground text-xs">
         <Badge variant="outline">{groupLabel(offer.group)}</Badge>
         {!offer.lowLatency && <span>High latency</span>}
         <span>Reported for {percent(offer.share, 1)} of the state's homes</span>
