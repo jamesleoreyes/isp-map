@@ -50,6 +50,7 @@ export function PanelShell({
           onClick={onClose}
           size="icon-sm"
           variant="ghost"
+          className="transition-[scale] duration-150 ease-out active:scale-[0.96]"
         >
           <XIcon />
         </Button>
@@ -216,7 +217,7 @@ export function Section({
         </span>
         <ChevronDownIcon
           aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform group-data-panel-open:rotate-180"
+          className="size-4 text-muted-foreground transition-[rotate] group-data-panel-open:rotate-180"
         />
       </CollapsibleTrigger>
       <CollapsiblePanel>

@@ -71,7 +71,8 @@ function SelectionPanel({
   const { selection, cell, close } = picked;
   if (!selection) return null;
   return (
-    <Panel className="inset-x-3 bottom-3 z-20 flex max-h-[55%] flex-col lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-auto lg:max-h-[calc(100%-1.5rem)] lg:w-96">
+    // It eases in when it opens; picking something else only changes what it holds.
+    <Panel className="inset-x-3 bottom-3 z-20 flex max-h-[55%] flex-col transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-safe:starting:translate-y-2 lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-auto lg:max-h-[calc(100%-1.5rem)] lg:w-96">
       {selection.kind === "place" ? (
         <PlacePanel
           key={selection.place.id}
