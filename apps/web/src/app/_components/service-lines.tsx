@@ -42,6 +42,16 @@ function Over({
 
 type TierOffer = CellIsp["offers"][number];
 
+/** What a bar shows, in words: how many of the provider's homes match the filters, how many don't, and any it can't tell. */
+function splitWords({ match, miss, open }: Coverage): string {
+  const words = [
+    `${homesWord(match)} match your filters`,
+    `${homesWord(miss)} don't`,
+  ];
+  if (open > 0) words.push(`${homesWord(open)} at speeds not given`);
+  return words.join(", ");
+}
+
 /** A provider's service over one group in a hexagon: the fastest tiers its homes get, a bar of the hexagon's homes it reaches, and their share. */
 export function MeterLine({
   offer,
@@ -63,6 +73,7 @@ export function MeterLine({
         open={coverage.open}
         of={of}
       />
+      <span className="sr-only">{splitWords(coverage)}</span>
       <span className="text-right tabular-nums">
         {shortPercent(offer.homes, of)}
       </span>
