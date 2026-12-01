@@ -39,7 +39,7 @@ const settings = z
     /** The sites allowed to call the API from a browser, separated by commas. */
     WEB_ORIGINS: z
       .string()
-      .default("http://localhost:3000")
+      .default("http://localhost:3000,https://localhost:3000")
       .transform(parts)
       .pipe(z.array(origin).min(1)),
     /**

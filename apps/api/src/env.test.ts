@@ -24,3 +24,10 @@ test("one without the other stops the API, naming the one left out", () => {
     /settings: HTTPS_CERT\./,
   );
 });
+
+test("locally, the site may call over HTTP or, with its certificate, HTTPS", () => {
+  assert.deepEqual(readEnv({}).WEB_ORIGINS, [
+    "http://localhost:3000",
+    "https://localhost:3000",
+  ]);
+});
