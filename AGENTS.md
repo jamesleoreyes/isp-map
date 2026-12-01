@@ -7,17 +7,22 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 
 ## Where things live
 
-- `apps/web`: the site (Next.js 16): the map, its filters and its legend.
-  Read `apps/web/node_modules/next/dist/docs/` before changing it: this
-  Next.js is newer than your training data. Mapbox draws only in the
-  browser, so the map loads through `next/dynamic` with `ssr: false`, and
-  the filters live in the page's address (nuqs), inside a Suspense boundary.
+- `apps/web`: the site (Next.js 16): the map, its filters, its legend, the
+  panels for an address and a hexagon, and `/about`. Read
+  `apps/web/node_modules/next/dist/docs/` before changing it: this Next.js
+  is newer than your training data. Mapbox draws only in the browser, so
+  the map loads through `next/dynamic` with `ssr: false`. The filters, the
+  map's view and what its colors stand for live in the page's address
+  (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
+  open in a modal drawer and what's picked in a sheet that leaves the map
+  usable. Dark mode follows the system, and so does the basemap.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
-  and kept in memory by their address. A lookup places its point in a 2020
-  census block through the Census Bureau's geocoder (`src/lib/census.ts`)
-  and answers for the finest unit with homes there.
+  and kept in memory by their address; the ISPs in a view sum the same
+  cells. A lookup places its point in a 2020 census block through the
+  Census Bureau's geocoder (`src/lib/census.ts`) and answers for the finest
+  unit with homes there.
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
@@ -27,9 +32,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
   the template each vintage's own schema is made from, and the repositories
   every query goes through. Tests run on PGlite.
-- `packages/ui`: `theme.css` (the palette, the map's ramp and COSS's tokens)
-  and COSS UI's components, copied in with the shadcn CLI as its
-  `README.md` says.
+- `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
+  and its colors for each download tier, the shadows that draw edges, and
+  COSS's tokens) and COSS UI's components, copied in with the shadcn CLI as
+  its `README.md` says.
 - `packages/tsconfig`: compiler settings for the packages.
 - `tools/pipeline`: the command line that turns the FCC's files into the
   tables the API reads, with DuckDB, and loads them. Its SQL is in
@@ -103,7 +109,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   hosts' logs and browser history. The API passes the point on to the
   Census geocoder and keeps nothing. Logs hold neither coordinates nor
   addresses, and the site's own address holds the view and the filters,
-  never what was searched.
+  never what was searched. The view it keeps is coarse, to about a
+  kilometer and no closer than zoom 12, and is written only after moves
+  made by hand, so the site's own flight to a searched place never lands
+  there.
 - **`/healthz` never touches the database.** Render asks it every few
   seconds, and a query that often would keep Neon awake all month.
 - **Say where the data comes from.** The site credits the FCC, Mapbox and
