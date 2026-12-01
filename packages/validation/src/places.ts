@@ -28,6 +28,13 @@ const ispRef = z.object({ id: z.number(), slug: z.string(), name: z.string() });
 
 const group = z.enum(GROUPS);
 
+/** A pair of tiers some homes reach together, and how many homes reach it. */
+const tierHomes = z.object({
+  down: z.number(),
+  up: z.number(),
+  homes: z.number(),
+});
+
 /**
  * What a provider offers over one group in a cell, as tiers: the best
  * download and upload any of its homes there reach, which can come from
@@ -46,9 +53,9 @@ const tierOffer = z.object({
    * and how many homes reach them. A cell's answer is kept for good, so
    * one from before this was counted has none.
    */
-  fastest: z.optional(
-    z.object({ down: z.number(), up: z.number(), homes: z.number() }),
-  ),
+  fastest: z.optional(tierHomes),
+  /** Every slower pair of tiers the rest of them reach, the fastest first. Kept for good too, so an older answer has none. */
+  slower: z.optional(z.array(tierHomes)),
 });
 
 /** A ground provider in a cell, from the cell's profile counts. */
