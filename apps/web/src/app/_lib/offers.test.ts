@@ -4,8 +4,8 @@ import { DEFAULT_FILTER, type Filter, TECH } from "@isp-map/core";
 import {
   cellArea,
   cellIspMeets,
-  fastestHomes,
   fastestOf,
+  homesBySpeed,
   offerMeets,
   offerSpeed,
   percent,
@@ -82,7 +82,7 @@ test("a nearby provider meets the filter by its best tiers", () => {
   );
 });
 
-test("a hexagon's offer counts the homes that get its fastest tiers, then those that get it slower", () => {
+test("a hexagon's offer counts the homes that get its fastest tiers, then what the rest get", () => {
   // Its best upload, 100+, is at homes slower than 1 Gig+.
   const cached = {
     group: "cable" as const,
@@ -91,18 +91,19 @@ test("a hexagon's offer counts the homes that get its fastest tiers, then those 
     up: 4,
     homes: 120,
   };
-  const cable = { ...cached, fastest: { down: 5, up: 3, homes: 90 } };
-  assert.deepEqual(fastestOf(cable), { down: 5, up: 3, homes: 90 });
-  assert.deepEqual(fastestHomes(cable, 120), [
+  const fastest = { down: 5, up: 3, homes: 90 };
+  const cable = { ...cached, fastest, slower: [{ down: 4, up: 4, homes: 30 }] };
+  assert.deepEqual(fastestOf(cable), fastest);
+  assert.deepEqual(homesBySpeed(cable, 120), [
     "90 of 120 homes",
-    "slower at 30 more",
+    "30 more at 250+ / 100+",
   ]);
-  assert.deepEqual(fastestHomes(cable, null), [
+  assert.deepEqual(homesBySpeed(cable, null), [
     "90 homes",
-    "slower at 30 more",
+    "30 more at 250+ / 100+",
   ]);
   assert.deepEqual(
-    fastestHomes({ ...cable, homes: 90 }, 90),
+    homesBySpeed({ ...cable, homes: 90, slower: [] }, 90),
     ["All 90 homes"],
     "every home gets its fastest tiers",
   );
@@ -111,6 +112,37 @@ test("a hexagon's offer counts the homes that get its fastest tiers, then those 
     { down: 5, up: 4, homes: 120 },
     "an answer from before they were counted has only the best tiers",
   );
+  assert.deepEqual(homesBySpeed({ ...cached, fastest }, 120), [
+    "90 of 120 homes",
+    "30 more at slower speeds",
+  ]);
+});
+
+test("past two slower speeds, a line names the one most homes get and counts the others together", () => {
+  const dsl = {
+    group: "dsl" as const,
+    lowLatency: true,
+    down: 3,
+    up: 3,
+    homes: 396,
+    fastest: { down: 3, up: 3, homes: 9 },
+    slower: [
+      { down: 2, up: 3, homes: 5 },
+      { down: 2, up: 2, homes: 18 },
+      { down: 1, up: 1, homes: 364 },
+    ],
+  };
+  assert.deepEqual(homesBySpeed(dsl, 504), [
+    "9 of 504 homes",
+    "364 more at under 25 / under 3",
+    "23 more at other speeds",
+  ]);
+  const two = { ...dsl, homes: 32, slower: dsl.slower.slice(0, 2) };
+  assert.deepEqual(homesBySpeed(two, 504), [
+    "9 of 504 homes",
+    "5 more at 25+ / 20+",
+    "18 more at 25+ / 3+",
+  ]);
 });
 
 test("tiers, shares, homes and areas read plainly", () => {

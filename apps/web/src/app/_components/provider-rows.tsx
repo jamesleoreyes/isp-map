@@ -5,8 +5,8 @@ import { Badge } from "@isp-map/ui/components/badge";
 import type { CellIsp, PlaceOffer, SatelliteOffer } from "@isp-map/validation";
 import { Fragment, type ReactNode } from "react";
 import {
-  fastestHomes,
   fastestOf,
+  homesBySpeed,
   homesWord,
   offerSpeed,
   percent,
@@ -147,8 +147,9 @@ function tierSpeed(offer: TierOffer): string {
  * A provider in a hexagon, read like an offer at an address: its fastest
  * offer's tiers beside its name, then that offer's group and the homes
  * that get those tiers, then a line for each other group it offers there.
- * Each counts too the homes it reaches slower. Without the hexagon's homes,
- * as under an address's "Nearby", its homes are counted plainly.
+ * Each says too what speeds the rest of its homes get. Without the
+ * hexagon's homes, as under an address's "Nearby", its homes are counted
+ * plainly.
  */
 export function CellIspRow({
   isp,
@@ -170,7 +171,7 @@ export function CellIspRow({
       />
       {first && (
         <Details group={first.group} lowLatency={first.lowLatency}>
-          <Phrases parts={fastestHomes(first, of)} />
+          <Phrases parts={homesBySpeed(first, of)} />
         </Details>
       )}
       {others.map((offer) => (
@@ -179,7 +180,7 @@ export function CellIspRow({
           group={offer.group}
           lowLatency={offer.lowLatency}
         >
-          <Phrases parts={[tierSpeed(offer), ...fastestHomes(offer, of)]} />
+          <Phrases parts={[tierSpeed(offer), ...homesBySpeed(offer, of)]} />
         </Details>
       ))}
       {quote && <PriceLine quote={quote} name={isp.isp.name} />}

@@ -96,9 +96,14 @@ export function tierWord(thresholds: readonly number[], tier: number): string {
   return mbps >= 1000 ? `${mbps / 1000} Gig+` : `${mbps}+`;
 }
 
+/** A pair of tiers without its unit, for a line that has already said Mbps: "1 Gig+ / 100+". */
+function tierWords(down: number, up: number): string {
+  return `${tierWord(DOWN_THRESHOLDS, down)} / ${tierWord(UP_THRESHOLDS, up)}`;
+}
+
 /** A provider's best tiers in a cell: "1 Gig+ / 100+ Mbps". */
 export function tierPair(down: number, up: number): string {
-  return `${tierWord(DOWN_THRESHOLDS, down)} / ${tierWord(UP_THRESHOLDS, up)} Mbps`;
+  return `${tierWords(down, up)} Mbps`;
 }
 
 const COUNT = new Intl.NumberFormat("en-US");
@@ -133,18 +138,40 @@ export function fastestOf(offer: TierOffer): Tiers & { homes: number } {
   );
 }
 
+const moreAt = (homes: number, speed: string) =>
+  `${COUNT.format(homes)} more at ${speed}`;
+
 /**
- * How many homes get an offer's fastest tiers, then how many more get it
- * slower, as phrases a line runs together: "90 of 120 homes", "slower at
- * 30 more". Without the place's homes, they're counted plainly.
+ * What the rest of an offer's homes get, slower than its fastest: each
+ * speed when there are one or two, else the one most of them get and the
+ * others together. An answer from before the API counted them only says
+ * they're slower.
  */
-export function fastestHomes(offer: TierOffer, of: number | null): string[] {
+function slowerPhrases(offer: TierOffer, rest: number): string[] {
+  const { slower } = offer;
+  if (!slower) return [moreAt(rest, "slower speeds")];
+  if (slower.length <= 2) {
+    return slower.map((pair) =>
+      moreAt(pair.homes, tierWords(pair.down, pair.up)),
+    );
+  }
+  const most = slower.reduce((a, b) => (b.homes > a.homes ? b : a));
+  return [
+    moreAt(most.homes, tierWords(most.down, most.up)),
+    moreAt(rest - most.homes, "other speeds"),
+  ];
+}
+
+/**
+ * How many homes get an offer's fastest tiers, then what the rest get, as
+ * phrases a line runs together: "326 of 504 homes", "154 more at 1 Gig+ /
+ * 500+". Without the place's homes, they're counted plainly.
+ */
+export function homesBySpeed(offer: TierOffer, of: number | null): string[] {
   const { homes } = fastestOf(offer);
   const count = of ? reach(homes, of) : homesWord(homes);
-  const slower = offer.homes - homes;
-  return slower > 0
-    ? [count, `slower at ${COUNT.format(slower)} more`]
-    : [count];
+  const rest = offer.homes - homes;
+  return rest > 0 ? [count, ...slowerPhrases(offer, rest)] : [count];
 }
 
 /** A share as a whole percent, which says 0% and 100% only when it means it. */
