@@ -117,6 +117,15 @@
   --map-ramp-5: #123f86;
   --map-outline: #ffffff;
   --map-hover: var(--color-ink);
+
+  /* The map colored by speed: the best download a cell's homes can get, one
+     step for each download tier, from any speed to 2 Gig. */
+  --map-tier-1: #dbe8f7;
+  --map-tier-2: #b0ccef;
+  --map-tier-3: #7eaae4;
+  --map-tier-4: #4a85d3;
+  --map-tier-5: #2a5fb4;
+  --map-tier-6: #123f86;
 }
 
 @layer base {
@@ -170,5 +179,11 @@
     --map-ramp-5: #92c2ff;
     --map-outline: #101215;
     --map-hover: var(--color-snow);
+    --map-tier-1: #1c2c48;
+    --map-tier-2: #213f6b;
+    --map-tier-3: #2a5a9a;
+    --map-tier-4: #3e7cce;
+    --map-tier-5: #64a0ee;
+    --map-tier-6: #a3cbff;
   }
 }
