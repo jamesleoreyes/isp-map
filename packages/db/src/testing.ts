@@ -34,7 +34,9 @@ export type VintageRows = Partial<
     | "block_offers"
     | "satellite_offers"
     | "isps"
-    | "isp_brands",
+    | "isp_brands"
+    | "cell_mixes"
+    | "mixes",
     string[]
   >
 >;

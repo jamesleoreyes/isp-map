@@ -9,7 +9,7 @@ import {
 import type { Db } from "../client.ts";
 import { createTestDb, createTestVintage } from "../testing.ts";
 import { ispHomesIn, listIsps } from "./isps.ts";
-import { cellShares } from "./tiles.ts";
+import { cellShares, cellSharesAnyOf } from "./tiles.ts";
 import { activeVintage } from "./vintages.ts";
 
 let db: Db;
@@ -121,4 +121,72 @@ test("each ground ISP's homes across a view's cells, the most first", async () =
   ]);
   assert.deepEqual(await ispHomesIn(db, schema, [RURAL_CELL]), []);
   assert.deepEqual(await ispHomesIn(db, schema, []), []);
+});
+
+// Two ISPs that overlap in one cell of 10 homes: 4 get fiber from 777
+// alone, 2 get fiber from 777 and cable from 888, 3 get cable from 888
+// alone, and 1 gets neither. Each ISP alone reaches 6 and 5 homes; together
+// they reach 9, not 11.
+const cable = profileFromOffers([
+  { tech: TECH.cable, down: 300, up: 20, lowLatency: true },
+]);
+
+async function overlapVintage(): Promise<string> {
+  return createTestVintage(
+    db,
+    "2025-12",
+    {
+      cells: [`(${FIBER_CELL}, 10)`],
+      coverage: [
+        `(${FIBER_CELL}, 777, ${fiber}, 6)`,
+        `(${FIBER_CELL}, 888, ${cable}, 5)`,
+      ],
+      mixes: [
+        `(1, 777, ${fiber})`,
+        `(2, 777, ${fiber})`,
+        `(2, 888, ${cable})`,
+        `(3, 888, ${cable})`,
+      ],
+      cell_mixes: [
+        `(${FIBER_CELL}, 1, 4)`,
+        `(${FIBER_CELL}, 2, 2)`,
+        `(${FIBER_CELL}, 3, 3)`,
+      ],
+    },
+    { activate: false },
+  );
+}
+
+test("several ISPs count a home they share once", async () => {
+  const overlap = await overlapVintage();
+  const query = {
+    cells: [FIBER_CELL],
+    mask: TERRESTRIAL_SLOT_MASK,
+    minDown: 3,
+    minUp: 3,
+  };
+  const [both] = await cellSharesAnyOf(db, overlap, {
+    ...query,
+    ispIds: [777, 888],
+  });
+  assert.deepEqual(both, {
+    h3: "882a33aca9fffff",
+    homes: 10,
+    matched: 9,
+    best: 5,
+  });
+  const [one] = await cellSharesAnyOf(db, overlap, { ...query, ispIds: [888] });
+  const [alone] = await cellShares(db, overlap, { ...query, ispId: 888 });
+  assert.deepEqual(one, alone, "one ISP's set is its own count");
+  // At 1 Gig, only the fiber homes match, and 777 reaches all of them.
+  const [gig] = await cellSharesAnyOf(db, overlap, {
+    ...query,
+    minDown: 5,
+    ispIds: [777, 888],
+  });
+  assert.equal(gig?.matched, 6);
+  assert.deepEqual(
+    await cellSharesAnyOf(db, overlap, { ...query, ispIds: [] }),
+    [],
+  );
 });

@@ -28,3 +28,8 @@ export async function execStatements(
 export function bigintArray(values: readonly (bigint | string)[]): string {
   return `{${values.map(String).join(",")}}`;
 }
+
+/** A list of 32-bit ids as one Postgres array literal, for `= ANY(...::integer[])`. */
+export function integerArray(values: readonly number[]): string {
+  return `{${values.map((value) => Math.trunc(value)).join(",")}}`;
+}

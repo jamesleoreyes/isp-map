@@ -31,6 +31,8 @@ const BULK: Record<string, string> = {
     "block_geoid, h3, isp_id, tech, max_down::FLOAT, max_up::FLOAT, low_latency, homes",
   satellite_offers:
     "state, isp_id, tech, max_down::FLOAT, max_up::FLOAT, low_latency, homes, share::FLOAT",
+  cell_mixes: "h3, mix_id, homes",
+  mixes: "mix_id, isp_id, profile",
 };
 
 /** The direct address, not Neon's pooled one: the load runs long statements. */

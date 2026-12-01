@@ -33,6 +33,8 @@ export const VINTAGE_TABLES = [
   "satellite_offers",
   "isps",
   "isp_brands",
+  "cell_mixes",
+  "mixes",
 ] as const;
 
 export type VintageTable = (typeof VINTAGE_TABLES)[number];
@@ -57,6 +59,8 @@ export function createVintageSql(schema: string): string[] {
     `CREATE TABLE ${s}.isp_brands (
       isp_id integer NOT NULL, tech smallint NOT NULL, name text NOT NULL,
       reported_name text NOT NULL, homes bigint NOT NULL)`,
+    `CREATE TABLE ${s}.cell_mixes (h3 bigint NOT NULL, mix_id integer NOT NULL, homes integer NOT NULL)`,
+    `CREATE TABLE ${s}.mixes (mix_id integer NOT NULL, isp_id integer NOT NULL, profile bigint NOT NULL)`,
     `CREATE FUNCTION ${s}.bb_match(p bigint, mask integer, d integer, u integer)
       RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE
       RETURN (${bbMatchSql()})`,
@@ -77,6 +81,8 @@ export function finishVintageSql(schema: string): string[] {
     `ALTER TABLE ${s}.isps ADD PRIMARY KEY (isp_id)`,
     `CREATE UNIQUE INDEX isps_slug ON ${s}.isps (slug)`,
     `ALTER TABLE ${s}.isp_brands ADD PRIMARY KEY (isp_id, tech)`,
+    `ALTER TABLE ${s}.cell_mixes ADD PRIMARY KEY (h3, mix_id)`,
+    `ALTER TABLE ${s}.mixes ADD PRIMARY KEY (mix_id, isp_id)`,
     ...VINTAGE_TABLES.map((table) => `ANALYZE ${s}.${table}`),
   ];
 }
