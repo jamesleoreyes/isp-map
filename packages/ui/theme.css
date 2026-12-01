@@ -13,9 +13,9 @@
    app's own. */
 @source "./src";
 
-/* Dark mode comes later. Until then dark: applies only inside a .dark
-   element, which nothing sets. */
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the system: dark: applies when it asks for dark, and the
+   tokens below take their dark values then. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme {
   --color-ink: #17191c;
@@ -24,6 +24,14 @@
   --color-paper: #ffffff;
   --color-signal: #1f5fbf;
   --color-alert: #c2410c;
+
+  /* The same roles in the dark. */
+  --color-night: #16181c;
+  --color-coal: #1d2025;
+  --color-ash: #9ba2ad;
+  --color-snow: #eceef1;
+  --color-glow: #6ea8ff;
+  --color-ember: #fb8a4c;
 }
 
 @theme inline {
@@ -88,6 +96,16 @@
   --input: --alpha(var(--color-ink) / 18%);
   --ring: var(--color-signal);
 
+  /* Edges drawn as shadows, which suit whatever the map puts behind a card:
+     a ring, a little lift, and ambient depth. A card floating over the map
+     adds shadow-lg's lift to that edge. */
+  --shadow-border:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --shadow-panel:
+    var(--shadow-border), 0px 10px 15px -3px oklch(0 0 0 / 0.1),
+    0px 4px 6px -4px oklch(0 0 0 / 0.1);
+
   /* The map's coverage ramp: the share of homes that match, from a few to
      all of them, in one hue that darkens. --map-none is a cell with homes
      and no match. */
@@ -107,5 +125,50 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: var(--color-coal);
+    --foreground: var(--color-snow);
+    --card: var(--color-coal);
+    --card-foreground: var(--color-snow);
+    --popover: var(--color-coal);
+    --popover-foreground: var(--color-snow);
+    --primary: var(--color-snow);
+    --primary-foreground: var(--color-night);
+    --secondary: var(--color-night);
+    --secondary-foreground: var(--color-snow);
+    --muted: --alpha(var(--color-snow) / 6%);
+    --muted-foreground: var(--color-ash);
+    --accent: --alpha(var(--color-snow) / 8%);
+    --accent-foreground: var(--color-snow);
+    --destructive: var(--color-ember);
+    --destructive-foreground: var(--color-ember);
+    --info: var(--color-glow);
+    --info-foreground: var(--color-glow);
+    --success: #4fb477;
+    --success-foreground: #7fd3a0;
+    --warning: #e3b341;
+    --warning-foreground: var(--color-snow);
+    --border: --alpha(var(--color-snow) / 10%);
+    --input: --alpha(var(--color-snow) / 14%);
+    --ring: var(--color-glow);
+
+    /* Depth doesn't show on a dark background, so only the ring is kept. */
+    --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
+    --shadow-panel: var(--shadow-border);
+
+    /* On a dark basemap the ramp brightens as more homes match, so the
+       best-served places stand out. */
+    --map-none: #3a3f47;
+    --map-ramp-1: #1c2c48;
+    --map-ramp-2: #23467a;
+    --map-ramp-3: #2c65b1;
+    --map-ramp-4: #4b8ce2;
+    --map-ramp-5: #92c2ff;
+    --map-outline: #101215;
+    --map-hover: var(--color-snow);
   }
 }
