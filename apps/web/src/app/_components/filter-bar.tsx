@@ -4,224 +4,182 @@ import {
   DOWN_THRESHOLDS,
   type Filter,
   PRICE_LIMITS,
-  TECH_CHOICE_LABELS,
-  TECH_CHOICES,
-  type TechChoice,
   tierLabel,
   UP_THRESHOLDS,
 } from "@isp-map/core";
 import { Label } from "@isp-map/ui/components/label";
+import { Separator } from "@isp-map/ui/components/separator";
 import { Switch } from "@isp-map/ui/components/switch";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@isp-map/ui/components/toggle-group";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 import type { ColorBy } from "../_lib/map-colors";
 import { useMaxPrice } from "../_lib/use-max-price";
+import { Field, Section } from "./filter-layout";
 import { IspPicker } from "./isp-picker";
+import { type Segment, Segmented } from "./segmented";
+import { TechChips } from "./tech-chips";
 
-const DOWN_TIERS = [1, 2, 3, 4, 5, 6];
-const UP_TIERS = [0, 2, 3, 4, 5];
-const COLOR_BY: { value: ColorBy; label: string }[] = [
+/** A speed's options: each tier from the first, by its name ("Any", "1 Gig"). */
+function tiers(thresholds: readonly number[], from: number[]): Segment[] {
+  return from.map((tier) => ({
+    value: String(tier),
+    label: tierLabel(thresholds, tier),
+  }));
+}
+
+const DOWN = tiers(DOWN_THRESHOLDS, [1, 2, 3, 4, 5, 6]);
+const UP = tiers(UP_THRESHOLDS, [0, 2, 3, 4, 5]);
+const PRICES: Segment[] = [
+  { value: "any", label: "Any" },
+  ...PRICE_LIMITS.map((price) => ({
+    value: String(price),
+    label: `$${price}`,
+  })),
+];
+const COLOR_BY: Segment<ColorBy>[] = [
   { value: "share", label: "Share of homes" },
   { value: "best", label: "Best speed" },
 ];
-// COSS's toggles grow to 16px text on phones, where the Technology row then
-// runs past a 375px screen; its small text fits on one line. A chosen item
-// is filled, so the filter reads at a glance, and hovering it keeps the fill.
-const ITEM_TEXT =
-  "text-sm data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:hover:bg-primary/90 dark:data-pressed:bg-primary dark:data-pressed:hover:bg-primary/90";
 
-/** A labelled row of the filter bar; the label names the group for screen readers. */
-function Row({
-  label,
-  children,
+type Set = (changes: Partial<Filter>) => void;
+
+/** The slowest download and upload that count. */
+function SpeedSection({ filter, set }: { filter: Filter; set: Set }) {
+  return (
+    <Section title="Speed" aside="Mbps">
+      {() => (
+        <>
+          <Field label="Download">
+            {(id) => (
+              <Segmented
+                labelledBy={id}
+                options={DOWN}
+                value={String(filter.down)}
+                onChange={(down) => set({ down: Number(down) })}
+              />
+            )}
+          </Field>
+          <Field label="Upload">
+            {(id) => (
+              <Segmented
+                labelledBy={id}
+                options={UP}
+                value={String(Math.max(0, filter.up))}
+                onChange={(up) => set({ up: Number(up) })}
+              />
+            )}
+          </Field>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** A switch with what it does spelled out under its name. */
+function LowLatency({
+  checked,
+  onChange,
 }: {
-  label: string;
-  children: (labelId: string) => ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
 }) {
   const id = useId();
+  const hintId = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <div id={id} className="font-medium text-muted-foreground text-xs">
-        {label}
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-0.5">
+        <Label htmlFor={id} className="font-normal text-sm/5">
+          Low latency only
+        </Label>
+        <span id={hintId} className="text-muted-foreground text-xs">
+          Leaves out service reported as high latency
+        </span>
       </div>
-      {children(id)}
+      <Switch
+        id={id}
+        aria-describedby={hintId}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
     </div>
   );
 }
 
-function SpeedGroup({
-  labelId,
-  tiers,
-  thresholds,
-  value,
-  onChange,
-}: {
-  labelId: string;
-  tiers: number[];
-  thresholds: readonly number[];
-  value: number;
-  onChange: (tier: number) => void;
-}) {
+/** What a home's service comes over, and whether it must be low latency. */
+function ConnectionSection({ filter, set }: { filter: Filter; set: Set }) {
   return (
-    <ToggleGroup
-      aria-labelledby={labelId}
-      size="sm"
-      variant="outline"
-      value={[String(value)]}
-      onValueChange={(next) => next[0] && onChange(Number(next[0]))}
-    >
-      {tiers.map((tier) => (
-        <ToggleGroupItem key={tier} value={String(tier)} className={ITEM_TEXT}>
-          {tierLabel(thresholds, tier)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-/** At least one technology always stays chosen. */
-function TechGroup({
-  labelId,
-  value,
-  onChange,
-}: {
-  labelId: string;
-  value: TechChoice[];
-  onChange: (tech: TechChoice[]) => void;
-}) {
-  return (
-    <ToggleGroup
-      aria-labelledby={labelId}
-      multiple
-      size="sm"
-      variant="outline"
-      value={value}
-      onValueChange={(next) =>
-        next.length > 0 && onChange(next as TechChoice[])
-      }
-    >
-      {TECH_CHOICES.map((choice) => (
-        <ToggleGroupItem key={choice} value={choice} className={ITEM_TEXT}>
-          {TECH_CHOICE_LABELS[choice]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-/** What the map's colors stand for: the share of homes that get the filter, or the best download there. */
-function ColorByGroup({
-  labelId,
-  value,
-  onChange,
-}: {
-  labelId: string;
-  value: ColorBy;
-  onChange: (next: ColorBy) => void;
-}) {
-  return (
-    <ToggleGroup
-      aria-labelledby={labelId}
-      size="sm"
-      variant="outline"
-      value={[value]}
-      onValueChange={(next) => next[0] && onChange(next[0] as ColorBy)}
-    >
-      {COLOR_BY.map((choice) => (
-        <ToggleGroupItem
-          key={choice.value}
-          value={choice.value}
-          className={ITEM_TEXT}
-        >
-          {choice.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-/** The slowest download and upload that count. */
-function SpeedRows({
-  filter,
-  set,
-}: {
-  filter: Filter;
-  set: (changes: Partial<Filter>) => void;
-}) {
-  return (
-    <>
-      <Row label="Download, Mbps">
-        {(id) => (
-          <SpeedGroup
-            labelId={id}
-            tiers={DOWN_TIERS}
-            thresholds={DOWN_THRESHOLDS}
-            value={filter.down}
-            onChange={(down) => set({ down })}
+    <Section title="Connection type">
+      {(titleId) => (
+        <>
+          <TechChips
+            labelledBy={titleId}
+            value={filter.tech}
+            onChange={(tech) => set({ tech })}
           />
-        )}
-      </Row>
-      <Row label="Upload, Mbps">
-        {(id) => (
-          <SpeedGroup
-            labelId={id}
-            tiers={UP_TIERS}
-            thresholds={UP_THRESHOLDS}
-            value={Math.max(0, filter.up)}
-            onChange={(up) => set({ up })}
+          <LowLatency
+            checked={filter.lowLatency}
+            onChange={(lowLatency) => set({ lowLatency })}
           />
-        )}
-      </Row>
-    </>
+        </>
+      )}
+    </Section>
   );
 }
 
 type Limit = (typeof PRICE_LIMITS)[number];
 
 /**
- * The most a month a provider may cost. It narrows the picker and sorts
- * the panels' providers, never the map, since a price isn't tied to a place.
+ * Who provides it, and the most it may cost a month. The price narrows the
+ * picker and sorts the panels' providers, never the map, since a price
+ * isn't tied to a place.
  */
-function PriceRow() {
+function ProviderSection({
+  filter,
+  set,
+  isps,
+  area,
+}: {
+  filter: Filter;
+  set: Set;
+  isps: IspsAnswer;
+  area: AreaIspsAnswer;
+}) {
   const [limit, setLimit] = useMaxPrice();
   return (
-    <Row label="Price, up to">
-      {(id) => (
-        <ToggleGroup
-          aria-labelledby={id}
-          size="sm"
-          variant="outline"
-          value={[limit === null ? "any" : String(limit)]}
-          onValueChange={(next) => {
-            if (!next[0]) return;
-            void setLimit(
-              next[0] === "any" ? null : (Number(next[0]) as Limit),
-            );
-          }}
-        >
-          <ToggleGroupItem value="any" className={ITEM_TEXT}>
-            Any
-          </ToggleGroupItem>
-          {PRICE_LIMITS.map((price) => (
-            <ToggleGroupItem
-              key={price}
-              value={String(price)}
-              className={ITEM_TEXT}
-            >
-              ${price}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+    <Section title="Provider">
+      {(titleId) => (
+        <>
+          <IspPicker
+            labelId={titleId}
+            filter={filter}
+            isps={isps}
+            area={area}
+            value={filter.isps}
+            onChange={(isps) => set({ isps })}
+          />
+          <Field label="Max price">
+            {(id) => (
+              <Segmented
+                labelledBy={id}
+                options={PRICES}
+                value={limit === null ? "any" : String(limit)}
+                onChange={(next) =>
+                  void setLimit(next === "any" ? null : (Number(next) as Limit))
+                }
+              />
+            )}
+          </Field>
+        </>
       )}
-    </Row>
+    </Section>
   );
 }
 
-/** The map's filters, and what its colors stand for. The page's address keeps both. */
+/**
+ * The map's filters, then what its colors stand for, set apart since it
+ * changes how the map reads rather than what counts. The page's address
+ * keeps both.
+ */
 export function FilterBar({
   filter,
   onChange,
@@ -238,46 +196,23 @@ export function FilterBar({
   colorBy: ColorBy;
   onColorBy: (next: ColorBy) => void;
 }) {
-  const set = (changes: Partial<Filter>) => onChange({ ...filter, ...changes });
-  const lowLatencyId = useId();
+  const set: Set = (changes) => onChange({ ...filter, ...changes });
   return (
-    <div className="flex flex-col gap-3">
-      <Row label="Technology">
+    <div className="flex flex-col gap-4">
+      <SpeedSection filter={filter} set={set} />
+      <ConnectionSection filter={filter} set={set} />
+      <ProviderSection filter={filter} set={set} isps={isps} area={area} />
+      <Separator />
+      <Field label="Color by">
         {(id) => (
-          <TechGroup
-            labelId={id}
-            value={filter.tech}
-            onChange={(tech) => set({ tech })}
+          <Segmented
+            labelledBy={id}
+            options={COLOR_BY}
+            value={colorBy}
+            onChange={onColorBy}
           />
         )}
-      </Row>
-      <SpeedRows filter={filter} set={set} />
-      <Row label="Provider">
-        {(id) => (
-          <IspPicker
-            labelId={id}
-            filter={filter}
-            isps={isps}
-            area={area}
-            value={filter.isps}
-            onChange={(isps) => set({ isps })}
-          />
-        )}
-      </Row>
-      <PriceRow />
-      <div className="flex items-center gap-2">
-        <Switch
-          id={lowLatencyId}
-          checked={filter.lowLatency}
-          onCheckedChange={(checked) => set({ lowLatency: checked })}
-        />
-        <Label htmlFor={lowLatencyId}>Low latency only</Label>
-      </div>
-      <Row label="Color the map by">
-        {(id) => (
-          <ColorByGroup labelId={id} value={colorBy} onChange={onColorBy} />
-        )}
-      </Row>
+      </Field>
     </div>
   );
 }

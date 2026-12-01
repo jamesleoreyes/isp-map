@@ -88,6 +88,7 @@ export function AddressSearch({
       <ComboboxInput
         aria-label="Search for an address"
         placeholder="Search for an address"
+        size="lg"
         startAddon={<SearchIcon aria-hidden="true" />}
         showTrigger={false}
         showClear

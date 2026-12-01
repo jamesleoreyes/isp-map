@@ -1,6 +1,7 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
+import { Separator } from "@isp-map/ui/components/separator";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
@@ -72,22 +73,27 @@ function SearchCard({
   onColorBy: (next: ColorBy) => void;
 }) {
   return (
-    <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
+    <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3 lg:max-h-[calc(100dvh-16rem)]">
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
           <AddressSearch near={near} onPick={onPick} />
         </div>
         <ThemeSwitch />
       </div>
-      <div className="hidden lg:block">
-        <FilterBar
-          filter={filter}
-          onChange={onChange}
-          isps={isps}
-          area={area}
-          colorBy={colorBy}
-          onColorBy={onColorBy}
-        />
+      <div className="hidden lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
+        <Separator />
+        <h2 className="sr-only">Filters</h2>
+        {/* On a short screen the filters scroll, rather than run under the legend. */}
+        <div className="-mx-3.5 -my-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-1">
+          <FilterBar
+            filter={filter}
+            onChange={onChange}
+            isps={isps}
+            area={area}
+            colorBy={colorBy}
+            onColorBy={onColorBy}
+          />
+        </div>
       </div>
       <div className="lg:hidden">
         <FilterSheet

@@ -34,7 +34,7 @@ export function ThemeSwitch() {
     >
       <SelectPrimitive.Trigger
         aria-label="Color scheme"
-        render={<Button variant="outline" size="icon" />}
+        render={<Button variant="outline" size="icon-lg" />}
       >
         <span className="relative">
           <SunIcon
