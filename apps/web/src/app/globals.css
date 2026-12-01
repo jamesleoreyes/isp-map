@@ -3,11 +3,13 @@
 @import "mapbox-gl/dist/mapbox-gl.css";
 
 /* Mapbox draws its attribution for a light map. */
-@media (prefers-color-scheme: dark) {
-  .mapboxgl-ctrl.mapboxgl-ctrl-attrib {
+.mapboxgl-ctrl.mapboxgl-ctrl-attrib {
+  @variant dark {
     background-color: --alpha(var(--color-night) / 60%);
   }
-  .mapboxgl-ctrl-attrib a {
+}
+.mapboxgl-ctrl-attrib a {
+  @variant dark {
     color: --alpha(var(--color-snow) / 75%);
   }
 }

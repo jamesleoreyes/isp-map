@@ -2,8 +2,6 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const DARK = "(prefers-color-scheme: dark)";
-
 /** Tailwind's lg: wide enough for the filters and a panel beside the map. */
 export const WIDE = "(min-width: 64rem)";
 
@@ -25,9 +23,4 @@ export function useMediaQuery(query: string): boolean {
     () => window.matchMedia(query).matches,
     () => false,
   );
-}
-
-/** The scheme the system asks for, which theme.css's tokens follow. */
-export function useColorScheme(): "light" | "dark" {
-  return useMediaQuery(DARK) ? "dark" : "light";
 }

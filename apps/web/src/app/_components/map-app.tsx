@@ -29,6 +29,7 @@ import { FilterSheet } from "./filter-sheet";
 import { Legend } from "./legend";
 import { MapCard } from "./map-card";
 import { SelectionPanel } from "./selection-panel";
+import { ThemeSwitch } from "./theme-switch";
 
 // Mapbox draws with WebGL, which only a browser has.
 const CoverageMap = dynamic(
@@ -72,7 +73,12 @@ function SearchCard({
 }) {
   return (
     <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3">
-      <AddressSearch near={near} onPick={onPick} />
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1">
+          <AddressSearch near={near} onPick={onPick} />
+        </div>
+        <ThemeSwitch />
+      </div>
       <div className="hidden lg:block">
         <FilterBar
           filter={filter}

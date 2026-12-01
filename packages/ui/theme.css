@@ -13,9 +13,11 @@
    app's own. */
 @source "./src";
 
-/* Dark mode follows the system: dark: applies when it asks for dark, and the
-   tokens below take their dark values then. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Dark mode follows <html>'s data-theme, which the site sets before its
+   first paint from the visitor's choice, or else the system's: dark:
+   applies under data-theme="dark", and the tokens below take their dark
+   values there. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --color-ink: #17191c;
@@ -69,6 +71,8 @@
 }
 
 :root {
+  /* The browser's own parts, like scrollbars, match the scheme. */
+  color-scheme: light;
   --radius: 0.625rem;
   --background: var(--color-paper);
   --foreground: var(--color-ink);
@@ -137,53 +141,52 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: var(--color-coal);
-    --foreground: var(--color-snow);
-    --card: var(--color-coal);
-    --card-foreground: var(--color-snow);
-    --popover: var(--color-coal);
-    --popover-foreground: var(--color-snow);
-    --primary: var(--color-snow);
-    --primary-foreground: var(--color-night);
-    --secondary: var(--color-night);
-    --secondary-foreground: var(--color-snow);
-    --muted: --alpha(var(--color-snow) / 6%);
-    --muted-foreground: var(--color-ash);
-    --accent: --alpha(var(--color-snow) / 8%);
-    --accent-foreground: var(--color-snow);
-    --destructive: var(--color-ember);
-    --destructive-foreground: var(--color-ember);
-    --info: var(--color-glow);
-    --info-foreground: var(--color-glow);
-    --success: #4fb477;
-    --success-foreground: #7fd3a0;
-    --warning: #e3b341;
-    --warning-foreground: var(--color-snow);
-    --border: --alpha(var(--color-snow) / 10%);
-    --input: --alpha(var(--color-snow) / 14%);
-    --ring: var(--color-glow);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: var(--color-coal);
+  --foreground: var(--color-snow);
+  --card: var(--color-coal);
+  --card-foreground: var(--color-snow);
+  --popover: var(--color-coal);
+  --popover-foreground: var(--color-snow);
+  --primary: var(--color-snow);
+  --primary-foreground: var(--color-night);
+  --secondary: var(--color-night);
+  --secondary-foreground: var(--color-snow);
+  --muted: --alpha(var(--color-snow) / 6%);
+  --muted-foreground: var(--color-ash);
+  --accent: --alpha(var(--color-snow) / 8%);
+  --accent-foreground: var(--color-snow);
+  --destructive: var(--color-ember);
+  --destructive-foreground: var(--color-ember);
+  --info: var(--color-glow);
+  --info-foreground: var(--color-glow);
+  --success: #4fb477;
+  --success-foreground: #7fd3a0;
+  --warning: #e3b341;
+  --warning-foreground: var(--color-snow);
+  --border: --alpha(var(--color-snow) / 10%);
+  --input: --alpha(var(--color-snow) / 14%);
+  --ring: var(--color-glow);
 
-    /* Depth doesn't show on a dark background, so only the ring is kept. */
-    --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
-    --shadow-panel: var(--shadow-border);
+  /* Depth doesn't show on a dark background, so only the ring is kept. */
+  --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
+  --shadow-panel: var(--shadow-border);
 
-    /* On a dark basemap the ramp brightens as more homes match, so the
-       best-served places stand out. */
-    --map-none: #3a3f47;
-    --map-ramp-1: #1c2c48;
-    --map-ramp-2: #23467a;
-    --map-ramp-3: #2c65b1;
-    --map-ramp-4: #4b8ce2;
-    --map-ramp-5: #92c2ff;
-    --map-outline: #101215;
-    --map-hover: var(--color-snow);
-    --map-tier-1: #1c2c48;
-    --map-tier-2: #213f6b;
-    --map-tier-3: #2a5a9a;
-    --map-tier-4: #3e7cce;
-    --map-tier-5: #64a0ee;
-    --map-tier-6: #a3cbff;
-  }
+  /* On a dark basemap the ramp brightens as more homes match, so the
+     best-served places stand out. */
+  --map-none: #3a3f47;
+  --map-ramp-1: #1c2c48;
+  --map-ramp-2: #23467a;
+  --map-ramp-3: #2c65b1;
+  --map-ramp-4: #4b8ce2;
+  --map-ramp-5: #92c2ff;
+  --map-outline: #101215;
+  --map-hover: var(--color-snow);
+  --map-tier-1: #1c2c48;
+  --map-tier-2: #213f6b;
+  --map-tier-3: #2a5a9a;
+  --map-tier-4: #3e7cce;
+  --map-tier-5: #64a0ee;
+  --map-tier-6: #a3cbff;
 }

@@ -16,7 +16,7 @@ import {
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { cellOf, type HoveredCell, useCellHover } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
-import { useColorScheme } from "../_lib/use-media-query";
+import { useTheme } from "../_lib/use-theme";
 import { CoverageLayers } from "./coverage-layers";
 import { PlaceMarker, SelectedCell } from "./selection-layers";
 
@@ -104,7 +104,7 @@ export function CoverageMap({
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
 }) {
-  const scheme = useColorScheme();
+  const { scheme } = useTheme();
   const { colors, beforeId, labelsId, onLoad } = useStyleInfo(mapRef, scheme);
   const buffer = useCoverageBuffer(mapRef, tiles);
   const front = copyIds(buffer.front);
