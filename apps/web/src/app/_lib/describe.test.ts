@@ -5,6 +5,7 @@ import {
   describeFilter,
   filterSummary,
   ispsPhrase,
+  panelPhrase,
   shortOfFilter,
 } from "./describe.ts";
 
@@ -33,6 +34,16 @@ test("the legend and the phone's filter button name the picked providers", () =>
     "100/20+ · fiber · Spectrum +2",
   );
   assert.equal(filterSummary(filter), "100/20+ · fiber");
+});
+
+test("a panel names the technologies only when they aren't the usual ones", () => {
+  assert.equal(panelPhrase({ ...DEFAULT_FILTER }), "can get 100/20+");
+  assert.equal(
+    panelPhrase({ ...DEFAULT_FILTER, tech: ["fiber"], lowLatency: true }, [
+      "AT&T",
+    ]),
+    "can get 100/20+ over fiber from AT&T with low latency",
+  );
 });
 
 test("the heading over left-out providers says what they lack when it's one thing", () => {

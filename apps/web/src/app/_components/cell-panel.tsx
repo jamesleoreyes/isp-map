@@ -1,20 +1,85 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
-import type { CellAnswer, SatelliteOffer } from "@isp-map/validation";
+import type { CellAnswer } from "@isp-map/validation";
 import { useState } from "react";
-import { filterPhrase } from "../_lib/describe";
-import { cellArea, homesWord, percent } from "../_lib/offers";
+import { panelPhrase } from "../_lib/describe";
+import { cellArea, homesWord, shortPercent } from "../_lib/offers";
 import { useCellSatellite } from "../_lib/use-cell-satellite";
-import { FinePrint, Loading, PanelShell, Section } from "./panel-parts";
+import { useSatelliteOpen } from "../_lib/use-remembered-open";
+import { MeterKey } from "./coverage-meter";
+import { EaseHeight } from "./ease-height";
+import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, SatelliteList } from "./provider-lists";
+import { PanelSkeleton, ProviderSkeleton } from "./provider-skeleton";
 import { SortToggle } from "./sort-toggle";
 
+/** The share of the hexagon's homes the filters reach: what the map's color here stands for. */
+function Headline({
+  cell,
+  filter,
+  ispNames,
+}: {
+  cell: CellAnswer["cell"];
+  filter: Filter;
+  ispNames: readonly string[];
+}) {
+  return (
+    <p className="flex items-baseline gap-2">
+      <span className="font-semibold text-2xl tracking-tight">
+        {shortPercent(cell.matched, cell.homes)}
+      </span>
+      <span className="text-muted-foreground text-sm">
+        of these homes {panelPhrase(filter, ispNames)}
+      </span>
+    </p>
+  );
+}
+
 /**
- * A hexagon's homes and providers, laid out as an address's are: what
- * share of its homes the filter reaches, its ground providers the fastest
- * first, then the satellite offers of its state.
+ * A hexagon's homes and providers: the share of its homes the filters
+ * reach, its ground providers the fastest first, each with a bar of the
+ * homes it reaches, then its state's satellite offers, open until someone
+ * closes them.
  */
+type Satellite = ReturnType<typeof useCellSatellite>;
+
+/**
+ * The state's satellite offers, open until someone closes them. The section
+ * is there from the start, holding rows in their place while the offers
+ * load, and eases to the offers' own height as they fade in.
+ */
+function SatelliteSection({
+  satellite: { offers, loading },
+  filter,
+  byPrice,
+}: {
+  satellite: Satellite;
+  filter: Filter;
+  byPrice: boolean;
+}) {
+  const [open, setOpen] = useSatelliteOpen();
+  if (!loading && !offers?.length) return null;
+  return (
+    <Section
+      title="Satellite"
+      count={offers?.length ?? null}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <EaseHeight swap={offers}>
+        {offers ? (
+          <div className="transition-opacity duration-200 ease-out starting:opacity-0">
+            <SatelliteList offers={offers} filter={filter} byPrice={byPrice} />
+          </div>
+        ) : (
+          <ProviderSkeleton label="Loading satellite offers" />
+        )}
+      </EaseHeight>
+    </Section>
+  );
+}
+
 function CellDetails({
   answer,
   satellite,
@@ -22,23 +87,28 @@ function CellDetails({
   ispNames,
 }: {
   answer: CellAnswer;
-  satellite: readonly SatelliteOffer[];
+  satellite: Satellite;
   filter: Filter;
   ispNames: readonly string[];
 }) {
   const { cell, isps } = answer;
   const [byPrice, setByPrice] = useState(false);
   const lists = { filter, byPrice };
+  const key = isps.length > 0 ? <MeterKey /> : null;
+  // Offers still on their way count as some, so the toggle doesn't pop in after.
+  const satellites = satellite.offers?.length ?? (satellite.loading ? 1 : 0);
   return (
     <>
-      <p className="text-sm">
-        <span className="font-semibold tabular-nums">
-          {percent(cell.matched, cell.homes)}
-        </span>{" "}
-        of these homes {filterPhrase(filter, ispNames)}.
-      </p>
-      {isps.length + satellite.length > 1 && (
-        <SortToggle first="Fastest" byPrice={byPrice} onChange={setByPrice} />
+      <Headline cell={cell} filter={filter} ispNames={ispNames} />
+      {isps.length + satellites > 1 ? (
+        <SortToggle
+          first="Fastest"
+          byPrice={byPrice}
+          onChange={setByPrice}
+          lead={key}
+        />
+      ) : (
+        key
       )}
       {isps.length > 0 ? (
         <CellIspList isps={isps} of={cell.homes} {...lists} />
@@ -47,11 +117,7 @@ function CellDetails({
           No ground provider reports service here.
         </p>
       )}
-      {satellite.length > 0 && (
-        <Section title="Satellite" count={satellite.length}>
-          <SatelliteList offers={satellite} {...lists} />
-        </Section>
-      )}
+      <SatelliteSection satellite={satellite} {...lists} />
     </>
   );
 }
@@ -79,7 +145,7 @@ export function CellPanel({
 }) {
   const satellite = useCellSatellite(vintage, answer?.cell);
   const detail = answer
-    ? `${homesWord(answer.cell.homes)} in ${cellArea(answer.cell.resolution)}`
+    ? `${homesWord(answer.cell.homes)} · ${cellArea(answer.cell.resolution)}`
     : undefined;
   return (
     <PanelShell
@@ -88,25 +154,28 @@ export function CellPanel({
       busy={stale}
       onClose={onClose}
     >
-      {answer ? (
-        // A quick answer swaps in place; a slow one fades the last a little first.
-        <div
-          aria-busy={stale || undefined}
-          data-stale={stale || undefined}
-          className="flex flex-col gap-3 transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150"
-        >
-          <CellDetails
-            answer={answer}
-            satellite={satellite.data ?? []}
-            filter={filter}
-            ispNames={ispNames}
-          />
-        </div>
-      ) : failed ? (
-        <p className="text-sm">This area couldn't be loaded right now.</p>
-      ) : (
-        <Loading label="Loading this area" />
-      )}
+      {/* Each new answer eases the panel to its height, from the placeholders' or the last answer's. */}
+      <EaseHeight swap={answer ?? failed}>
+        {answer ? (
+          // A quick answer swaps in place; a slow one fades the last a little first.
+          <div
+            aria-busy={stale || undefined}
+            data-stale={stale || undefined}
+            className="flex flex-col gap-3 transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150"
+          >
+            <CellDetails
+              answer={answer}
+              satellite={satellite}
+              filter={filter}
+              ispNames={ispNames}
+            />
+          </div>
+        ) : failed ? (
+          <p className="text-sm">This area couldn't be loaded right now.</p>
+        ) : (
+          <PanelSkeleton label="Loading this area" />
+        )}
+      </EaseHeight>
       <FinePrint asOf={asOf} />
     </PanelShell>
   );

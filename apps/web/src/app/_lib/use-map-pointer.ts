@@ -2,9 +2,10 @@
 
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import type { MapMouseEvent, MapRef } from "react-map-gl/mapbox";
-import { HOME_ZOOM, type Home, homeNear, REACH } from "./homes";
-import { cellOf, type HoveredCell, useCellHover } from "./use-cell-hover";
+import { HOME_ZOOM } from "./homes";
+import { type HoveredCell, useCellHover } from "./use-cell-hover";
 import { useHomeHover } from "./use-home-hover";
+import { type ClickHandlers, useMapClick } from "./use-map-click";
 
 /** Whether the map is at street zoom, kept as it zooms, once it's ready. */
 function useStreetZoom(mapRef: RefObject<MapRef | null>, ready: boolean) {
@@ -22,12 +23,8 @@ function useStreetZoom(mapRef: RefObject<MapRef | null>, ready: boolean) {
   return street;
 }
 
-type Handlers = {
+type Handlers = ClickHandlers & {
   onHover: (cell: HoveredCell | null) => void;
-  /** A click on a cell, or null for a click anywhere else, and where it landed. */
-  onCellClick: (h3: string | null, at: { lng: number; lat: number }) => void;
-  /** A click on a house number at street zoom. */
-  onHomeClick: (home: Home) => void;
 };
 
 /**
@@ -35,13 +32,13 @@ type Handlers = {
  * one it's over, and a click on one or on none. At street zoom it's on the
  * house numbers instead: the one it's near, marked, and a click on it. A
  * click there away from any number does nothing, so dragging the map never
- * picks a home by accident.
+ * picks a home by accident. Clicking twice zooms in (use-map-click.ts).
  */
 export function useMapPointer(
   mapRef: RefObject<MapRef | null>,
   ready: boolean,
   source: string,
-  { onHover, onCellClick, onHomeClick }: Handlers,
+  { onHover, ...clicks }: Handlers,
 ) {
   const street = useStreetZoom(mapRef, ready);
   const cells = useCellHover(mapRef, source, onHover);
@@ -59,18 +56,7 @@ export function useMapPointer(
     offCells();
     offHomes();
   }, [offCells, offHomes]);
-  const onClick = useCallback(
-    (event: MapMouseEvent) => {
-      const map = mapRef.current?.getMap();
-      if (!map || map.getZoom() < HOME_ZOOM) {
-        onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat);
-        return;
-      }
-      const home = homeNear(map, event.point, REACH.click);
-      if (home) onHomeClick(home);
-    },
-    [mapRef, onCellClick, onHomeClick],
-  );
+  const onClick = useMapClick(mapRef, source, clicks);
   return {
     street,
     home: homes.home,

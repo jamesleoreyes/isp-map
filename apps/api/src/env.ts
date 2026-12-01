@@ -16,29 +16,50 @@ const parts = (list: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+/** Text that may be left out. A line left blank in .env counts as left out. */
+const optionalText = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined);
+
 /** On a developer's machine, the database the README sets up. Anywhere real, it has to be set. */
 const LOCAL_DATABASE = "postgres://localhost:5432/isp_map";
 
-const settings = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
-  /** Render sets this. Locally the API listens on 4000. */
-  PORT: z.coerce.number().int().positive().default(4000),
-  /** Render sets this too: the commit the running version was built from. */
-  RENDER_GIT_COMMIT: z
-    .string()
-    .optional()
-    .transform((commit) => commit?.trim() || undefined),
-  /** Postgres. On Neon, the pooled address. */
-  DATABASE_URL: z.string().min(1).optional(),
-  /** The sites allowed to call the API from a browser, separated by commas. */
-  WEB_ORIGINS: z
-    .string()
-    .default("http://localhost:3000")
-    .transform(parts)
-    .pipe(z.array(origin).min(1)),
-});
+const settings = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    /** Render sets this. Locally the API listens on 4000. */
+    PORT: z.coerce.number().int().positive().default(4000),
+    /** Render sets this too: the commit the running version was built from. */
+    RENDER_GIT_COMMIT: optionalText,
+    /** Postgres. On Neon, the pooled address. */
+    DATABASE_URL: z.string().min(1).optional(),
+    /** The sites allowed to call the API from a browser, separated by commas. */
+    WEB_ORIGINS: z
+      .string()
+      .default("http://localhost:3000,https://localhost:3000")
+      .transform(parts)
+      .pipe(z.array(origin).min(1)),
+    /**
+     * On a developer's machine, a certificate and its key, as PEM files, to
+     * serve HTTPS with, as the site can for a phone on the same Wi-Fi: a page
+     * loaded over HTTPS may only call an API over HTTPS. Paths are from
+     * apps/api. Render serves HTTPS in front of the API, so it sets neither.
+     */
+    HTTPS_CERT: optionalText,
+    HTTPS_KEY: optionalText,
+  })
+  .superRefine(({ HTTPS_CERT, HTTPS_KEY }, context) => {
+    // A certificate is no use without its key, nor a key without its certificate.
+    if (Boolean(HTTPS_CERT) === Boolean(HTTPS_KEY)) return;
+    context.addIssue({
+      code: "custom",
+      path: [HTTPS_CERT ? "HTTPS_KEY" : "HTTPS_CERT"],
+      message: "HTTPS takes a certificate and its key.",
+    });
+  });
 
 export type Env = Omit<z.infer<typeof settings>, "DATABASE_URL"> & {
   DATABASE_URL: string;

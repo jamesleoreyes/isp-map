@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FILTER,
   DOWN_THRESHOLDS,
   type Filter,
   TECH_CHOICE_LABELS,
@@ -44,6 +45,26 @@ export function filterPhrase(
     `can get ${speedPhrase(filter)}`,
     `over ${techPhrase(filter)}`,
   ];
+  if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
+  if (filter.lowLatency) parts.push("with low latency");
+  return parts.join(" ");
+}
+
+/**
+ * What the filter asks of a home, for a panel beside the filter itself:
+ * "can get 100/20+", naming the technologies only when they aren't the
+ * usual ones.
+ */
+export function panelPhrase(
+  filter: Filter,
+  ispNames: readonly string[] = [],
+): string {
+  const tech = new Set(filter.tech);
+  const usual =
+    tech.size === DEFAULT_FILTER.tech.length &&
+    DEFAULT_FILTER.tech.every((choice) => tech.has(choice));
+  const parts = [`can get ${speedPhrase(filter)}`];
+  if (!usual) parts.push(`over ${techPhrase(filter)}`);
   if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");

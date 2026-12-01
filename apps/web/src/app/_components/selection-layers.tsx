@@ -86,6 +86,24 @@ export function HoveredHome({
   );
 }
 
+/**
+ * Where the visitor is, once they've asked the map to find them: the
+ * accent's dot in a white ring, which reads on any of the cells' blues,
+ * inside a faint halo. It stays still, so it never pulls at the eye.
+ */
+export function YouMarker({ lng, lat }: { lng: number; lat: number }) {
+  return (
+    <Marker longitude={lng} latitude={lat} anchor="center">
+      <span
+        aria-hidden="true"
+        className="grid size-8 place-items-center rounded-full bg-info/16 ring-1 ring-info/32"
+      >
+        <span className="size-3.5 rounded-full border-2 border-white bg-info shadow-[0_1px_3px_rgb(0_0_0/0.4)]" />
+      </span>
+    </Marker>
+  );
+}
+
 /** Where the address someone picked is. */
 export function PlaceMarker({ lng, lat }: { lng: number; lat: number }) {
   return (

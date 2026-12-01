@@ -11,7 +11,7 @@ import {
 import { Spinner } from "@isp-map/ui/components/spinner";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   type Suggestion,
   searchPlaces,
@@ -39,20 +39,72 @@ function statusOf(
   return count === 0 ? "No places match." : null;
 }
 
+/** The places that match what's typed, under a word on how the search is going. */
+function Suggestions({ status, busy }: { status: ReactNode; busy: boolean }) {
+  return (
+    <ComboboxPopup aria-busy={busy || undefined}>
+      {status && (
+        <ComboboxStatus className="text-muted-foreground">
+          {status}
+        </ComboboxStatus>
+      )}
+      <ComboboxList>
+        {(place: Suggestion) => (
+          <ComboboxItem key={place.id} value={place}>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium">{place.name}</span>
+              {place.detail && (
+                <span className="truncate text-muted-foreground text-xs">
+                  {place.detail}
+                </span>
+              )}
+            </span>
+          </ComboboxItem>
+        )}
+      </ComboboxList>
+    </ComboboxPopup>
+  );
+}
+
+/**
+ * The place last found, kept apart from the box's value, which editing the
+ * text can empty, so the × still knows which place it's clearing.
+ */
+function useFound(
+  onPick: (place: Suggestion) => void,
+  onClear?: (found: Suggestion | null) => void,
+) {
+  const found = useRef<Suggestion | null>(null);
+  return {
+    pick(place: Suggestion) {
+      found.current = place;
+      onPick(place);
+    },
+    clear() {
+      onClear?.(found.current);
+      found.current = null;
+    },
+  };
+}
+
 /**
  * The search box. What someone types goes to Mapbox for suggestions; a
- * picked address is looked up, and a wider place is shown on the map.
+ * picked address is looked up, and a wider place is shown on the map. Its
+ * × clears it, and says which place it had found.
  */
 export function AddressSearch({
   near,
   onPick,
+  onClear,
 }: {
   /** Where the map is, so nearby places come first. */
   near: () => { lng: number; lat: number } | null;
   onPick: (place: Suggestion) => void;
+  onClear?: (found: Suggestion | null) => void;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
+  const found = useFound(onPick, onClear);
   const query = useDebounced(text.trim(), 250);
   const asking =
     query.length >= MIN_LETTERS &&
@@ -78,7 +130,7 @@ export function AddressSearch({
       value={picked}
       onValueChange={(place: Suggestion | null) => {
         setPicked(place);
-        if (place) onPick(place);
+        if (place) found.pick(place);
       }}
       inputValue={text}
       onInputValueChange={setText}
@@ -92,30 +144,10 @@ export function AddressSearch({
         startAddon={<SearchIcon aria-hidden="true" />}
         showTrigger={false}
         showClear
-        clearProps={{ "aria-label": "Clear search" }}
+        clearProps={{ "aria-label": "Clear search", onClick: found.clear }}
       />
       {text.trim() !== "" && (
-        <ComboboxPopup aria-busy={search.isFetching || undefined}>
-          {status && (
-            <ComboboxStatus className="text-muted-foreground">
-              {status}
-            </ComboboxStatus>
-          )}
-          <ComboboxList>
-            {(place: Suggestion) => (
-              <ComboboxItem key={place.id} value={place}>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{place.name}</span>
-                  {place.detail && (
-                    <span className="truncate text-muted-foreground text-xs">
-                      {place.detail}
-                    </span>
-                  )}
-                </span>
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxPopup>
+        <Suggestions status={status} busy={search.isFetching} />
       )}
     </Combobox>
   );
