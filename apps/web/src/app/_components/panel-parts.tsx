@@ -66,46 +66,45 @@ export function PanelShell({
   );
 }
 
-export function Loading({ label }: { label: string }) {
-  return (
-    <p
-      className="flex items-center gap-2 text-muted-foreground text-sm"
-      role="status"
-    >
-      <Spinner className="size-4" />
-      {label}
-    </p>
-  );
-}
-
 /** Where the numbers come from, under every panel. */
 export function FinePrint({ asOf }: { asOf?: string }) {
   return (
     <p className="text-muted-foreground text-xs">
-      What providers report to the FCC{asOf ? `, as of ${asOfDate(asOf)}` : ""}.
-      A home is a building the FCC counts, so an apartment building counts once.
-      Prices are from each provider&apos;s broadband label and can vary by
-      address. Check with a provider before you sign up.
+      What providers report to the FCC{asOf ? ` as of ${asOfDate(asOf)}` : ""}.
+      A building counts as one home. Prices are from broadband labels and can
+      vary by address.
     </p>
   );
 }
 
-/** A list that opens on demand, with how many it holds. */
+/**
+ * A list that opens and closes, with how many it holds once that's known:
+ * closed at first, unless the caller keeps whether it's open.
+ */
 export function Section({
   title,
   count,
+  open,
+  onOpenChange,
   children,
 }: {
   title: string;
-  count: number;
+  count: number | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <Collapsible>
+    <Collapsible open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md py-1 text-left font-medium text-sm">
         <span>
-          {title}{" "}
-          <span className="text-muted-foreground tabular-nums">({count})</span>
+          {title}
+          {count !== null && (
+            <span className="text-muted-foreground tabular-nums transition-opacity duration-200 starting:opacity-0">
+              {" "}
+              ({count})
+            </span>
+          )}
         </span>
         <ChevronDownIcon
           aria-hidden="true"

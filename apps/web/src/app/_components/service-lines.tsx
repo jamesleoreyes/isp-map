@@ -1,0 +1,119 @@
+import { GROUP_LABELS, type Group } from "@isp-map/core";
+import type { CellIsp } from "@isp-map/validation";
+import type { Coverage } from "../_lib/coverage";
+import { fastestOf, homesWord, shortPercent, tierSpeed } from "../_lib/offers";
+import { CoverageMeter } from "./coverage-meter";
+
+/*
+ * The lines under a provider's name, one for each kind of service it
+ * offers, all on one grid so they line up down a panel: what the service
+ * runs over, its speed, then a bar and the bar's share, or a note in their
+ * place.
+ */
+const METER_LINE =
+  "grid grid-cols-[5.25rem_5.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-2";
+const NOTE_LINE =
+  "grid grid-cols-[5.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2";
+
+// Satellite lines sit under "Satellite", which says the rest of the name.
+const SHORT: Partial<Record<Group, string>> = {
+  leoSatellite: "Low orbit",
+  geoSatellite: "Geostationary",
+};
+
+function Over({
+  group,
+  lowLatency,
+}: {
+  group: Group | null;
+  lowLatency: boolean;
+}) {
+  return (
+    <span className="text-muted-foreground">
+      {group ? (SHORT[group] ?? GROUP_LABELS[group]) : "Other"}
+      {!lowLatency && (
+        <span className="block text-[0.6875rem] leading-snug">
+          High latency
+        </span>
+      )}
+    </span>
+  );
+}
+
+type TierOffer = CellIsp["offers"][number];
+
+/** A provider's service over one group in a hexagon: the fastest tiers its homes get, a bar of the hexagon's homes it reaches, and their share. */
+export function MeterLine({
+  offer,
+  coverage,
+  of,
+}: {
+  offer: TierOffer;
+  coverage: Coverage;
+  of: number;
+}) {
+  const top = fastestOf(offer);
+  return (
+    <div className={METER_LINE}>
+      <Over group={offer.group} lowLatency={offer.lowLatency} />
+      <span className="tabular-nums">{tierSpeed(top.down, top.up)}</span>
+      <CoverageMeter match={coverage.match} miss={coverage.miss} of={of} />
+      <span className="text-right tabular-nums">
+        {shortPercent(offer.homes, of)}
+      </span>
+    </div>
+  );
+}
+
+/** A line with a note where a bar would be: an address's offer, a provider nearby, a satellite one. */
+export function NoteLine({
+  group,
+  lowLatency,
+  speed,
+  note,
+}: {
+  group: Group | null;
+  lowLatency: boolean;
+  speed: string;
+  note: string;
+}) {
+  return (
+    <div className={NOTE_LINE}>
+      <Over group={group} lowLatency={lowLatency} />
+      <span className="tabular-nums">{speed}</span>
+      <span className="text-right text-muted-foreground tabular-nums">
+        {note}
+      </span>
+    </div>
+  );
+}
+
+/** Each pair of tiers an offer's homes reach, marked by whether it matches the filters, with how many homes reach it. */
+export function PairLines({ coverage }: { coverage: Coverage }) {
+  return (
+    <div className="flex flex-col gap-1 pb-1">
+      {coverage.pairs.map((pair) => (
+        <div key={`${pair.down}/${pair.up}`} className={NOTE_LINE}>
+          <span />
+          <span className="flex items-center gap-1.5 tabular-nums">
+            <span
+              aria-hidden="true"
+              className={
+                pair.matches
+                  ? "size-1.5 shrink-0 rounded-full bg-meter-match"
+                  : "size-1.5 shrink-0 rounded-full bg-meter-miss"
+              }
+            />
+            {tierSpeed(pair.down, pair.up)}
+            <span className="sr-only">
+              {pair.matches ? ", matches your filters" : ", doesn't match"}
+            </span>
+          </span>
+          <span className="text-right text-muted-foreground tabular-nums">
+            {homesWord(pair.homes)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

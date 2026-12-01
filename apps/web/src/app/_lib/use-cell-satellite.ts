@@ -1,7 +1,7 @@
 "use client";
 
-import type { CellAnswer } from "@isp-map/validation";
-import { useQuery } from "@tanstack/react-query";
+import type { CellAnswer, SatelliteAnswer } from "@isp-map/validation";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { satelliteQuery } from "./api";
 import { placeAt } from "./geocode";
 
@@ -17,15 +17,17 @@ function middleOf(
 }
 
 /**
- * The satellite offers of a hexagon's state. Satellite is reported by
- * state, and the hexagon's comes from what Mapbox's geocoder places at its
- * middle: a postcode, which knows its state. Cells a kilometer or so apart
- * share the question, so a click nearby asks nothing new.
+ * The satellite offers of a hexagon's state, and whether they're still on
+ * their way. Satellite is reported by state, and the hexagon's comes from
+ * what Mapbox's geocoder places at its middle: a postcode, which knows its
+ * state. Cells a kilometer or so apart share the question, so a click
+ * nearby asks nothing new, and while another hexagon's state is asked for
+ * the last offers stay, which most often are the same state's anyway.
  */
 export function useCellSatellite(
   vintage: string,
   cell: CellAnswer["cell"] | undefined,
-) {
+): { offers: SatelliteAnswer | undefined; loading: boolean } {
   const middle = cell ? middleOf(cell.boundary) : null;
   const near = middle
     ? [middle.lng.toFixed(2), middle.lat.toFixed(2)]
@@ -37,10 +39,15 @@ export function useCellSatellite(
     enabled: middle !== null,
     staleTime: 60_000,
     gcTime: 60_000,
+    placeholderData: keepPreviousData,
   });
   const state = place.data?.state ?? null;
-  return useQuery({
+  const satellite = useQuery({
     ...satelliteQuery(vintage, state ?? ""),
     enabled: state !== null,
+    placeholderData: keepPreviousData,
   });
+  const loading =
+    satellite.data === undefined && (place.isLoading || satellite.isLoading);
+  return { offers: satellite.data, loading };
 }

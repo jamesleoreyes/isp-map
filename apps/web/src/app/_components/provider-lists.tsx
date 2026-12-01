@@ -96,6 +96,7 @@ export function CellIspList({
           of={of}
           meets={meets}
           quote={quote(isp)}
+          filter={filter}
         />
       )}
     </FilterSplit>

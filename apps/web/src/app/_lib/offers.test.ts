@@ -5,13 +5,13 @@ import {
   cellArea,
   cellIspMeets,
   fastestOf,
-  homesBySpeed,
   offerMeets,
   offerSpeed,
   percent,
   reach,
+  shortPercent,
   theHomes,
-  tierPair,
+  tierSpeed,
 } from "./offers.ts";
 
 const filter = (changes: Partial<Filter>): Filter => ({
@@ -82,7 +82,7 @@ test("a nearby provider meets the filter by its best tiers", () => {
   );
 });
 
-test("a hexagon's offer counts the homes that get its fastest tiers, then what the rest get", () => {
+test("a hexagon's offer leads with the fastest tiers some of its homes reach together", () => {
   // Its best upload, 100+, is at homes slower than 1 Gig+.
   const cached = {
     group: "cable" as const,
@@ -92,67 +92,24 @@ test("a hexagon's offer counts the homes that get its fastest tiers, then what t
     homes: 120,
   };
   const fastest = { down: 5, up: 3, homes: 90 };
-  const cable = { ...cached, fastest, slower: [{ down: 4, up: 4, homes: 30 }] };
-  assert.deepEqual(fastestOf(cable), fastest);
-  assert.deepEqual(homesBySpeed(cable, 120), [
-    "90 of 120 homes",
-    "30 more at 250+ / 100+",
-  ]);
-  assert.deepEqual(homesBySpeed(cable, null), [
-    "90 homes",
-    "30 more at 250+ / 100+",
-  ]);
-  assert.deepEqual(
-    homesBySpeed({ ...cable, homes: 90, slower: [] }, 90),
-    ["All 90 homes"],
-    "every home gets its fastest tiers",
-  );
+  assert.deepEqual(fastestOf({ ...cached, fastest }), fastest);
   assert.deepEqual(
     fastestOf(cached),
     { down: 5, up: 4, homes: 120 },
     "an answer from before they were counted has only the best tiers",
   );
-  assert.deepEqual(homesBySpeed({ ...cached, fastest }, 120), [
-    "90 of 120 homes",
-    "30 more at slower speeds",
-  ]);
-});
-
-test("past two slower speeds, a line names the one most homes get and counts the others together", () => {
-  const dsl = {
-    group: "dsl" as const,
-    lowLatency: true,
-    down: 3,
-    up: 3,
-    homes: 396,
-    fastest: { down: 3, up: 3, homes: 9 },
-    slower: [
-      { down: 2, up: 3, homes: 5 },
-      { down: 2, up: 2, homes: 18 },
-      { down: 1, up: 1, homes: 364 },
-    ],
-  };
-  assert.deepEqual(homesBySpeed(dsl, 504), [
-    "9 of 504 homes",
-    "364 more at under 25 / under 3",
-    "23 more at other speeds",
-  ]);
-  const two = { ...dsl, homes: 32, slower: dsl.slower.slice(0, 2) };
-  assert.deepEqual(homesBySpeed(two, 504), [
-    "9 of 504 homes",
-    "5 more at 25+ / 20+",
-    "18 more at 25+ / 3+",
-  ]);
 });
 
 test("tiers, shares, homes and areas read plainly", () => {
   assert.equal(offerSpeed(0, 0), "Under 10/1 Mbps");
-  assert.equal(offerSpeed(1000, 35), "Up to 1 Gbps / 35 Mbps");
-  assert.equal(tierPair(5, 4), "1 Gig+ / 100+ Mbps");
-  assert.equal(tierPair(1, 1), "under 25 / under 3 Mbps");
+  assert.equal(offerSpeed(1000, 35), "1 Gbps / 35 Mbps");
+  assert.equal(tierSpeed(5, 4), "1 Gig+ / 100+");
+  assert.equal(tierSpeed(1, 1), "<25 / <3");
   assert.equal(percent(1, 1000), "under 1%");
   assert.equal(percent(999, 1000), "over 99%");
   assert.equal(percent(1, 2), "50%");
+  assert.equal(shortPercent(1, 1000), "<1%");
+  assert.equal(shortPercent(999, 1000), ">99%");
   assert.equal(reach(18, 18), "All 18 homes");
   assert.equal(reach(6, 18), "6 of 18 homes");
   assert.equal(reach(1, 1), "This home");

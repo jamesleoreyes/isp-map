@@ -7,8 +7,11 @@ import { useState } from "react";
 import { ApiFailure, lookupQuery } from "../_lib/api";
 import type { Suggestion } from "../_lib/geocode";
 import { cellArea, theHomes } from "../_lib/offers";
-import { FinePrint, Loading, PanelShell, Section } from "./panel-parts";
+import { useSatelliteOpen } from "../_lib/use-remembered-open";
+import { EaseHeight } from "./ease-height";
+import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, OfferList, SatelliteList } from "./provider-lists";
+import { PanelSkeleton } from "./provider-skeleton";
 import { SortToggle } from "./sort-toggle";
 
 /**
@@ -42,6 +45,7 @@ function PlaceDetails({
   const { place, offers, nearby, satellite } = answer;
   const areaOnly = place.kind === "cell";
   const [byPrice, setByPrice] = useState(false);
+  const [satelliteOpen, setSatelliteOpen] = useSatelliteOpen();
   const lists = { filter, byPrice };
   return (
     <>
@@ -69,7 +73,12 @@ function PlaceDetails({
         </Section>
       )}
       {satellite.length > 0 && (
-        <Section title="Satellite" count={satellite.length}>
+        <Section
+          title="Satellite"
+          count={satellite.length}
+          open={satelliteOpen}
+          onOpenChange={setSatelliteOpen}
+        >
           <SatelliteList offers={satellite} {...lists} />
         </Section>
       )}
@@ -107,13 +116,18 @@ export function PlacePanel({
   );
   return (
     <PanelShell title={place.name} detail={place.detail} onClose={onClose}>
-      {lookup.data ? (
-        <PlaceDetails answer={lookup.data} filter={filter} />
-      ) : lookup.isError ? (
-        <p className="text-sm">{problemOf(lookup.error)}</p>
-      ) : (
-        <Loading label="Looking up this address" />
-      )}
+      {/* The answer eases the panel from the placeholders' height to its own. */}
+      <EaseHeight swap={lookup.data ?? lookup.isError}>
+        {lookup.data ? (
+          <div className="flex flex-col gap-3 transition-opacity duration-200 ease-out starting:opacity-0">
+            <PlaceDetails answer={lookup.data} filter={filter} />
+          </div>
+        ) : lookup.isError ? (
+          <p className="text-sm">{problemOf(lookup.error)}</p>
+        ) : (
+          <PanelSkeleton label="Looking up this address" />
+        )}
+      </EaseHeight>
       <FinePrint asOf={asOf} />
     </PanelShell>
   );
