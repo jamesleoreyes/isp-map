@@ -9,9 +9,7 @@ import {
   DrawerViewport,
 } from "@isp-map/ui/components/drawer";
 import { type ReactNode, useEffect, useState } from "react";
-
-/** How far up the sheet comes: about half the screen, or nearly all of it. */
-export const SNAP_POINTS = [0.45, 0.92];
+import { SHEET_SNAP_POINTS as SNAP_POINTS } from "../_lib/camera";
 
 /**
  * COSS's bottom drawer, as its DrawerPopup draws it, less the backdrop and

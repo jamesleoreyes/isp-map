@@ -61,8 +61,8 @@ export function CoverageMap({
   mapRef: RefObject<MapRef | null>;
   tiles: string;
   onHover: (cell: HoveredCell | null) => void;
-  /** A click on a cell, or null for a click anywhere else. */
-  onCellClick: (h3: string | null) => void;
+  /** A click on a cell, or null for a click anywhere else, and where it landed. */
+  onCellClick: (h3: string | null, at: { lng: number; lat: number }) => void;
   /** The outline of the cell a panel is open for. */
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
@@ -81,7 +81,7 @@ export function CoverageMap({
   );
   const onClick = useCallback(
     (event: MapMouseEvent) =>
-      onCellClick(cellOf(event.features?.[0])?.h3 ?? null),
+      onCellClick(cellOf(event.features?.[0])?.h3 ?? null, event.lngLat),
     [onCellClick],
   );
   return (

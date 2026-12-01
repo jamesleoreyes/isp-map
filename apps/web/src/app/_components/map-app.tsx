@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import {
   type ComponentProps,
   type ReactNode,
+  type RefObject,
   useCallback,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import { describeFilter } from "../_lib/describe";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useFilter } from "../_lib/use-filter";
+import { useMediaQuery, WIDE } from "../_lib/use-media-query";
 import { useSelection } from "../_lib/use-selection";
 import { AddressSearch } from "./address-search";
 import { FilterBar } from "./filter-bar";
@@ -89,28 +91,45 @@ function useRelease(filter: Filter) {
   return { meta, vintage, isps, isp };
 }
 
+/** Where the map is centered, which the search ranks places near. */
+function useNear(mapRef: RefObject<MapRef | null>) {
+  return useCallback(() => {
+    const center = mapRef.current?.getCenter();
+    return center ? { lng: center.lng, lat: center.lat } : null;
+  }, [mapRef]);
+}
+
+function MissingToken() {
+  return (
+    <Notice>
+      The map needs a Mapbox public token. Add{" "}
+      <code>NEXT_PUBLIC_MAPBOX_TOKEN=pk.…</code> to the workspace&apos;s{" "}
+      <code>.env</code> and restart the site.
+    </Notice>
+  );
+}
+
+/** The legend: across the foot of a narrow screen, at the corner of a wide one. */
+function LegendCard(props: ComponentProps<typeof Legend>) {
+  return (
+    <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
+      <Legend {...props} />
+    </MapCard>
+  );
+}
+
 /** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
 export function MapApp() {
   const [filter, setFilter] = useFilter();
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
   const mapRef = useRef<MapRef>(null);
   const { meta, vintage, isps, isp } = useRelease(filter);
-  const picked = useSelection(mapRef, vintage?.id, filter);
-  const near = useCallback(() => {
-    const center = mapRef.current?.getCenter();
-    return center ? { lng: center.lng, lat: center.lat } : null;
-  }, []);
+  const wide = useMediaQuery(WIDE);
+  const picked = useSelection(mapRef, vintage?.id, filter, wide);
+  const near = useNear(mapRef);
   const { selection } = picked;
 
-  if (!MAPBOX_TOKEN) {
-    return (
-      <Notice>
-        The map needs a Mapbox public token. Add{" "}
-        <code>NEXT_PUBLIC_MAPBOX_TOKEN=pk.…</code> to the workspace&apos;s{" "}
-        <code>.env</code> and restart the site.
-      </Notice>
-    );
-  }
+  if (!MAPBOX_TOKEN) return <MissingToken />;
   return (
     <>
       {vintage && (
@@ -141,13 +160,11 @@ export function MapApp() {
         isps={isps.data ?? []}
         ispName={isp?.name}
       />
-      <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
-        <Legend
-          title={describeFilter(filter, isp?.name)}
-          asOf={vintage?.asOf}
-          hovered={hovered}
-        />
-      </MapCard>
+      <LegendCard
+        title={describeFilter(filter, isp?.name)}
+        asOf={vintage?.asOf}
+        hovered={hovered}
+      />
       {vintage && (
         <SelectionPanel
           vintage={vintage.id}
