@@ -123,6 +123,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   relative imports (`./tiers.ts`), so Node can run the files as they are.
 - **Every variable a build reads is listed in `turbo.json`.** Turbo hides
   unlisted variables from a task and reuses cached builds.
+- **A package's checks rerun when one it imports changes.** `typecheck` and
+  `test` depend on `turbo.json`'s `transit` task, which ties each package's
+  cache to the packages it imports. Without it, Turbo replays a cached pass.
 - **Commits** are Conventional Commits: `type(scope): Capitalized sentence`,
   then bullet points. No co-author lines. A hook runs `pnpm lint` and
   `pnpm typecheck` before each commit. Fix what it reports instead of

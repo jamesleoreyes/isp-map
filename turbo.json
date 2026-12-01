@@ -10,7 +10,14 @@
       "cache": false,
       "persistent": true
     },
-    "test": {},
-    "typecheck": {}
+    "test": {
+      "dependsOn": ["transit"]
+    },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    }
   }
 }
