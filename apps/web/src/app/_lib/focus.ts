@@ -31,13 +31,19 @@ export const NO_SHARE: Focus = { by: "share", from: 0, to: 0 };
 
 /**
  * The hexagons a focus leaves out, as a Mapbox filter on their tiles'
- * properties: `s`, the share in percent, and `b`, the best tier.
+ * properties: `m`, the homes that match; `s`, their share in percent,
+ * rounded; and `b`, the best tier. They're picked out as the map colors
+ * them: a hexagon with no home that matches is None, and one with a match
+ * whose share rounds to 0% is the ramp's, in its first band.
  */
 export function outsideOf(focus: Focus): unknown[] {
   if (focus.by === "share") {
+    if (focus.to === 0) return ["!=", ["get", "m"], 0];
+    const from = focus.from <= 1 ? 0 : focus.from;
     return [
       "any",
-      ["<", ["get", "s"], focus.from],
+      ["==", ["get", "m"], 0],
+      ["<", ["get", "s"], from],
       [">", ["get", "s"], focus.to],
     ];
   }
