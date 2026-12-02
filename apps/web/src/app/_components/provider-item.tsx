@@ -48,22 +48,29 @@ function Price({ quote }: { quote: Quote | null }) {
 const HEADER =
   "group -mx-1.5 flex h-auto items-start justify-start gap-2 whitespace-normal rounded-md border-0 px-1.5 py-1 text-left font-normal text-base transition-colors duration-150 sm:h-auto sm:text-base [&_svg]:mx-0";
 
-/** A provider's logo, name and price, which open the rest when there's more to show. */
+/**
+ * A provider's logo, name and price, which open the rest when there's more
+ * to show. In a comparison, its place's letter comes first for screen
+ * readers, so the button names the place it's for.
+ */
 function Header({
   isp,
   quote,
+  letter,
   open,
   controls,
   onToggle,
 }: {
   isp: Isp;
   quote: Quote | null;
+  letter?: string;
   open: boolean;
   controls: string;
   onToggle?: () => void;
 }) {
   const line = (
     <>
+      {letter && <span className="sr-only">{`${letter}: `}</span>}
       <ProviderMark isp={isp} className="mt-px" />
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="min-w-0 grow font-medium leading-snug">
@@ -109,12 +116,13 @@ export function Opens({
 /**
  * Where a provider's item is, and who keeps whether it's open: an item of
  * a panel's list, open on its own; or, in a comparison's row, a place's
- * cell, which opens and closes with the row.
+ * cell, which opens and closes with the row and says its place's letter.
  */
 export type ItemProps = {
   as?: "li" | "div";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  letter?: string;
 };
 
 /**
@@ -130,6 +138,7 @@ export function ProviderItem({
   as: Item = "li",
   open: kept,
   onOpenChange,
+  letter,
   children,
 }: ItemProps & {
   isp: Isp;
@@ -155,6 +164,7 @@ export function ProviderItem({
       <Header
         isp={isp}
         quote={quote}
+        letter={letter}
         open={open}
         controls={id}
         onToggle={opens ? () => setOpen(!open) : undefined}

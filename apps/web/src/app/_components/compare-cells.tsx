@@ -171,7 +171,8 @@ function Entry({
  * it, opening and closing with its row; a quiet dash where the place has
  * none of it; and nothing where the place has no list of its kind, as a
  * hexagon has none of providers nearby. Each says its place's letter to
- * screen readers, which read the comparison a row at a time.
+ * screen readers, which read the comparison a row at a time: a provider's
+ * inside its button, so moving from button to button names each place.
  */
 export function EntryCell({
   judged,
@@ -190,12 +191,7 @@ export function EntryCell({
   item: ItemProps;
 }) {
   if (judged) {
-    return (
-      <>
-        <span className="sr-only">{`${letter}: `}</span>
-        <Entry judged={judged} filter={filter} item={item} />
-      </>
-    );
+    return <Entry judged={judged} filter={filter} item={{ ...item, letter }} />;
   }
   if (!has) return null;
   return (
