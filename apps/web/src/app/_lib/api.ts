@@ -41,9 +41,16 @@ async function read<S extends z.core.$ZodType>(
   return z.parse(schema, await res.json());
 }
 
+/**
+ * The live release. The map can't draw without it, so while the API is
+ * out of reach it's asked for again and again, waiting twice as long each
+ * time up to half a minute, and the map comes back by itself.
+ */
 export const metaQuery = queryOptions<MetaAnswer>({
   queryKey: ["meta"],
   queryFn: () => read("/v1/meta", metaAnswer),
+  retry: true,
+  retryDelay: (attempt) => Math.min(30_000, 1000 * 2 ** attempt),
 });
 
 /**

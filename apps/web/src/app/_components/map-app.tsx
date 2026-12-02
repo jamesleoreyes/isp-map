@@ -1,6 +1,8 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
+import { Button } from "@isp-map/ui/components/button";
+import { Spinner } from "@isp-map/ui/components/spinner";
 import dynamic from "next/dynamic";
 import type { ComponentProps, ReactNode } from "react";
 import { tileUrl } from "../_lib/api";
@@ -8,7 +10,9 @@ import { describeBest, describeFilter } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { type App, selectedBoundary, useMapApp } from "../_lib/use-map-app";
+import { useMapBusy } from "../_lib/use-map-busy";
 import { Legend } from "./legend";
+import { LoadingLine } from "./loading-line";
 import { MapCard } from "./map-card";
 import { MapToolbar } from "./map-toolbar";
 import { SearchCard } from "./search-card";
@@ -61,11 +65,40 @@ function LegendCard({
   );
 }
 
-/** The map, once the live release is known, or word that its data can't be reached. */
+/**
+ * Word that the map's data can't be reached, while it's asked for again:
+ * it goes once the API answers, and the map comes in under it.
+ */
+function Unreachable({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Notice>
+      <div role="status" className="flex flex-col items-start gap-3">
+        <p>
+          The map&apos;s data isn&apos;t reachable right now. It&apos;ll come
+          back by itself as soon as it can.
+        </p>
+        <span className="flex items-center gap-3 text-muted-foreground">
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            Try again now
+          </Button>
+          <Spinner className="size-4" />
+          Trying again
+        </span>
+      </div>
+    </Notice>
+  );
+}
+
+/**
+ * The map, once the live release is known, with a line along its top while
+ * it loads; or word that its data can't be reached.
+ */
 function MapView({ app }: { app: App }) {
   const { vintage, picked } = app;
+  const busy = useMapBusy(app.mapRef, app.view !== null);
   return (
     <>
+      <LoadingLine busy={busy} />
       {vintage && (
         <CoverageMap
           mapRef={app.mapRef}
@@ -85,11 +118,8 @@ function MapView({ app }: { app: App }) {
           onMatches={app.setMatches}
         />
       )}
-      {app.meta.isError && (
-        <Notice>
-          The map&apos;s data isn&apos;t reachable right now. Try again in a
-          moment.
-        </Notice>
+      {!vintage && app.meta.failureCount > 0 && (
+        <Unreachable onRetry={() => void app.meta.refetch()} />
       )}
     </>
   );

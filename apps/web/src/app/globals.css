@@ -25,3 +25,13 @@
     opacity: 0;
   }
 }
+
+/* The run of the loading line, from off its left edge to off its right. */
+@keyframes map-loading {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 300% 0;
+  }
+}
