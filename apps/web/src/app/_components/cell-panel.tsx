@@ -3,22 +3,24 @@
 import type { Filter } from "@isp-map/core";
 import type { CellAnswer } from "@isp-map/validation";
 import { useState } from "react";
+import { areaTitle, cellDetail } from "../_lib/area-names";
 import { panelPhrase } from "../_lib/describe";
-import { cellArea, homesWord, shortPercent } from "../_lib/offers";
-import { useCellSatellite } from "../_lib/use-cell-satellite";
+import { shortPercent } from "../_lib/offers";
+import { useCellNames, useCellSatellite } from "../_lib/use-cell-satellite";
 import { useSatelliteOpen } from "../_lib/use-remembered-open";
 import { MeterKey } from "./coverage-meter";
 import { EaseHeight } from "./ease-height";
 import { CELL_NOTE } from "./filter-notes";
 import { Fresh } from "./fresh";
 import { InfoTip } from "./info-tip";
+import { useComparedPanel } from "./letter";
 import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, SatelliteList } from "./provider-lists";
 import { PanelSkeleton, ProviderSkeleton } from "./provider-skeleton";
 import { SortToggle } from "./sort-toggle";
 
 /** The share of the hexagon's homes the filters reach: what the map's color here stands for. */
-function Headline({
+export function Headline({
   cell,
   filter,
   ispNames,
@@ -58,12 +60,12 @@ type Satellite = ReturnType<typeof useCellSatellite>;
  */
 function SatelliteSection({
   satellite: { offers, loading },
-  filter,
-  byPrice,
+  ...list
 }: {
   satellite: Satellite;
   filter: Filter;
   byPrice: boolean;
+  order?: (ispId: number) => number;
 }) {
   const [open, setOpen] = useSatelliteOpen();
   if (!loading && !offers?.length) return null;
@@ -77,13 +79,41 @@ function SatelliteSection({
       <EaseHeight swap={offers}>
         {offers ? (
           <div className="transition-opacity duration-200 ease-out starting:opacity-0">
-            <SatelliteList offers={offers} filter={filter} byPrice={byPrice} />
+            <SatelliteList offers={offers} {...list} />
           </div>
         ) : (
           <ProviderSkeleton label="Loading satellite offers" />
         )}
       </EaseHeight>
     </Section>
+  );
+}
+
+/**
+ * The key to the bars, where there are bars, and with more than one
+ * provider, the toggle that sorts them: a hexagon's own, or, once for
+ * them all, the places compared.
+ */
+export function SortLine({
+  count,
+  bars,
+  byPrice,
+  onChange,
+}: {
+  count: number;
+  bars: boolean;
+  byPrice: boolean;
+  onChange: (byPrice: boolean) => void;
+}) {
+  const key = bars ? <MeterKey /> : null;
+  if (count <= 1) return key;
+  return (
+    <SortToggle
+      first="Fastest"
+      byPrice={byPrice}
+      onChange={onChange}
+      lead={key}
+    />
   );
 }
 
@@ -99,23 +129,26 @@ function CellDetails({
   ispNames: readonly string[];
 }) {
   const { cell, isps } = answer;
+  // Compared, it keeps to the comparison's order, whose key and toggle are the comparison's.
+  const shared = useComparedPanel()?.order;
   const [byPrice, setByPrice] = useState(false);
-  const lists = { filter, byPrice };
-  const key = isps.length > 0 ? <MeterKey /> : null;
+  const lists = {
+    filter,
+    byPrice: shared?.byPrice ?? byPrice,
+    order: shared?.rank,
+  };
   // Offers still on their way count as some, so the toggle doesn't pop in after.
   const satellites = satellite.offers?.length ?? (satellite.loading ? 1 : 0);
   return (
     <>
       <Headline cell={cell} filter={filter} ispNames={ispNames} />
-      {isps.length + satellites > 1 ? (
-        <SortToggle
-          first="Fastest"
+      {!shared && (
+        <SortLine
+          count={isps.length + satellites}
+          bars={isps.length > 0}
           byPrice={byPrice}
           onChange={setByPrice}
-          lead={key}
         />
-      ) : (
-        key
       )}
       {isps.length > 0 ? (
         <CellIspList isps={isps} of={cell.homes} {...lists} />
@@ -129,7 +162,11 @@ function CellDetails({
   );
 }
 
-/** A hexagon someone clicked: its homes, every ground provider in it, and its state's satellite offers. */
+/**
+ * A hexagon someone clicked: its homes, every ground provider in it, and
+ * its state's satellite offers, under a title that says it's an area and
+ * where, from the names Mapbox gives around its middle.
+ */
 export function CellPanel({
   vintage,
   answer,
@@ -151,13 +188,11 @@ export function CellPanel({
   onClose: () => void;
 }) {
   const satellite = useCellSatellite(vintage, answer?.cell);
-  const detail = answer
-    ? `${homesWord(answer.cell.homes)} · ${cellArea(answer.cell.resolution)}`
-    : undefined;
+  const names = useCellNames(answer?.cell);
   return (
     <PanelShell
-      title="This area"
-      detail={detail}
+      title={answer ? areaTitle(names, answer.cell.resolution) : "This area"}
+      detail={answer ? cellDetail(answer.cell, names) : undefined}
       busy={stale}
       onClose={onClose}
     >

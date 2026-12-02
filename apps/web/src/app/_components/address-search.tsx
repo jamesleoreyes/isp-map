@@ -8,6 +8,7 @@ import { SearchIcon } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -16,7 +17,7 @@ import {
 import type { Suggestion } from "../_lib/geocode";
 import { remember } from "../_lib/recent-places";
 import { ownAfter, useSearchHistory } from "../_lib/search-history";
-import { SEARCH_ID } from "../_lib/use-page-keys";
+import { OPEN_SEARCH, SEARCH_ID } from "../_lib/use-page-keys";
 import {
   type Choice,
   MIN_LETTERS,
@@ -74,6 +75,25 @@ function useFound(
   };
 }
 
+/**
+ * Takes the cursor and opens the list when the page asks (openSearch), as
+ * a click on the box does. Its list then shows where the cursor went,
+ * from a key or a button elsewhere. A Tab into it, or the window coming
+ * back, leaves the list closed.
+ */
+function useOpenOnRequest(setOpen: (open: boolean) => void) {
+  useEffect(() => {
+    const input = document.getElementById(SEARCH_ID);
+    if (!input) return;
+    const onOpen = () => {
+      input.focus();
+      setOpen(true);
+    };
+    input.addEventListener(OPEN_SEARCH, onOpen);
+    return () => input.removeEventListener(OPEN_SEARCH, onOpen);
+  }, [setOpen]);
+}
+
 const idOf = (choice: Choice) =>
   choice.kind === "place" ? choice.place.id : choice.kind;
 
@@ -106,6 +126,7 @@ function useSearchBox({ near, onPick, onClear, onLocate }: Props) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
   const [open, setOpen] = useState(false);
+  useOpenOnRequest(setOpen);
   const keepOpen = useRef(false);
   // Whether the box holds the visitor's own words, all the history keeps.
   const own = useRef(true);
@@ -205,6 +226,10 @@ export function AddressSearch(props: Props) {
   return (
     <div ref={box} className="relative">
       <Combobox
+        // Once something is typed, the first place found is highlighted, so
+        // Enter picks it. Opened empty, nothing is: Enter alone never asks
+        // where the visitor is.
+        autoHighlight
         items={search.groups}
         filter={null}
         value={value}

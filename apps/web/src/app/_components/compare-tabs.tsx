@@ -10,11 +10,13 @@ import { summaryWords } from "../_lib/compare-summary";
 import { type Compared, LETTERS } from "../_lib/use-compared";
 import { type PanelData, PinPanel } from "./compare-pin";
 import { AddBar, EmptyCompare } from "./compare-start";
-import { Letter } from "./letter";
+import { Letter, type SharedOrder } from "./letter";
 
 type Props = {
   compared: readonly Compared[];
   data: PanelData;
+  /** The order the places' providers keep, one for them all, as they do side by side. */
+  order: SharedOrder;
   /** The place a swap is aimed at, whose tab dims. */
   aimed: string | null;
   onRemove: (key: string) => void;
@@ -88,6 +90,7 @@ function Tab({
 export function CompareTabs({
   compared,
   data,
+  order,
   aimed,
   onRemove,
   tabsAt = "top",
@@ -138,6 +141,7 @@ export function CompareTabs({
             key={shown.pin.key}
             compared={shown}
             data={data}
+            order={order}
             onRemove={onRemove}
           />
         )}

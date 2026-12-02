@@ -10,6 +10,7 @@ import {
 import { cn } from "@isp-map/ui/lib/utils";
 import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useRef } from "react";
+import { loadSheets } from "../_lib/basemap-scheme";
 import { chooseThemeFrom, type ThemeChoice, useTheme } from "../_lib/use-theme";
 import { Tip } from "./tip";
 
@@ -27,6 +28,8 @@ const ICON =
 /**
  * A sun or a moon that opens the choice of light, dark, or the system's
  * scheme, and says so in a tooltip. The scheme chosen spreads out from it.
+ * Opening the choice fetches the basemap's colors in each scheme, so the
+ * map has them when one is picked.
  */
 export function ThemeSwitch() {
   const { choice } = useTheme();
@@ -34,6 +37,9 @@ export function ThemeSwitch() {
   return (
     <Select<ThemeChoice>
       value={choice}
+      onOpenChange={(open) => {
+        if (open) loadSheets();
+      }}
       onValueChange={(next) => {
         if (next) chooseThemeFrom(next, trigger.current);
       }}

@@ -1,17 +1,16 @@
-import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
 import { Button } from "@isp-map/ui/components/button";
 import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
 import type { Focus } from "../_lib/focus";
 import type { InView } from "../_lib/in-view";
+import { hoveredText, sameText } from "../_lib/legend-text";
 import type { Coloring } from "../_lib/map-colors";
-import { shortPercent, tierWord } from "../_lib/offers";
+import { shortPercent } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { ShareScale, SpeedScale } from "./legend-scales";
 import { AboutLink } from "./map-links";
 
-const COUNT = new Intl.NumberFormat("en-US");
 const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -35,23 +34,11 @@ function ViewHeadline({ inView, phrase }: { inView: InView; phrase: string }) {
     </p>
   );
 }
-/** What the legend says of the cell under the pointer, in the map's own terms. */
-function hoveredText(cell: HoveredCell, coloring: Coloring): string {
-  const homes = `${COUNT.format(cell.homes)} homes`;
-  if (coloring.by === "share") {
-    return `${cell.share}% of ${homes} here (${COUNT.format(cell.matched)})`;
-  }
-  const from = Math.max(1, coloring.minDown);
-  if (cell.best === 0) return `None of this service here · ${homes}`;
-  if (cell.best < from) {
-    return `Under ${tierLabel(DOWN_THRESHOLDS, from)} here · ${homes}`;
-  }
-  if (cell.best === 1) return `Under 25 Mbps here · ${homes}`;
-  const unit = cell.best >= 5 ? "" : " Mbps";
-  return `Up to ${tierWord(DOWN_THRESHOLDS, cell.best)}${unit} here · ${homes}`;
-}
-
-/** The cell under the pointer, or what a click shows: a hexagon's homes, or at street zoom, a house's providers. */
+/**
+ * The cell under the pointer, or on a touch screen the one the map aims at,
+ * or what a click shows: a hexagon's homes, or at street zoom, a house's
+ * providers.
+ */
 function HoverLine({
   hovered,
   coloring,
@@ -89,6 +76,22 @@ function HoverLine({
 }
 
 /**
+ * Said, quietly, while every hexagon in view shows the same, so the map
+ * is one flat color: what they all show, and what would set them apart.
+ */
+function AllAlike({
+  inView,
+  coloring,
+}: {
+  inView: InView;
+  coloring: Coloring;
+}) {
+  const text = sameText(inView, coloring);
+  if (!text) return null;
+  return <p className="text-muted-foreground text-xs">{text}</p>;
+}
+
+/**
  * Said in place of the scale when not one home in view matches: why the
  * map is all grey, and the way back to a map that isn't.
  */
@@ -119,8 +122,9 @@ function NoMatches({ onReset }: { onReset?: () => void }) {
 
 /**
  * The legend: the filter as a sentence, how the view does as a whole, the
- * scale, the cell under the pointer, and where the data is from. Pointing
- * at the scale picks out its hexagons on the map.
+ * scale, the cell under the pointer, word when every hexagon in view is
+ * alike, and where the data is from. Pointing at the scale picks out its
+ * hexagons on the map.
  */
 export function Legend({
   title,
@@ -182,6 +186,7 @@ export function Legend({
             coloring={coloring}
             streetZoom={streetZoom}
           />
+          <AllAlike inView={inView} coloring={coloring} />
         </>
       )}
       {limit !== null && (

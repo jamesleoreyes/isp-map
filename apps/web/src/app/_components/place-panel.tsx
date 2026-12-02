@@ -10,6 +10,7 @@ import type { Suggestion } from "../_lib/geocode";
 import { cellArea, theHomes } from "../_lib/offers";
 import { useSatelliteOpen } from "../_lib/use-remembered-open";
 import { EaseHeight } from "./ease-height";
+import { useComparedPanel } from "./letter";
 import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, OfferList, SatelliteList } from "./provider-lists";
 import { PanelSkeleton } from "./provider-skeleton";
@@ -20,7 +21,7 @@ import { SortToggle } from "./sort-toggle";
  * satellite offers is in a state this release doesn't carry yet: every
  * state it carries has satellite offers almost everywhere.
  */
-function precision({ place, satellite }: LookupAnswer): string {
+export function precision({ place, satellite }: LookupAnswer): string {
   const homes = theHomes(place.homes);
   if (place.kind === "blockCell") {
     return `For ${homes} nearest this address, on its census block.`;
@@ -45,13 +46,19 @@ function PlaceDetails({
 }) {
   const { place, offers, nearby, satellite } = answer;
   const areaOnly = place.kind === "cell";
+  // Compared, it keeps to the comparison's order, whose toggle is the comparison's.
+  const shared = useComparedPanel()?.order;
   const [byPrice, setByPrice] = useState(false);
   const [satelliteOpen, setSatelliteOpen] = useSatelliteOpen();
-  const lists = { filter, byPrice };
+  const lists = {
+    filter,
+    byPrice: shared?.byPrice ?? byPrice,
+    order: shared?.rank,
+  };
   return (
     <>
       <p className="text-sm">{precision(answer)}</p>
-      {offers.length + nearby.length > 1 && (
+      {!shared && offers.length + nearby.length > 1 && (
         <SortToggle first="Fastest" byPrice={byPrice} onChange={setByPrice} />
       )}
       {!areaOnly && offers.length === 0 && (
@@ -87,7 +94,8 @@ function PlaceDetails({
   );
 }
 
-function problemOf(error: unknown): string {
+/** Why an address couldn't be looked up, as its panel says it. */
+export function problemOf(error: unknown): string {
   if (error instanceof ApiFailure && error.status === 429) {
     return "That's a lot of lookups in a minute. Try again shortly.";
   }

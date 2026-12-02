@@ -1,15 +1,28 @@
 # Pipeline
 
 Turns the FCC's availability zips into the tables the API loads, with
-DuckDB. One state at a time: unzip one file, keep its residential offers as
-Parquet, delete the CSV, build the state's partials, delete its scratch
-files. Then every state built so far is added together and rolled up from
-H3 resolution 8 to 3.
+DuckDB. One state at a time: fetch its zips from the FCC, unzip one file,
+keep its residential offers as Parquet, delete the CSV, build the state's
+partials, delete its scratch files and zips. Then every state built so far
+is added together and rolled up from H3 resolution 8 to 3.
 
 ```bash
+pnpm pipeline releases                                        # the FCC's releases, the newest first
+pnpm pipeline build --states all --release 2026-06            # fetches each state just before it's built
+pnpm pipeline download --states RI --release 2026-06          # fetch only, into data/downloads/<release>
 pnpm pipeline build --states RI,NC,SC --zips ~/path/to/zips   # zips there are never deleted
 pnpm pipeline report                                          # sizes, checks, the largest ISPs
 ```
+
+The FCC's API takes the account in `.env` (`FCC_USERNAME`, and
+`FCC_HASH_VALUE` from "Manage API Access") and about ten requests a minute,
+so the pipeline spaces its requests and retries the ones the FCC turns away.
+A build reads one release only: each zip's name says which, and a state
+whose zips are from another release than the build's other states, or from
+two, stops it before that state is built. Give each release a build of its
+own with `--name`. Of a technology's zips, it reads the newest revision
+alone, so a file the FCC has since corrected is never counted beside its
+correction.
 
 Everything it writes goes under `data/` (or `PIPELINE_DATA_DIR`), which git
 leaves out: `data/builds/<name>/states/<USPS>/` holds a state's partials and
@@ -28,8 +41,9 @@ offers), built in 25 seconds on a laptop:
   offers and 1.8% of DSL offers say they are not low latency (one provider,
   Skyrunner, reports all of its own that way), so DSL and fixed wireless
   have high-latency slots. No fiber, cable or low-orbit offer did.
-- **Sizes, scaled to ~116M locations:** about 4.5M cells, 54M coverage rows
-  and 57M block-offer rows; roughly 12–13 GB per vintage in Postgres, to be
-  measured for real in the first load.
+- **Sizes, measured in the first national load** (June 2026, 117M
+  locations): 5.0M cells, 50M coverage rows, 65M block-offer rows, 64M cell
+  mixes and 14.6M mixes, 18.2 GB per vintage in Postgres with its indexes.
+  The build it loads from is 1.5 GB.
 - **Each location's census block and cell agree across its offers**: no
   location had two.

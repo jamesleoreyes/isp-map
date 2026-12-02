@@ -20,16 +20,23 @@ import {
   SatelliteRow,
 } from "./provider-rows";
 
+type ListProps = {
+  filter: Filter;
+  byPrice?: boolean;
+  /** Each provider's place in the order of the places compared, which their own lists keep to. */
+  order?: (ispId: number) => number;
+};
+
 /**
  * How each list reads a provider's price: its quote in the groups it
- * offers, whether it's within the price limit, and, sorted by price, its
- * rank.
+ * offers, whether it's within the price limit, and its rank: its place in
+ * a comparison's order, while places are compared, or, sorted by price,
+ * its price.
  */
 function usePricing<T>(
-  filter: Filter,
   ispOf: (item: T) => number,
   groupsOf: (item: T) => Group[],
-  byPrice: boolean,
+  { filter, byPrice = false, order }: ListProps,
 ) {
   const prices = usePrices();
   const [limit] = useMaxPrice();
@@ -37,13 +44,11 @@ function usePricing<T>(
     quoteFor(prices.get(ispOf(item)), filter, groupsOf(item));
   const within = (item: T) =>
     withinLimit(prices.get(ispOf(item)), filter, groupsOf(item), limit);
-  const rank = byPrice
-    ? (item: T) => quote(item)?.plan.monthly ?? null
-    : undefined;
+  let rank: ((item: T) => number | null) | undefined;
+  if (order) rank = (item) => order(ispOf(item));
+  else if (byPrice) rank = (item) => quote(item)?.plan.monthly ?? null;
   return { limit, quote, within, rank };
 }
-
-type ListProps = { filter: Filter; byPrice?: boolean };
 
 const cellGroups = (isp: CellIsp) => isp.offers.map((offer) => offer.group);
 
@@ -66,14 +71,13 @@ const offerGroups = (offer: { group: Group | null }) =>
 export function CellIspList({
   isps,
   of,
-  filter,
-  byPrice = false,
+  ...list
 }: ListProps & { isps: readonly CellIsp[]; of: number | null }) {
+  const { filter } = list;
   const { limit, quote, within, rank } = usePricing(
-    filter,
     (isp: CellIsp) => isp.isp.id,
     cellGroups,
-    byPrice,
+    list,
   );
   return (
     <FilterSplit
@@ -107,14 +111,13 @@ export function CellIspList({
 export function OfferList({
   offers,
   of,
-  filter,
-  byPrice = false,
+  ...list
 }: ListProps & { offers: readonly PlaceOffer[]; of: number }) {
+  const { filter } = list;
   const { limit, quote, within, rank } = usePricing(
-    filter,
     (offer: PlaceOffer) => offer.isp.id,
     offerGroups,
-    byPrice,
+    list,
   );
   return (
     <FilterSplit
@@ -133,7 +136,8 @@ export function OfferList({
       {(offer, meets) => (
         <OfferRow
           key={`${offer.isp.id}-${offer.tech}`}
-          offer={offer}
+          isp={offer.isp}
+          offers={[offer]}
           of={of}
           meets={meets}
           quote={quote(offer)}
@@ -146,14 +150,13 @@ export function OfferList({
 /** A place's satellite offers: those that meet the filter, then those that don't. */
 export function SatelliteList({
   offers,
-  filter,
-  byPrice = false,
+  ...list
 }: ListProps & { offers: readonly SatelliteOffer[] }) {
+  const { filter } = list;
   const { limit, quote, within, rank } = usePricing(
-    filter,
     (offer: SatelliteOffer) => offer.isp.id,
     offerGroups,
-    byPrice,
+    list,
   );
   return (
     <FilterSplit
@@ -172,7 +175,8 @@ export function SatelliteList({
       {(offer, meets) => (
         <SatelliteRow
           key={`${offer.isp.id}-${offer.tech}`}
-          offer={offer}
+          isp={offer.isp}
+          offers={[offer]}
           meets={meets}
           quote={quote(offer)}
         />

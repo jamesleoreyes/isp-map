@@ -1,11 +1,13 @@
 import { z } from "zod/mini";
+import { type AreaNames, areaNamesOf, type Found } from "./area-names";
 import { shortDetail } from "./place-text";
 import { MAPBOX_TOKEN } from "./settings";
 
 /**
- * Address search, from Mapbox's geocoder. What someone types goes to Mapbox
- * and nowhere else. What Mapbox suggests stays in the page's memory: it is
- * never stored, sent to the API, or put in the page's address.
+ * Address search, and the names of what's at a point, from Mapbox's
+ * geocoder. What someone types, and the points the map asks about, go to
+ * Mapbox and nowhere else. What Mapbox answers stays in the page's memory:
+ * it is never stored, sent to the API, or put in the page's address.
  */
 
 /** What a place is: an address, a street, or an area, like a town or a ZIP code. */
@@ -34,6 +36,9 @@ const TYPES = "address,street,neighborhood,locality,place,postcode";
 // streets that match one word of it, like one named "N".
 const looksLikeAddress = (query: string) => /^\d/.test(query.trim());
 
+// A place a feature is in, as its context names it.
+const within = z.optional(z.object({ name: z.optional(z.string()) }));
+
 const feature = z.object({
   id: z.string(),
   properties: z.object({
@@ -45,6 +50,9 @@ const feature = z.object({
     context: z.optional(
       z.object({
         region: z.optional(z.object({ region_code: z.optional(z.string()) })),
+        postcode: within,
+        locality: within,
+        place: within,
       }),
     ),
   }),
@@ -59,12 +67,16 @@ function kindOf(featureType: string): PlaceKind {
   return "area";
 }
 
-function suggestionOf({
-  id,
-  properties: p,
-}: z.infer<typeof feature>): Suggestion {
+type Feature = z.infer<typeof feature>;
+
+/** A feature's state, as its USPS code, from the region it's in. */
+function stateOf(p: Feature["properties"]): string | null {
   const region = p.context?.region?.region_code ?? "";
-  const state = /^[A-Z]{2}$/.test(region) ? region : null;
+  return /^[A-Z]{2}$/.test(region) ? region : null;
+}
+
+function suggestionOf({ id, properties: p }: Feature): Suggestion {
+  const state = stateOf(p);
   const detail = (p.place_formatted ?? "").replace(/, United States$/, "");
   return {
     id,
@@ -103,28 +115,64 @@ export async function searchPlaces(
 const REVERSE_URL = "https://api.mapbox.com/search/geocode/v6/reverse";
 
 /**
- * What Mapbox's geocoder places at a point: the address nearest a home
- * someone picked on the map, or the postcode a hexagon's middle is in,
- * which names its state. The point goes to Mapbox and nowhere else, and
- * what comes back stays in the page's memory, as a search's does.
+ * What Mapbox's geocoder finds at a point, of the types asked for. The
+ * point goes to Mapbox and nowhere else, and what comes back stays in the
+ * page's memory, as a search's does.
  */
-export async function placeAt(
+async function reverse(
   point: { lng: number; lat: number },
-  type: "address" | "postcode",
+  asked: { types: string; limit?: string },
   signal?: AbortSignal,
-): Promise<Suggestion | null> {
+): Promise<Feature[]> {
   const params = new URLSearchParams({
     longitude: point.lng.toFixed(6),
     latitude: point.lat.toFixed(6),
     access_token: MAPBOX_TOKEN,
     country: "us",
-    types: type,
-    limit: "1",
     language: "en",
+    ...asked,
   });
   const res = await fetch(`${REVERSE_URL}?${params}`, { signal });
   if (!res.ok)
     throw new Error(`Mapbox reverse geocoding answered ${res.status}`);
-  const found = z.parse(answer, await res.json()).features[0];
+  return z.parse(answer, await res.json()).features;
+}
+
+/** The address Mapbox's geocoder places nearest a home someone picked on the map. */
+export async function placeAt(
+  point: { lng: number; lat: number },
+  type: "address",
+  signal?: AbortSignal,
+): Promise<Suggestion | null> {
+  const [found] = await reverse(point, { types: type, limit: "1" }, signal);
   return found ? suggestionOf(found) : null;
+}
+
+function foundOf({ properties: p }: Feature): Found {
+  const town = p.context?.place?.name ?? p.context?.locality?.name;
+  return {
+    type: p.feature_type,
+    name: p.name,
+    town: town ?? null,
+    postcode: p.context?.postcode?.name ?? null,
+    state: stateOf(p),
+  };
+}
+
+/**
+ * The names around a hexagon's middle, from one question: the
+ * neighborhood it's in, if it's in one, and its postcode, which know its
+ * town and state. Asked for two types and no limit, the geocoder gives at
+ * most one place of each.
+ */
+export async function areaAt(
+  point: { lng: number; lat: number },
+  signal?: AbortSignal,
+): Promise<AreaNames | null> {
+  const found = await reverse(
+    point,
+    { types: "neighborhood,postcode" },
+    signal,
+  );
+  return areaNamesOf(found.map(foundOf));
 }

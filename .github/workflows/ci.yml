@@ -36,4 +36,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test --concurrency=100%
+      # The deploy workflow's own gates, which no package owns. Node 24 reads
+      # a folder given to --test as a module to run, so the files are named.
+      - run: node --test "tooling/*.test.mjs"
       - run: pnpm build

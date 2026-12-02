@@ -7,6 +7,18 @@ import { panelCover, zoomStep } from "./camera";
 /** The id of the search box, which "/" puts the cursor in. */
 export const SEARCH_ID = "place-search";
 
+/** What the search box is sent to take the cursor and open its list. */
+export const OPEN_SEARCH = "isp-map:open-search";
+
+/**
+ * Puts the cursor in the search box with its list open, as a click on it
+ * does: the way "/" and the compare slot reach it from elsewhere on the
+ * page, where the open list shows where the cursor went.
+ */
+export function openSearch() {
+  document.getElementById(SEARCH_ID)?.dispatchEvent(new Event(OPEN_SEARCH));
+}
+
 /** The page's keys and what each does, as the list of shortcuts shows them. */
 export const SHORTCUTS: readonly { keys: readonly string[]; does: string }[] = [
   { keys: ["/"], does: "Search for a place" },
@@ -56,7 +68,7 @@ function actionFor(event: KeyboardEvent, act: Actions): (() => void) | null {
       : false;
   switch (event.key) {
     case "/":
-      return () => document.getElementById(SEARCH_ID)?.focus();
+      return openSearch;
     case "+":
     case "=":
       return onMap ? null : () => act.zoom(1, event);

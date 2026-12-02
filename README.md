@@ -18,22 +18,33 @@ pnpm db:migrate
 
 ## Build and load the data
 
-The pipeline reads the FCC's availability zips, one state at a time, and
-writes the tables the API serves. Each FCC release loads into a schema of its
-own, and goes live when it is activated:
+The pipeline fetches the FCC's availability zips from its [public data
+API](https://broadbandmap.fcc.gov/developer), with the account `.env` names,
+one state at a time, and writes the tables the API serves. Each FCC release
+loads into a schema of its own, and goes live when it is activated:
 
 ```bash
-pnpm pipeline build --states RI,NC,SC --zips ~/path/to/zips
+pnpm pipeline releases                  # what the FCC has published
+pnpm pipeline build --states RI,NC,SC   # the newest release, or --release 2025-12
 pnpm pipeline report
 pnpm pipeline load
-pnpm pipeline activate --vintage 2025-06
+pnpm pipeline activate --vintage 2026-06
 ```
+
+`--states all` builds the whole country. Zips already on disk build with
+`--zips ~/path/to/zips` instead, and are never deleted.
 
 ## Run it
 
 ```bash
 pnpm dev   # the API on :4000, the site on :3000
 ```
+
+## Deploying
+
+The site runs on Vercel at [ispmapus.com](https://ispmapus.com), the API on
+Render behind Cloudflare, and the database on Neon. Each commit on `main`
+deploys once CI passes it; `AGENTS.md` says how.
 
 ## Data
 
