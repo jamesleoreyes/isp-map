@@ -226,6 +226,10 @@ export function AddressSearch(props: Props) {
   return (
     <div ref={box} className="relative">
       <Combobox
+        // Once something is typed, the first place found is highlighted, so
+        // Enter picks it. Opened empty, nothing is: Enter alone never asks
+        // where the visitor is.
+        autoHighlight
         items={search.groups}
         filter={null}
         value={value}
