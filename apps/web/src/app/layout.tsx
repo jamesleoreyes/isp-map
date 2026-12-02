@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { InlineScript } from "./_components/inline-script";
+import { RegisterServiceWorker } from "./_components/register-service-worker";
 import { INDEXED, SITE } from "./_lib/site";
 import { THEME_SCRIPT } from "./_lib/theme-script";
 import { Providers } from "./providers";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <Providers>{children}</Providers>
+        <RegisterServiceWorker />
       </body>
     </html>
   );
