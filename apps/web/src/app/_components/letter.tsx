@@ -29,9 +29,9 @@ export function Letter({
 
 /**
  * The place a panel stands for while places are compared, side by side or
- * in tabs: the letter it goes by, and its name, which for a hexagon is the
- * town and postcode around it. A panel heads itself with them, and its ×
- * takes the place out of the comparison.
+ * in tabs: the letter it goes by, and its name, which for a hexagon says
+ * it's an area, in its neighborhood or town. A panel heads itself with
+ * them, and its × takes the place out of the comparison.
  */
 export type PanelPlace = { letter: string; title: string };
 

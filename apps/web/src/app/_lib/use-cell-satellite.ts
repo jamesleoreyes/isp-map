@@ -7,7 +7,10 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { satelliteQuery } from "./api";
-import { placeAt } from "./geocode";
+import type { AreaNames } from "./area-names";
+import { areaAt } from "./geocode";
+
+type Cell = CellAnswer["cell"];
 
 /** A cell's middle, from its outline's corners, which GeoJSON closes by repeating the first. */
 export function middleOf(
@@ -21,47 +24,48 @@ export function middleOf(
 }
 
 /**
- * The postcode Mapbox's geocoder places at a hexagon's middle, which knows
- * its town and state. Cells a kilometer or so apart share the question,
- * and what comes back stays in memory, for a minute.
+ * The one question Mapbox's geocoder is asked about a hexagon: the names
+ * around its middle, which title its panel and give its state. Each
+ * hexagon asks once, as its neighborhood is its own, and what comes back
+ * stays in memory, for a minute. Until its outline is known, it asks
+ * nothing, but reads what's in memory.
  */
-export function useCellPlace(cell: CellAnswer["cell"] | undefined) {
-  return useQuery({
-    ...cellPlaceQuery(cell ? middleOf(cell.boundary) : null),
-    placeholderData: keepPreviousData,
-  });
-}
-
-/** The question useCellPlace asks, for a hexagon's middle, which others can share. */
-export function cellPlaceQuery(middle: { lng: number; lat: number } | null) {
-  const near = middle
-    ? [middle.lng.toFixed(2), middle.lat.toFixed(2)]
-    : ["", ""];
+export function cellAreaQuery(
+  h3: string,
+  boundary: Cell["boundary"] | undefined,
+) {
+  const middle = boundary ? middleOf(boundary) : null;
   return queryOptions({
-    queryKey: ["state-at", ...near],
-    queryFn: ({ signal }) =>
-      middle ? placeAt(middle, "postcode", signal) : null,
+    queryKey: ["area-at", h3],
+    queryFn: ({ signal }) => (middle ? areaAt(middle, signal) : null),
     enabled: middle !== null,
     staleTime: 60_000,
     gcTime: 60_000,
   });
 }
 
+/** The names around a hexagon, once they're its own: null while they're asked for. */
+export function useCellNames(cell: Cell | undefined): AreaNames | null {
+  const area = useQuery(cellAreaQuery(cell?.h3 ?? "", cell?.boundary));
+  return area.data ?? null;
+}
+
 /**
  * The satellite offers of a hexagon's state, and whether they're still on
  * their way. Satellite is reported by state, and the hexagon's comes from
- * what Mapbox's geocoder places at its middle: a postcode, which knows its
- * state. Cells a kilometer or so apart share the question, so a click
- * nearby asks nothing new, and while another hexagon's state is asked for
- * the last offers stay, which most often are the same state's anyway. A
- * place with no state has none.
+ * the names Mapbox's geocoder gives around its middle. While another
+ * hexagon's are asked for, the last offers stay, which most often are the
+ * same state's anyway. A place with no state has none.
  */
 export function useCellSatellite(
   vintage: string,
-  cell: CellAnswer["cell"] | undefined,
+  cell: Cell | undefined,
 ): { offers: SatelliteAnswer | undefined; loading: boolean } {
-  const place = useCellPlace(cell);
-  const state = place.data?.state ?? null;
+  const area = useQuery({
+    ...cellAreaQuery(cell?.h3 ?? "", cell?.boundary),
+    placeholderData: keepPreviousData,
+  });
+  const state = area.data?.state ?? null;
   const satellite = useQuery({
     ...satelliteQuery(vintage, state ?? ""),
     enabled: state !== null,
@@ -69,6 +73,6 @@ export function useCellSatellite(
   });
   const offers = state === null ? undefined : satellite.data;
   const loading =
-    offers === undefined && (place.isLoading || satellite.isLoading);
+    offers === undefined && (area.isLoading || satellite.isLoading);
   return { offers, loading };
 }

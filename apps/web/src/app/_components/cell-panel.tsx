@@ -3,9 +3,10 @@
 import type { Filter } from "@isp-map/core";
 import type { CellAnswer } from "@isp-map/validation";
 import { useState } from "react";
+import { areaTitle, cellDetail } from "../_lib/area-names";
 import { panelPhrase } from "../_lib/describe";
-import { cellArea, homesWord, shortPercent } from "../_lib/offers";
-import { useCellSatellite } from "../_lib/use-cell-satellite";
+import { shortPercent } from "../_lib/offers";
+import { useCellNames, useCellSatellite } from "../_lib/use-cell-satellite";
 import { useSatelliteOpen } from "../_lib/use-remembered-open";
 import { MeterKey } from "./coverage-meter";
 import { EaseHeight } from "./ease-height";
@@ -129,7 +130,11 @@ function CellDetails({
   );
 }
 
-/** A hexagon someone clicked: its homes, every ground provider in it, and its state's satellite offers. */
+/**
+ * A hexagon someone clicked: its homes, every ground provider in it, and
+ * its state's satellite offers, under a title that says it's an area and
+ * where, from the names Mapbox gives around its middle.
+ */
 export function CellPanel({
   vintage,
   answer,
@@ -151,13 +156,11 @@ export function CellPanel({
   onClose: () => void;
 }) {
   const satellite = useCellSatellite(vintage, answer?.cell);
-  const detail = answer
-    ? `${homesWord(answer.cell.homes)} · ${cellArea(answer.cell.resolution)}`
-    : undefined;
+  const names = useCellNames(answer?.cell);
   return (
     <PanelShell
-      title="This area"
-      detail={detail}
+      title={answer ? areaTitle(names, answer.cell.resolution) : "This area"}
+      detail={answer ? cellDetail(answer.cell, names) : undefined}
       busy={stale}
       onClose={onClose}
     >

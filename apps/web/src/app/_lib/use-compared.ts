@@ -4,9 +4,10 @@ import type { Filter } from "@isp-map/core";
 import type { CellAnswer, LookupAnswer } from "@isp-map/validation";
 import { useQueries } from "@tanstack/react-query";
 import { cellQuery, lookupQuery } from "./api";
+import { areaShort, areaTitle } from "./area-names";
 import { cellSummary, placeSummary, type Summary } from "./compare-summary";
 import type { Pin } from "./pins";
-import { cellPlaceQuery, middleOf } from "./use-cell-satellite";
+import { cellAreaQuery, middleOf } from "./use-cell-satellite";
 
 /** The letters the places compared go by, in the panel and on the map. */
 export const LETTERS = ["A", "B", "C"] as const;
@@ -16,7 +17,7 @@ export type Compared = {
   pin: Pin;
   letter: string;
   title: string;
-  /** Its name in a word or two, for a tab: an address's first line, or a hexagon's postcode. */
+  /** Its name in a word or two, for a tab: an address's first line, or a hexagon's neighborhood or postcode. */
   short: string;
   /** What it offers, once its answer is in. */
   summary: Summary | null;
@@ -42,7 +43,7 @@ function answerQuery(pin: Pin, vintage: string, filter: Filter) {
  * The places compared, each with what it offers and where it is, from the
  * same questions their panels asked, which are most often still in memory,
  * and the place waiting to be swapped in, if one is. A hexagon goes by the
- * town and postcode around its middle.
+ * neighborhood or town around its middle.
  */
 export function useCompared(
   pins: readonly Pin[],
@@ -73,8 +74,8 @@ function useEachPin(
       : undefined,
   );
   const around = useQueries({
-    queries: cells.map((answer) =>
-      cellPlaceQuery(answer ? middleOf(answer.cell.boundary) : null),
+    queries: pins.map((pin, i) =>
+      cellAreaQuery(pin.kind === "cell" ? pin.h3 : "", cells[i]?.cell.boundary),
     ),
   });
   return pins.map((pin, i) => {
@@ -92,12 +93,13 @@ function useEachPin(
       };
     }
     const answer = cells[i];
-    const town = around[i]?.data;
+    const names = answer ? (around[i]?.data ?? null) : null;
+    const resolution = answer?.cell.resolution ?? 0;
     return {
       pin,
       letter,
-      title: town ? `${town.detail} ${town.name}`.trim() : "This area",
-      short: town?.name || "This area",
+      title: areaTitle(names, resolution),
+      short: areaShort(names, resolution),
       summary: answer ? cellSummary(answer, filter) : null,
       point: answer ? middleOf(answer.cell.boundary) : null,
       boundary: answer?.cell.boundary ?? null,
