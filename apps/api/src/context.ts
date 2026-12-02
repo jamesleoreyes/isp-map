@@ -7,6 +7,7 @@ import type { ByteCache } from "./lib/byte-cache.ts";
 import type { BlockFinder } from "./lib/census.ts";
 import type { GateLimits } from "./lib/gate.ts";
 import type { Lru } from "./lib/lru.ts";
+import type { Report } from "./lib/reporter.ts";
 import type { VintageCache } from "./lib/vintages.ts";
 import type { Allowances } from "./middleware/limits.ts";
 
@@ -27,6 +28,8 @@ export type AppOptions = {
   webOrigins: string[];
   /** Where log lines go. Nowhere, unless given. */
   log?: (entry: LogEntry) => void;
+  /** Where an unexpected error is reported, with where it happened. Nowhere, unless given. */
+  report?: Report;
   /** How many bytes of tiles to keep in memory. About 100 MB, unless given. */
   tileCacheBytes?: number;
   /** Where lookups find a point's census block. The Census Bureau's geocoder, unless given. */

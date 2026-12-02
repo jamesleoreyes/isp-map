@@ -1,9 +1,11 @@
 // The API: one log line per request, only what came through Cloudflare,
-// each caller's allowances, safe answers to errors, and the routes.
+// each caller's allowances, safe answers to errors, reports of the
+// unexpected ones, and the routes.
 
 import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
+import { routePath } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
 
 import { refusal } from "./answer.ts";
@@ -82,6 +84,7 @@ export function createApp(options: AppOptions) {
     },
     findBlock: options.findBlock ?? censusBlockFinder(),
   };
+  const report = options.report ?? (() => {});
   const app = new Hono<AppEnv>();
 
   app.use(requestLog(deps.log));
@@ -96,11 +99,10 @@ export function createApp(options: AppOptions) {
     if (error instanceof HTTPException && error.status === 400) {
       return send(c, refusal("unreadable"));
     }
-    deps.log({
-      event: "error",
-      requestId: c.get("requestId"),
-      name: error.name,
-    });
+    const requestId = c.get("requestId");
+    deps.log({ event: "error", requestId, name: error.name });
+    // The route's pattern, not the path: which endpoint, never what was asked of it.
+    report(error, { requestId, method: c.req.method, route: routePath(c, -1) });
     return send(c, refusal("internal"));
   });
   app.notFound((c) => send(c, refusal("notFound")));

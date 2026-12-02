@@ -7,6 +7,7 @@ import { connect } from "@isp-map/db";
 
 import { createApp, type LogEntry } from "./app.ts";
 import { type Env, readEnv } from "./env.ts";
+import { createReporter } from "./lib/reporter.ts";
 
 const log = (entry: LogEntry) => console.log(JSON.stringify(entry));
 
@@ -24,6 +25,11 @@ function httpsFrom({ HTTPS_CERT, HTTPS_KEY }: Env) {
 
 const env = readEnv();
 const https = httpsFrom(env);
+const reporter = createReporter({
+  dsn: env.SENTRY_DSN,
+  release: env.RENDER_GIT_COMMIT,
+  environment: env.NODE_ENV,
+});
 const { db, close } = connect(env.DATABASE_URL, (error) =>
   // Neon closed a connection nobody was using. The next query opens another.
   log({ event: "database_connection_closed", name: error.name }),
@@ -35,6 +41,7 @@ const app = createApp({
   webOrigins: env.WEB_ORIGINS,
   originSecret: env.ORIGIN_SECRET,
   log,
+  report: reporter.report,
 });
 
 // On Render, HTTPS is answered in front of the API, which listens on IPv4.
@@ -52,15 +59,17 @@ const server = serve(
       https: https !== null,
       // Whether only Cloudflare may reach it. Never the secret itself.
       edgeOnly: env.ORIGIN_SECRET !== undefined,
+      reportsErrors: env.SENTRY_DSN !== undefined,
     }),
 );
 
 // Render sends SIGTERM before it replaces this version with a new one.
-// Requests in flight finish, then the database connections close.
+// Requests in flight finish, then the database connections close and the
+// last reports go.
 function stop(signal: string) {
   log({ event: "stopping", signal });
   server.close(async () => {
-    await close();
+    await Promise.all([close(), reporter.close(2000)]);
     process.exit(0);
   });
   setTimeout(() => process.exit(1), 10_000).unref();

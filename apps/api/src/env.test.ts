@@ -35,6 +35,20 @@ test("Cloudflare's secret is left out locally, and can't be short", () => {
   );
 });
 
+test("Better Stack's address is left out locally, and must be one over HTTPS", () => {
+  assert.equal(readEnv({ SENTRY_DSN: "" }).SENTRY_DSN, undefined);
+  const dsn = "https://token@errors.example.test/42";
+  assert.equal(readEnv({ SENTRY_DSN: ` ${dsn} ` }).SENTRY_DSN, dsn);
+  assert.throws(
+    () => readEnv({ SENTRY_DSN: "token@host/42" }),
+    /settings: SENTRY_DSN\./,
+  );
+  assert.throws(
+    () => readEnv({ SENTRY_DSN: "http://token@host/42" }),
+    /settings: SENTRY_DSN\./,
+  );
+});
+
 test("locally, the site may call over HTTP or, with its certificate, HTTPS", () => {
   assert.deepEqual(readEnv({}).WEB_ORIGINS, [
     "http://localhost:3000",

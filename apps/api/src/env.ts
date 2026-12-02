@@ -61,6 +61,13 @@ const settings = z
      * to be guessed: `openssl rand -hex 32` makes one. Left out locally.
      */
     ORIGIN_SECRET: optionalText.pipe(z.string().min(32).optional()),
+    /**
+     * In production, where Better Stack takes the API's errors, as the
+     * address it gives for Sentry's SDKs. Set, each unexpected error is sent
+     * there with its stack and route, and nothing of the request. Left out
+     * locally, so nothing is sent.
+     */
+    SENTRY_DSN: optionalText.pipe(z.url({ protocol: /^https$/ }).optional()),
   })
   .superRefine(({ HTTPS_CERT, HTTPS_KEY }, context) => {
     // A certificate is no use without its key, nor a key without its certificate.

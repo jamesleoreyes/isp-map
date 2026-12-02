@@ -11,6 +11,7 @@ import Pbf from "pbf";
 import { z } from "zod/mini";
 import { createApp } from "./app.ts";
 import { CELLS_LAYER } from "./lib/mvt.ts";
+import type { Where } from "./lib/reporter.ts";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -257,4 +258,25 @@ test("a view off the map, or of an unknown release, is refused", async () => {
     "/v1/2019-06/area/isps?bbox=-71.5,41.8,-71.3,41.9&z=10",
   );
   assert.equal(unknown.status, 404);
+});
+
+test("an unexpected error answers 500, and is reported by its route, never its path", async () => {
+  const broken = await createTestDb();
+  await broken.close();
+  const reports: { error: unknown; where: Where }[] = [];
+  const failing = createApp({
+    db: broken.db,
+    webOrigins: ["http://localhost:3000"],
+    report: (error, where) => reports.push({ error, where }),
+  });
+  const res = await failing.request("/v1/2025-06/tiles/12/1205/1514.mvt");
+  assert.equal(res.status, 500);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.equal(reports.length, 1);
+  assert.ok(reports[0]?.error instanceof Error);
+  assert.deepEqual(reports[0]?.where, {
+    requestId: res.headers.get("X-Request-Id"),
+    method: "GET",
+    route: "/v1/:vintage/tiles/:z/:x/:y",
+  });
 });
