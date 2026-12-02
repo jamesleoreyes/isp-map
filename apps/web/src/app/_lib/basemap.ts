@@ -258,23 +258,12 @@ function addHouseNumbers(map: MapboxMap, colors: BasemapColors): void {
   );
 }
 
-/** The styles restyled already. A change of scheme brings a new one, as Mapbox drew it. */
-const restyled = new WeakSet<object>();
-
 /**
- * Restyles the map's style for the cells, once. Mapbox reports a style's
- * data first as it loads it, before drawing anything, so calling this on
- * each report means the map never shows Mapbox's own colors.
+ * The site's changes to Mapbox's style, in a scheme's colors: made once as
+ * the style loads, and again over Mapbox's own colors for each change of
+ * scheme (basemap-scheme.ts). Made again, they change only colors.
  */
-export function restyleBasemap(
-  map: MapboxMap,
-  readColors: () => BasemapColors,
-): void {
-  const style = map.style;
-  if (!style || restyled.has(style)) return;
-  // Marked first: the restyle's own changes report the style's data again.
-  restyled.add(style);
-  const colors = readColors();
+export function restyleBasemap(map: MapboxMap, colors: BasemapColors): void {
   restyleWater(map, colors);
   restyleRoads(map, colors);
   restyleBorders(map, colors);

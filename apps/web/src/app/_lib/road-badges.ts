@@ -28,9 +28,14 @@ export function addBadgeImage(
   context.lineWidth = line;
   context.strokeStyle = edge;
   context.stroke();
-  if (map.hasImage(id)) map.removeImage(id);
+  const image = context.getImageData(0, 0, width, height);
+  // In a new scheme's colors, at the same size, so no badge moves.
+  if (map.hasImage(id)) {
+    map.updateImage(id, image);
+    return;
+  }
   const corner = radius + line;
-  map.addImage(id, context.getImageData(0, 0, width, height), {
+  map.addImage(id, image, {
     pixelRatio: ratio,
     stretchX: [[corner, width - corner]],
     stretchY: [[corner, height - corner]],

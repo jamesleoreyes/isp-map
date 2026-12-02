@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { nextSettle } from "./map-idle";
 import { THEME_KEY } from "./theme-script";
 
 /** What a visitor picked: one scheme, or whatever the system asks for. */
@@ -93,15 +92,12 @@ export function chooseTheme(choice: ThemeChoice): void {
   refresh();
 }
 
-// The longest a change of scheme waits for the new basemap before it shows.
-const BASEMAP_WAIT_MS = 900;
-
 /**
  * Chooses a scheme with the change spreading out in a circle from `from`,
- * the switch, once the map has drawn its new basemap, so the map changes
- * with the rest rather than after it. A choice that leaves the scheme as
- * it is, a browser without view transitions, and reduced motion change it
- * at once.
+ * the switch, from the next frame. The map recolors in place in the same
+ * commit as the page (use-basemap-scheme.ts), so nothing waits for it. A
+ * choice that leaves the scheme as it is, a browser without view
+ * transitions, and reduced motion change it with no circle.
  */
 export function chooseThemeFrom(
   choice: ThemeChoice,
@@ -128,9 +124,8 @@ export function chooseThemeFrom(
   root.style.setProperty("--reveal-y", `${y}px`);
   root.style.setProperty("--reveal-r", `${reach}px`);
   root.classList.add("theme-reveal");
-  const change = document.startViewTransition(async () => {
+  const change = document.startViewTransition(() => {
     flushSync(() => chooseTheme(choice));
-    await nextSettle(BASEMAP_WAIT_MS);
   });
   void change.finished.finally(() => root.classList.remove("theme-reveal"));
 }
