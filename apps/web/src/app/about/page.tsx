@@ -5,9 +5,10 @@ import { BrandMark } from "../_components/brand-mark";
 import { BackToMap } from "../_components/map-links";
 
 export const metadata: Metadata = {
-  title: "About · ISP Map",
+  title: "About",
   description:
     "How the map works: what it shows, where its numbers come from, how fine it is, and what happens to what you type.",
+  alternates: { canonical: "/about" },
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
