@@ -19,8 +19,17 @@ const BASE = "https://broadbandmap.fcc.gov/api/public/map";
 /** Ten requests a minute, with a little to spare. */
 const SPACING_MS = 6_500;
 
-/** Tries in all for a request the FCC was too busy for, or that the network lost. */
+/**
+ * Tries in all for a request the FCC was too busy for, or whose answer the
+ * network lost or cut short, or that wasn't what was asked for.
+ */
 const ATTEMPTS = 5;
+
+/** What's made of an answer: its JSON, or the file saved from it. */
+type Read<T> = (response: Response) => Promise<T>;
+
+/** One try's answer, read, or why it's worth another. */
+type Try<T> = { ok: true; value: T } | { ok: false; error: Error };
 
 export type Credentials = { username: string; hashValue: string };
 
@@ -122,7 +131,38 @@ function refusal(status: number, what: string): Error {
   return new Error(`The FCC answered ${status} for ${what}.`);
 }
 
-/** Talks to the FCC's API at its pace, trying again when it's busy. */
+function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/**
+ * Sends a request once and reads its answer. A refusal stops everything at
+ * once; a busy FCC, or an answer lost, cut short or not what was asked
+ * for, is worth another try.
+ */
+async function once<T>(
+  send: () => Promise<Response>,
+  what: string,
+  read: Read<T>,
+): Promise<Try<T>> {
+  const response = await send().catch(() => null);
+  if (!response?.ok) {
+    await response?.body?.cancel();
+    const status = response?.status ?? 0;
+    if (response && !isTransient(status)) throw refusal(status, what);
+    return { ok: false, error: refusal(status, what) };
+  }
+  try {
+    return { ok: true, value: await read(response) };
+  } catch (error) {
+    return { ok: false, error: asError(error) };
+  }
+}
+
+/**
+ * Talks to the FCC's API at its pace, trying again when it's busy or an
+ * answer doesn't arrive whole.
+ */
 export function createFcc(
   credentials: Credentials,
   options: FccOptions = {},
@@ -138,26 +178,25 @@ export function createFcc(
   };
   let next = 0;
 
-  /** Waits for its turn, then asks, as often as it takes. */
-  async function ask(url: string, what: string): Promise<Response> {
+  /** Waits for its turn, then asks and reads the answer, as often as it takes. */
+  async function ask<T>(url: string, what: string, read: Read<T>): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       const wait = next - now();
       if (wait > 0) await sleep(wait);
       next = now() + SPACING_MS;
-      const response = await request(url, { headers }).catch(() => null);
-      if (response?.ok) return response;
-      const status = response?.status ?? 0;
-      if (attempt >= ATTEMPTS || (response && !isTransient(status))) {
-        await response?.body?.cancel();
-        throw refusal(status, what);
-      }
-      await response?.body?.cancel();
+      const tried = await once(() => request(url, { headers }), what, read);
+      if (tried.ok) return tried.value;
+      if (attempt >= ATTEMPTS) throw tried.error;
       await sleep(attempt * 15_000);
     }
   }
 
   async function data(url: string, what: string): Promise<unknown> {
-    const body = (await (await ask(url, what)).json()) as { data?: unknown };
+    const body = await ask(
+      url,
+      what,
+      (response) => response.json() as Promise<{ data?: unknown }>,
+    );
     return body.data;
   }
 
@@ -176,8 +215,8 @@ export function createFcc(
     },
     async download(file, dir) {
       const url = `${BASE}/downloads/downloadFile/availability/${file.id}`;
-      const response = await ask(url, file.name);
-      return saveZip(response, path.join(dir, file.name));
+      const to = path.join(dir, file.name);
+      return ask(url, file.name, (response) => saveZip(response, to));
     },
   };
 }

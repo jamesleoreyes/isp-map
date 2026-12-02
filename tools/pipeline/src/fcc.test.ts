@@ -143,7 +143,11 @@ test("requests wait their turn and ask again when the FCC is busy", async () => 
 });
 
 test("a refused account stops at once, without its credentials", async () => {
-  const fetch = async () => new Response("no", { status: 401 });
+  let asked = 0;
+  const fetch = async () => {
+    asked += 1;
+    return new Response("no", { status: 401 });
+  };
   const fcc = createFcc(credentials, {
     ...fakeTime(),
     fetch: fetch as typeof globalThis.fetch,
@@ -153,42 +157,97 @@ test("a refused account stops at once, without its credentials", async () => {
     assert.doesNotMatch(error.message, /token/);
     return true;
   });
+  // A download is never written when the account is refused.
+  const nowhere = path.join(os.tmpdir(), "fcc-never-written");
+  await assert.rejects(
+    fcc.download(riFile(0, "Cable"), nowhere),
+    /refused the account/,
+  );
+  assert.equal(asked, 2);
 });
+
+/** One of Rhode Island's files, by its id and technology. */
+function riFile(id: number, technology: string) {
+  return {
+    id,
+    name: `bdc_44_${technology}_fixed_broadband_D25_03feb2026.zip`,
+    fips: "44",
+  };
+}
+
+/** The file id a download asks for, from the end of its address. */
+function idOf(url: string | URL | Request): number {
+  return Number(String(url).split("/").pop());
+}
 
 test("a download is kept only when it's a whole zip", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "fcc-"));
   try {
     const zip = zipOf("bdc_44_cable.csv", "location_id,provider_id\n1,2\n");
     const commented = zipOf("bdc_44_fiber.csv", "location_id\n3\n", "FCC");
+    // Each file's id picks its answer, the same on every try.
     const bodies = [
       zip,
       commented,
       zip.subarray(0, zip.length - 10),
       Buffer.from("<html>busy</html>"),
     ];
-    const fetch = async () => new Response(bodies.shift() ?? null);
+    const asked: number[] = [];
+    const fetch = async (url: string | URL | Request) => {
+      asked.push(idOf(url));
+      return new Response(bodies[idOf(url)]);
+    };
     const fcc = createFcc(credentials, {
       ...fakeTime(),
       fetch: fetch as typeof globalThis.fetch,
     });
-    const file = (technology: string) => ({
-      id: 1,
-      name: `bdc_44_${technology}_fixed_broadband_D25_03feb2026.zip`,
-      fips: "44",
-    });
-    const saved = await fcc.download(file("Cable"), dir);
-    assert.deepEqual(await readFile(saved), zip);
-    await fcc.download(file("FibertothePremises"), dir);
-    for (const cutShortOrNot of ["Copper", "LicensedFixedWireless"]) {
-      await assert.rejects(
-        fcc.download(file(cutShortOrNot), dir),
-        /isn't a whole zip/,
-      );
+    const cable = riFile(0, "Cable");
+    const fiber = riFile(1, "FibertothePremises");
+    assert.deepEqual(await readFile(await fcc.download(cable, dir)), zip);
+    await fcc.download(fiber, dir);
+    for (const bad of [
+      riFile(2, "Copper"),
+      riFile(3, "LicensedFixedWireless"),
+    ]) {
+      await assert.rejects(fcc.download(bad, dir), /isn't a whole zip/);
     }
-    assert.deepEqual((await readdir(dir)).sort(), [
-      file("Cable").name,
-      file("FibertothePremises").name,
-    ]);
+    // A file cut short, or not a zip at all, is asked for five times.
+    assert.deepEqual(asked, [0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
+    assert.deepEqual((await readdir(dir)).sort(), [cable.name, fiber.name]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a download cut off partway is asked for again", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "fcc-"));
+  try {
+    const zip = zipOf("bdc_44_cable.csv", "location_id\n1\n");
+    let asked = 0;
+    const fetch = async () => {
+      asked += 1;
+      if (asked > 1) return new Response(zip);
+      // The first answer's body breaks off after its first bytes.
+      let pulls = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) controller.enqueue(zip.subarray(0, 20));
+          else controller.error(new TypeError("terminated"));
+        },
+      });
+      return new Response(body);
+    };
+    const time = fakeTime();
+    const fcc = createFcc(credentials, {
+      ...time,
+      fetch: fetch as typeof globalThis.fetch,
+    });
+    const cable = riFile(0, "Cable");
+    assert.deepEqual(await readFile(await fcc.download(cable, dir)), zip);
+    assert.equal(asked, 2);
+    assert.deepEqual(time.waits, [15_000]);
+    assert.deepEqual(await readdir(dir), [cable.name]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
