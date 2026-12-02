@@ -2,75 +2,39 @@ import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
 import { Button } from "@isp-map/ui/components/button";
 import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
+import type { Focus } from "../_lib/focus";
+import type { InView } from "../_lib/in-view";
 import type { Coloring } from "../_lib/map-colors";
-import { tierWord } from "../_lib/offers";
+import { shortPercent, tierWord } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useMaxPrice } from "../_lib/use-max-price";
+import { ShareScale, SpeedScale } from "./legend-scales";
 import { AboutLink } from "./map-links";
 
 const COUNT = new Intl.NumberFormat("en-US");
-const TIERS = [1, 2, 3, 4, 5, 6];
-// One plain class for each tier, so Tailwind finds every one.
-const TIER_COLOR = [
-  "bg-(--map-tier-1)",
-  "bg-(--map-tier-2)",
-  "bg-(--map-tier-3)",
-  "bg-(--map-tier-4)",
-  "bg-(--map-tier-5)",
-  "bg-(--map-tier-6)",
-];
+const COMPACT = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
-function Swatch({ color, label }: { color: string; label: string }) {
+/**
+ * How the view does as a whole: the share of its homes that can get the
+ * filter, out of how many, read from the hexagons drawn in it each time the
+ * map settles.
+ */
+function ViewHeadline({ inView, phrase }: { inView: InView; phrase: string }) {
+  if (inView.homes === 0) return null;
   return (
-    <div className="flex flex-col items-center gap-1">
-      <span className={`h-2.5 w-5 rounded-sm ${color}`} />
-      <span className="whitespace-nowrap text-muted-foreground text-xs">
-        {label}
+    <p className="text-sm tabular-nums leading-snug">
+      <span className="font-semibold">
+        {shortPercent(inView.matched, inView.homes)}
+      </span>{" "}
+      <span className="text-muted-foreground">
+        of the {COMPACT.format(inView.homes)} homes in view {phrase}
       </span>
-    </div>
+    </p>
   );
 }
-
-/** The share ramp: none, then a few homes to all of them. */
-function ShareScale() {
-  return (
-    <div className="flex items-end gap-3">
-      <Swatch color="bg-(--map-none)" label="None" />
-      <div className="flex flex-1 flex-col gap-1">
-        <span className="h-2.5 rounded-sm bg-linear-to-r from-(--map-ramp-1) via-(--map-ramp-3) to-(--map-ramp-5)" />
-        <div className="flex justify-between text-muted-foreground text-xs">
-          <span>Few</span>
-          <span>Half</span>
-          <span>All homes</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The speed steps: grey under the filter's download, then each tier from it up. */
-function SpeedScale({ minDown }: { minDown: number }) {
-  const from = Math.max(1, minDown);
-  const under = from > 1 ? `Under ${tierLabel(DOWN_THRESHOLDS, from)}` : "None";
-  return (
-    <div className="flex items-end gap-3">
-      <Swatch color="bg-(--map-none)" label={under} />
-      <div className="flex flex-1 gap-0.5">
-        {TIERS.filter((tier) => tier >= from).map((tier) => (
-          <div key={tier} className="flex flex-1 flex-col items-center gap-1">
-            <span
-              className={`h-2.5 w-full rounded-sm ${TIER_COLOR[tier - 1]}`}
-            />
-            <span className="whitespace-nowrap text-muted-foreground text-xs">
-              {tier === 1 ? "<25" : tierLabel(DOWN_THRESHOLDS, tier)}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** What the legend says of the cell under the pointer, in the map's own terms. */
 function hoveredText(cell: HoveredCell, coloring: Coloring): string {
   const homes = `${COUNT.format(cell.homes)} homes`;
@@ -128,7 +92,7 @@ function HoverLine({
  * Said in place of the scale when not one home in view matches: why the
  * map is all grey, and the way back to a map that isn't.
  */
-function NoMatches({ onReset }: { onReset: () => void }) {
+function NoMatches({ onReset }: { onReset?: () => void }) {
   return (
     <div role="status" className="flex gap-2.5 rounded-lg bg-muted p-3">
       <FunnelXIcon
@@ -143,31 +107,48 @@ function NoMatches({ onReset }: { onReset: () => void }) {
             providers.
           </p>
         </div>
-        <Button size="xs" variant="outline" onClick={onReset}>
-          Reset filters
-        </Button>
+        {onReset && (
+          <Button size="xs" variant="outline" onClick={onReset}>
+            Reset filters
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
-/** The legend: the filter as a sentence, the scale, the cell under the pointer, and where the data is from. */
+/**
+ * The legend: the filter as a sentence, how the view does as a whole, the
+ * scale, the cell under the pointer, and where the data is from. Pointing
+ * at the scale picks out its hexagons on the map.
+ */
 export function Legend({
   title,
+  phrase,
   coloring,
   asOf,
   hovered,
-  noMatches = false,
+  inView,
+  focus,
+  onFocus,
+  onShortcuts,
   onReset,
   streetZoom = false,
 }: {
   title: string;
+  /** What a home in view can get, after "of the homes in view": "can get 100/20+". */
+  phrase: string;
   coloring: Coloring;
   asOf?: string;
   hovered: HoveredCell | null;
-  /** Whether not one home in view matches, so the map is all grey. */
-  noMatches?: boolean;
-  /** Puts the filter back as the site first shows it. */
+  /** What's in view: when not one home there matches, the map is all grey. */
+  inView: InView;
+  /** The part of the scale the map picks out, and how to change it. */
+  focus: Focus | null;
+  onFocus?: (focus: Focus | null) => void;
+  /** Opens the list of keyboard shortcuts, which a mouse and keyboard can use. */
+  onShortcuts?: () => void;
+  /** Puts the filter back as the site first shows it, while there's something to put back. */
   onReset?: () => void;
   /** Whether the map is close enough to show house numbers, which a click picks. */
   streetZoom?: boolean;
@@ -177,14 +158,24 @@ export function Legend({
     <div className="flex flex-col gap-2.5">
       {/* A narrow screen's filter button already says it. */}
       <p className="font-medium text-sm leading-snug max-lg:hidden">{title}</p>
-      {noMatches && onReset ? (
+      {inView.matches === "none" ? (
         <NoMatches onReset={onReset} />
       ) : (
         <>
+          <ViewHeadline inView={inView} phrase={phrase} />
           {coloring.by === "best" ? (
-            <SpeedScale minDown={coloring.minDown} />
+            <SpeedScale
+              minDown={coloring.minDown}
+              best={hovered?.best ?? null}
+              focus={focus}
+              onFocus={onFocus}
+            />
           ) : (
-            <ShareScale />
+            <ShareScale
+              share={hovered?.share ?? null}
+              focus={focus}
+              onFocus={onFocus}
+            />
           )}
           <HoverLine
             hovered={hovered}
@@ -203,6 +194,18 @@ export function Legend({
       <p className="text-muted-foreground text-xs">
         {asOf ? `FCC data as of ${asOfDate(asOf)}` : "FCC data"} · reported by
         providers · <AboutLink />
+        {onShortcuts && (
+          <span className="hidden pointer-fine:inline">
+            {" · "}
+            <button
+              type="button"
+              onClick={onShortcuts}
+              className="underline underline-offset-2 hover:text-foreground"
+            >
+              Shortcuts
+            </button>
+          </span>
+        )}
       </p>
     </div>
   );

@@ -6,7 +6,7 @@ import { Spinner } from "@isp-map/ui/components/spinner";
 import dynamic from "next/dynamic";
 import type { ComponentProps, ReactNode } from "react";
 import { tileUrl } from "../_lib/api";
-import { describeBest, describeFilter } from "../_lib/describe";
+import { describeBest, describeFilter, panelPhrase } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { type App, selectedBoundary, useMapApp } from "../_lib/use-map-app";
@@ -50,7 +50,7 @@ function LegendCard({
   filter,
   ispNames,
   ...props
-}: Omit<ComponentProps<typeof Legend>, "title"> & {
+}: Omit<ComponentProps<typeof Legend>, "title" | "phrase"> & {
   filter: Filter;
   ispNames: readonly string[];
 }) {
@@ -60,7 +60,7 @@ function LegendCard({
       : describeFilter(filter, ispNames);
   return (
     <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
-      <Legend title={title} {...props} />
+      <Legend title={title} phrase={panelPhrase(filter, ispNames)} {...props} />
     </MapCard>
   );
 }
@@ -115,7 +115,8 @@ function MapView({ app }: { app: App }) {
           you={app.findMe.you}
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
-          onMatches={app.setMatches}
+          onInView={app.setInView}
+          focus={app.focus}
         />
       )}
       {!vintage && app.meta.failureCount > 0 && (
@@ -160,8 +161,11 @@ export function MapApp() {
         asOf={vintage?.asOf}
         hovered={app.hovered}
         streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
-        noMatches={app.matches === "none"}
-        onReset={app.reset.onReset}
+        inView={app.inView}
+        focus={app.focus}
+        onFocus={app.setFocus}
+        onShortcuts={() => app.keys.setHelpOpen(true)}
+        onReset={app.reset.changed ? app.reset.onReset : undefined}
       />
       {vintage && (
         <SelectionPanel

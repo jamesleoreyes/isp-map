@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useCallback, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery } from "./api";
+import { type Focus, sameFocus } from "./focus";
 import type { Suggestion } from "./geocode";
+import { type InView, NOTHING_IN_VIEW } from "./in-view";
 import type { Coloring } from "./map-colors";
 import type { HoveredCell } from "./use-cell-hover";
 import { useColorBy } from "./use-color-by";
@@ -13,7 +15,6 @@ import { useDoubleZoom } from "./use-double-zoom";
 import { useFilter } from "./use-filter";
 import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
-import type { Matches } from "./use-matches-in-view";
 import { useMediaQuery, WIDE } from "./use-media-query";
 import { usePageKeys } from "./use-page-keys";
 import { usePickHome } from "./use-pick-home";
@@ -65,12 +66,28 @@ export function selectedBoundary(picked: ReturnType<typeof useSelection>) {
     : null;
 }
 
+/**
+ * What the map reads out as it's used: the cell under the pointer, what's
+ * in view, and the part of the legend's scale the map picks out, where a
+ * move within the same part changes nothing.
+ */
+function useReadout() {
+  const [hovered, setHovered] = useState<HoveredCell | null>(null);
+  const [inView, setInView] = useState<InView>(NOTHING_IN_VIEW);
+  const [focus, pickFocus] = useState<Focus | null>(null);
+  const setFocus = useCallback(
+    (next: Focus | null) =>
+      pickFocus((current) => (sameFocus(current, next) ? current : next)),
+    [],
+  );
+  return { hovered, setHovered, inView, setInView, focus, setFocus };
+}
+
 /** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
 export function useMapApp() {
   const [filter, setFilter] = useFilter();
   const [colorBy, setColorBy] = useColorBy();
-  const [hovered, setHovered] = useState<HoveredCell | null>(null);
-  const [matches, setMatches] = useState<Matches>("unknown");
+  const readout = useReadout();
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
@@ -98,10 +115,7 @@ export function useMapApp() {
     colorBy,
     setColorBy,
     coloring,
-    hovered,
-    setHovered,
-    matches,
-    setMatches,
+    ...readout,
     findMe,
     keys,
     mapRef,

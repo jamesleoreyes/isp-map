@@ -50,6 +50,7 @@ export function copyIds(copy: Copy) {
     outline: `coverage-${copy}-outline`,
     flash: `coverage-${copy}-flash`,
     flashOutline: `coverage-${copy}-flash-outline`,
+    focus: `coverage-${copy}-focus`,
   };
 }
 

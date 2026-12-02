@@ -9,7 +9,9 @@ import MapGL, {
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
 import { copyIds } from "../_lib/coverage-buffer";
+import type { Focus } from "../_lib/focus";
 import type { Home } from "../_lib/homes";
+import type { InView } from "../_lib/in-view";
 import {
   type Coloring,
   type MapColors,
@@ -23,7 +25,7 @@ import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
 import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
-import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
+import { useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import {
@@ -130,8 +132,10 @@ type CoverageMapProps = {
   onMoveEnd?: (byHand: boolean) => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
-  /** Whenever the map settles: whether any home in view matches the filter. */
-  onMatches?: (matches: Matches) => void;
+  /** Whenever the map settles: what's in view, and whether any of it matches the filter. */
+  onInView?: (view: InView) => void;
+  /** The part of the legend's scale to pick out, dimming every cell outside it. */
+  focus: Focus | null;
   /** A click on a house number, at street zoom. */
   onHomeClick: (home: Home) => void;
   /** A double click or tap, which zooms in: see use-map-click.ts. */
@@ -151,7 +155,8 @@ export function CoverageMap({
   initial,
   onMoveEnd,
   mapStyle,
-  onMatches,
+  onInView,
+  focus,
   onHomeClick,
   onDoubleClick,
 }: CoverageMapProps) {
@@ -165,7 +170,7 @@ export function CoverageMap({
     onHomeClick,
     onDoubleClick,
   });
-  useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
+  useMatchesInView(mapRef, front.fill, colors !== null, onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
@@ -187,7 +192,12 @@ export function CoverageMap({
       {...pointer.handlers}
     >
       {colors && (
-        <CoverageLayers buffer={buffer} colors={colors} beforeIds={beforeIds} />
+        <CoverageLayers
+          buffer={buffer}
+          colors={colors}
+          beforeIds={beforeIds}
+          focus={focus}
+        />
       )}
       {colors && selectedCell && (
         <SelectedCell
