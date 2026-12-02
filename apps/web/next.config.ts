@@ -9,6 +9,16 @@ try {
   // No .env: the variables come from the environment, as on Vercel.
 }
 
+// Once a browser has had the site over HTTPS, it asks for nothing else for
+// two years. Vercel serves every address it hosts over HTTPS, the custom
+// one included. Other subdomains and the preload list are left to decide
+// for themselves. Never from the dev server: on localhost it would hold
+// every other local server to HTTPS too.
+const HSTS =
+  process.env.NODE_ENV === "production"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=63072000" }]
+    : [];
+
 const nextConfig: NextConfig = {
   // A phone on the same Wi-Fi reaches the dev server by the computer's
   // Bonjour name, which ends in .local; Next serves its dev files to
@@ -32,6 +42,7 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          ...HSTS,
         ],
       },
     ];
