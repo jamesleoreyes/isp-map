@@ -22,11 +22,13 @@ import { mapSettled } from "../_lib/map-idle";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { useArrivalFlash } from "../_lib/use-arrival-flash";
 import type { HoveredCell } from "../_lib/use-cell-hover";
+import type { Compared } from "../_lib/use-compared";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
 import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
 import { useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
+import { CompareMarks } from "./compare-marks";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import {
   HoveredHome,
@@ -126,6 +128,11 @@ type CoverageMapProps = {
   marker: { lng: number; lat: number } | null;
   /** Where the visitor is, once they've asked the map to find them. */
   you: { lng: number; lat: number } | null;
+  /**
+   * The places compared, which the map letters as the panel does, and the
+   * one being looked at, which it picks out.
+   */
+  compared: { marks: readonly Compared[]; lit: string | null };
   /** Where the map opens. */
   initial: { lat: number; lng: number; zoom: number };
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
@@ -152,6 +159,7 @@ export function CoverageMap({
   selectedCell,
   marker,
   you,
+  compared,
   initial,
   onMoveEnd,
   mapStyle,
@@ -208,6 +216,13 @@ export function CoverageMap({
         />
       )}
       {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
+      {colors && compared.marks.length > 0 && (
+        <CompareMarks
+          {...compared}
+          color={colors.hover}
+          beforeId={beforeIds.line}
+        />
+      )}
       {you && (
         <YouMarker key={`${you.lng},${you.lat}`} lng={you.lng} lat={you.lat} />
       )}

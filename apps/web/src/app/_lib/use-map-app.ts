@@ -2,24 +2,35 @@
 
 import type { Filter } from "@isp-map/core";
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useCallback, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery } from "./api";
+import { panelCover } from "./camera";
+import { type Compare, useCompare } from "./compare";
 import { type Focus, sameFocus } from "./focus";
 import type { Suggestion } from "./geocode";
 import { type InView, NOTHING_IN_VIEW } from "./in-view";
 import type { Coloring } from "./map-colors";
+import { pinOf } from "./pins";
+import { asDrawn, reveal, revealWhole } from "./reveal";
 import type { HoveredCell } from "./use-cell-hover";
 import { useColorBy } from "./use-color-by";
+import { type Compared, useCompared } from "./use-compared";
 import { useDoubleZoom } from "./use-double-zoom";
 import { useFilter } from "./use-filter";
 import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
-import { useMediaQuery, WIDE } from "./use-media-query";
+import { ROOMY, useMediaQuery, WIDE } from "./use-media-query";
 import { usePageKeys } from "./use-page-keys";
 import { usePickHome } from "./use-pick-home";
 import { useResetFilters } from "./use-reset-filters";
-import { useSelection } from "./use-selection";
+import { type Comparing, useSelection } from "./use-selection";
 
 /** The live release, its ISPs, and the names of those the filter picks. */
 function useRelease(filter: Filter) {
@@ -67,6 +78,27 @@ export function selectedBoundary(picked: ReturnType<typeof useSelection>) {
 }
 
 /**
+ * What's picked, as the map marks it: a hexagon's outline, or an address's
+ * marker. While places are compared, one among them goes by its letter
+ * instead, so the only place outlined so is one waiting to be swapped in.
+ */
+export function pickedMarks(
+  picked: ReturnType<typeof useSelection>,
+  compare: Compare,
+) {
+  const { selection } = picked;
+  const lettered =
+    compare.active &&
+    selection !== null &&
+    compare.pins.some((pin) => pin.key === pinOf(selection).key);
+  if (lettered) return { cell: null, marker: null };
+  return {
+    cell: selectedBoundary(picked),
+    marker: selection?.kind === "place" ? selection.place : null,
+  };
+}
+
+/**
  * What the map reads out as it's used: the cell under the pointer, what's
  * in view, and the part of the legend's scale the map picks out, where a
  * move within the same part changes nothing.
@@ -83,6 +115,103 @@ function useReadout() {
   return { hovered, setHovered, inView, setInView, focus, setFocus };
 }
 
+// How long the panel takes to widen as comparing starts, and a little more.
+const WIDEN_MS = 250;
+
+/**
+ * Comparing widens the panel, which can come over the place it starts
+ * from; once it has, that place is moved out from under it, so its letter
+ * shows on the map. Side by side, the panel grows as places join, so the
+ * place goes clear of all it may grow to, below it.
+ */
+function useStartInView(
+  mapRef: RefObject<MapRef | null>,
+  wide: boolean,
+  comparing: Comparing,
+  first: Compared | undefined,
+) {
+  const point = useRef(first?.point ?? null);
+  useEffect(() => {
+    point.current = first?.point ?? null;
+  });
+  useEffect(() => {
+    if (!comparing || !wide) return;
+    const timer = setTimeout(() => {
+      const map = mapRef.current;
+      if (!map || !point.current) return;
+      const cover = asDrawn(
+        map,
+        panelCover(map, wide),
+        comparing === "columns",
+      );
+      reveal(map, point.current, cover);
+    }, WIDEN_MS);
+    return () => clearTimeout(timer);
+  }, [comparing, wide, mapRef]);
+}
+
+/**
+ * What's picked, and the places compared, only ever in memory: while
+ * places are compared, a pick joins them, or once they're full, waits to
+ * be swapped in, and the map holds still for it.
+ */
+function usePicks(
+  mapRef: RefObject<MapRef | null>,
+  vintage: string | undefined,
+  filter: Filter,
+  wide: boolean,
+) {
+  const comparing = useState(false);
+  const roomy = useMediaQuery(ROOMY);
+  const layout: Comparing = comparing[0]
+    ? wide && roomy
+      ? "columns"
+      : "tabs"
+    : null;
+  const picked = useSelection(mapRef, vintage, filter, wide, layout);
+  const compare = useCompare(picked.selection, comparing);
+  const { compared, waiting } = useCompared(
+    compare.pins,
+    compare.waiting,
+    vintage ?? "",
+    filter,
+  );
+  useStartInView(mapRef, wide, layout, compared[0]);
+  const show = useShowCompared(mapRef, wide, layout, compared);
+  return { picked, compare, compared, waiting, show };
+}
+
+/**
+ * Brings a place compared wholly into view, clear of the cards, if any of
+ * it is hidden or off the screen: as its tab opens, so the place picked
+ * out on the map is in sight.
+ */
+function useShowCompared(
+  mapRef: RefObject<MapRef | null>,
+  wide: boolean,
+  comparing: Comparing,
+  compared: readonly Compared[],
+) {
+  const places = useRef(compared);
+  useEffect(() => {
+    places.current = compared;
+  });
+  return useCallback(
+    (key: string) => {
+      const map = mapRef.current;
+      const place = places.current.find((c) => c.pin.key === key);
+      if (!map || !place?.point) return;
+      const cover = panelCover(map, wide);
+      revealWhole(
+        map,
+        { point: place.point, boundary: place.boundary },
+        asDrawn(map, cover, comparing === "columns"),
+      );
+    },
+    [mapRef, wide, comparing],
+  );
+}
+
 /** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
 export function useMapApp() {
   const [filter, setFilter] = useFilter();
@@ -91,7 +220,12 @@ export function useMapApp() {
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
-  const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
+  const { picked, compare, compared, waiting, show } = usePicks(
+    mapRef,
+    release.vintage?.id,
+    filter,
+    wide,
+  );
   // Where the visitor is, only ever in memory: it moves and marks the map.
   const findMe = useFindMe(mapRef, wide, picked.selection !== null);
   const keys = usePageKeys({
@@ -118,6 +252,10 @@ export function useMapApp() {
     ...readout,
     findMe,
     keys,
+    compare,
+    compared,
+    waiting,
+    showCompared: show,
     mapRef,
     picked,
     pickHome,

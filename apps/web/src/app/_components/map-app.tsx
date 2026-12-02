@@ -9,7 +9,8 @@ import { tileUrl } from "../_lib/api";
 import { describeBest, describeFilter, panelPhrase } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
 import { MAPBOX_TOKEN } from "../_lib/settings";
-import { type App, selectedBoundary, useMapApp } from "../_lib/use-map-app";
+import type { Compared } from "../_lib/use-compared";
+import { type App, pickedMarks, useMapApp } from "../_lib/use-map-app";
 import { useMapBusy } from "../_lib/use-map-busy";
 import { Legend } from "./legend";
 import { LoadingLine } from "./loading-line";
@@ -18,6 +19,9 @@ import { MapToolbar } from "./map-toolbar";
 import { SearchCard } from "./search-card";
 import { SelectionPanel } from "./selection-panel";
 import { ShortcutsDialog } from "./shortcuts-dialog";
+
+// No places compared: the same each time, so the map's marks keep still.
+const NOT_COMPARING = { marks: [] as readonly Compared[], lit: null };
 
 // Mapbox draws with WebGL, which only a browser has.
 const CoverageMap = dynamic(
@@ -96,6 +100,7 @@ function Unreachable({ onRetry }: { onRetry: () => void }) {
 function MapView({ app }: { app: App }) {
   const { vintage, picked } = app;
   const busy = useMapBusy(app.mapRef, app.view !== null);
+  const marks = pickedMarks(picked, app.compare);
   return (
     <>
       <LoadingLine busy={busy} />
@@ -108,11 +113,14 @@ function MapView({ app }: { app: App }) {
           onCellClick={picked.pickCell}
           onHomeClick={app.pickHome}
           onDoubleClick={app.zoomIn}
-          selectedCell={selectedBoundary(picked)}
-          marker={
-            picked.selection?.kind === "place" ? picked.selection.place : null
-          }
+          selectedCell={marks.cell}
+          marker={marks.marker}
           you={app.findMe.you}
+          compared={
+            app.compare.active
+              ? { marks: app.compared, lit: app.compare.lit }
+              : NOT_COMPARING
+          }
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
           onInView={app.setInView}
@@ -123,6 +131,27 @@ function MapView({ app }: { app: App }) {
         <Unreachable onRetry={() => void app.meta.refetch()} />
       )}
     </>
+  );
+}
+
+/** The panel for what's picked, or for the places compared, once the live release is known. */
+function Panel({ app }: { app: App }) {
+  const { vintage, filter, ispNames } = app;
+  if (!vintage) return null;
+  return (
+    <SelectionPanel
+      vintage={vintage.id}
+      asOf={vintage.asOf}
+      filter={filter}
+      ispNames={ispNames}
+      picked={app.picked}
+      comparison={{
+        compare: app.compare,
+        compared: app.compared,
+        waiting: app.waiting,
+        show: app.showCompared,
+      }}
+    />
   );
 }
 
@@ -167,15 +196,7 @@ export function MapApp() {
         onShortcuts={() => app.keys.setHelpOpen(true)}
         onReset={app.reset.changed ? app.reset.onReset : undefined}
       />
-      {vintage && (
-        <SelectionPanel
-          vintage={vintage.id}
-          asOf={vintage.asOf}
-          filter={filter}
-          ispNames={ispNames}
-          picked={app.picked}
-        />
-      )}
+      <Panel app={app} />
       <ShortcutsDialog
         open={app.keys.helpOpen}
         onOpenChange={app.keys.setHelpOpen}

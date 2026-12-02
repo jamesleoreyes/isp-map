@@ -6,6 +6,13 @@ import { useCallback, useSyncExternalStore } from "react";
 export const WIDE = "(min-width: 64rem)";
 
 /**
+ * Wide enough to set places compared side by side, each in a panel as wide
+ * as it is on its own, between the filters and the screen's edge: two of
+ * them, and the slot for a third.
+ */
+export const ROOMY = "(min-width: 90rem)";
+
+/**
  * Whether a media query matches, kept current as it changes. The server and
  * the first render in the browser say no, so the page they draw agrees.
  */
