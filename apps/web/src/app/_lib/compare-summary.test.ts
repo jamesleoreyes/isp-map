@@ -131,6 +131,34 @@ describe("placeSummary", () => {
       meets: false,
     });
   });
+
+  it("says No for an address on no block with homes where no home there gets the filter's download and upload together", () => {
+    const split: LookupAnswer = {
+      place: { kind: "cell", homes: 30, block: null, h3: "88", state: "NC" },
+      offers: [],
+      nearby: [
+        {
+          isp: isp(3, "Wisp"),
+          homes: 30,
+          offers: [
+            {
+              group: "fixedWireless",
+              lowLatency: true,
+              down: 3,
+              up: 3,
+              homes: 30,
+              fastest: { down: 3, up: 2, homes: 10 },
+              slower: [{ down: 2, up: 3, homes: 20 }],
+            },
+          ],
+        },
+      ],
+      satellite: [],
+    };
+    const summary = placeSummary(split, { ...DEFAULT_FILTER });
+    assert.deepEqual(summary.reach, { by: "address", meets: false });
+    assert.equal(summaryWords(summary), "No · 100+");
+  });
 });
 
 describe("cellSummary", () => {

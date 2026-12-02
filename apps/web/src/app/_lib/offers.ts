@@ -6,14 +6,13 @@ import {
   filterMinUp,
   formatSpeedPair,
   matchesProfile,
-  packProfile,
   profileFromOffers,
-  SLOTS,
   type Tiers,
   tierFloor,
   UP_THRESHOLDS,
 } from "@isp-map/core";
 import type { CellIsp } from "@isp-map/validation";
+import { coverageOf } from "./coverage.ts";
 
 type Speeds = {
   tech: number;
@@ -55,27 +54,26 @@ export function anySpeed(filter: Filter): Filter {
 
 /**
  * Whether a provider in a cell meets the filter. A cell's own answer counts
- * its matching homes. A lookup's nearby providers have only their best
- * tiers, which can come from different homes, so those are read loosely.
+ * its matching homes. A lookup's nearby providers are read by the tiers
+ * their homes reach.
  */
 export function cellIspMeets(isp: CellIsp, filter: Filter): boolean {
   if (isp.matched !== undefined) return isp.matched > 0;
   return cellIspTiersMeet(isp, filter);
 }
 
-/** Whether a provider's best tiers in a cell meet the filter, read loosely. */
+/**
+ * Whether some of a provider's homes in a cell meet the filter, as its
+ * coverage lines count them: by the download and upload each home reaches
+ * together, never one home's download with another's upload. An answer
+ * from before the API counted them has only the best of each, read as if
+ * every home reached both. The providers the filter names aren't asked.
+ */
 export function cellIspTiersMeet(isp: CellIsp, filter: Filter): boolean {
-  const tiers: Tiers[] = SLOTS.map(() => ({ down: 0, up: 0 }));
-  for (const offer of isp.offers) {
-    const slot = SLOTS.findIndex(
-      (s) => s.group === offer.group && s.highLatency !== offer.lowLatency,
-    );
-    const t = tiers[slot];
-    if (!t) continue;
-    t.down = Math.max(t.down, offer.down);
-    t.up = Math.max(t.up, offer.up);
-  }
-  return meets(packProfile(tiers), filter);
+  const anyProvider = { ...filter, isps: [] };
+  return isp.offers.some(
+    (offer) => coverageOf(offer, anyProvider, isp.isp.slug).match > 0,
+  );
 }
 
 /**

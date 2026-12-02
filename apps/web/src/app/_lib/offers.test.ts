@@ -59,7 +59,35 @@ test("an offer meets the filter as a home on the map would", () => {
   );
 });
 
-test("a nearby provider meets the filter by its best tiers", () => {
+test("a nearby provider meets the filter only where one home gets both its download and upload", () => {
+  // Its best download, 100+, is at homes with under 20 up, and its best
+  // upload, 20+, at homes with under 100 down.
+  const isp = {
+    isp: { id: 1, slug: "a", name: "A" },
+    homes: 30,
+    offers: [
+      {
+        group: "fixedWireless" as const,
+        lowLatency: true,
+        down: 3,
+        up: 3,
+        homes: 30,
+        fastest: { down: 3, up: 2, homes: 10 },
+        slower: [{ down: 2, up: 3, homes: 20 }],
+      },
+    ],
+  };
+  assert.equal(cellIspMeets(isp, filter({})), false, "no home gets 100/20");
+  assert.equal(cellIspMeets(isp, filter({ up: 2 })), true, "100/3");
+  assert.equal(cellIspMeets(isp, filter({ down: 2 })), true, "25/20");
+  assert.equal(
+    cellIspMeets(isp, filter({ up: 2, isps: ["b"] })),
+    true,
+    "the providers the filter names aren't asked",
+  );
+});
+
+test("a nearby provider in an older answer meets the filter by its best tiers", () => {
   const isp = {
     isp: { id: 1, slug: "a", name: "A" },
     homes: 4,
