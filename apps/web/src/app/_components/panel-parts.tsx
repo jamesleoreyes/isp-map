@@ -10,10 +10,12 @@ import { Spinner } from "@isp-map/ui/components/spinner";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { asOfDate } from "../_lib/describe";
+import { FadingScroll } from "./fading-scroll";
 
 /**
  * A panel's frame: its heading, a close button, and what it shows, which
- * scrolls. While it loads something new, a small spinner sits by the title.
+ * scrolls, fading at an edge with more beyond it. While it loads something
+ * new, a small spinner sits by the title.
  */
 export function PanelShell({
   title,
@@ -58,10 +60,9 @@ export function PanelShell({
           <XIcon />
         </Button>
       </header>
-      {/* touch-auto: a sheet takes touches to drag, and this part scrolls instead. */}
-      <div className="-mx-3.5 flex min-h-0 touch-auto flex-col gap-3 overflow-y-auto px-3.5">
-        {children}
-      </div>
+      <FadingScroll>
+        <div className="flex flex-col gap-3 px-3.5">{children}</div>
+      </FadingScroll>
     </section>
   );
 }

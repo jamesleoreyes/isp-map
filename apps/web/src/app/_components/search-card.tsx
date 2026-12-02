@@ -3,6 +3,7 @@
 import { Separator } from "@isp-map/ui/components/separator";
 import type { ComponentProps } from "react";
 import { AddressSearch } from "./address-search";
+import { FadingScroll } from "./fading-scroll";
 import { FilterBar } from "./filter-bar";
 import { FilterSheet } from "./filter-sheet";
 import { FiltersHeading } from "./filters-heading";
@@ -33,9 +34,11 @@ export function SearchCard({
         <Separator />
         <FiltersHeading {...filters.reset} />
         {/* On a short screen the filters scroll, rather than run under the legend. */}
-        <div className="-mx-3.5 -my-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-1">
-          <FilterBar {...filters} />
-        </div>
+        <FadingScroll className="-my-1">
+          <div className="px-3.5 py-1">
+            <FilterBar {...filters} />
+          </div>
+        </FadingScroll>
       </div>
       <div className="lg:hidden">
         <FilterSheet {...filters} />
