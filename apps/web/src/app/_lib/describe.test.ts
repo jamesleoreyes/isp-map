@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_FILTER } from "@isp-map/core";
+import { DEFAULT_FILTER, TECH_CHOICES } from "@isp-map/core";
 import {
+  describeBest,
   describeFilter,
   filterSummary,
   ispsPhrase,
@@ -44,6 +45,23 @@ test("a panel names the technologies only when they aren't the usual ones", () =
     ]),
     "can get 100/20+ over fiber from AT&T with low latency",
   );
+});
+
+test("every technology picked goes unnamed, since any connection counts", () => {
+  const all = {
+    ...DEFAULT_FILTER,
+    tech: [...TECH_CHOICES],
+    down: 1,
+    up: 0,
+    lowLatency: true,
+  };
+  assert.equal(panelPhrase(all), "can get any speed with low latency");
+  assert.equal(
+    describeFilter(all),
+    "Homes that can get any speed with low latency",
+  );
+  assert.equal(describeBest(all), "The fastest download with low latency");
+  assert.equal(filterSummary(all), "any speed · low latency");
 });
 
 test("the heading over left-out providers says what they lack when it's one thing", () => {

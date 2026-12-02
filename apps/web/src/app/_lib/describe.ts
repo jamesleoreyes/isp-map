@@ -17,6 +17,11 @@ export function speedPhrase(filter: Filter): string {
   return `${down}/${tierLabel(UP_THRESHOLDS, filter.up)}+`;
 }
 
+/** Whether the filter counts every technology, so none needs naming. */
+function everyTech(filter: Filter): boolean {
+  return TECH_CHOICES.every((choice) => filter.tech.includes(choice));
+}
+
 function techPhrase(filter: Filter): string {
   const names = TECH_CHOICES.filter((choice) =>
     filter.tech.includes(choice),
@@ -36,15 +41,16 @@ export function ispsPhrase(names: readonly string[]): string {
   return `${names.slice(0, 2).join(", ")} or ${names.length - 2} more`;
 }
 
-/** What the filter asks of a home: "can get 100/20+ over fiber or cable". */
+/**
+ * What the filter asks of a home: "can get 100/20+ over fiber or cable".
+ * With every technology picked, any connection counts, so it names none.
+ */
 export function filterPhrase(
   filter: Filter,
   ispNames: readonly string[] = [],
 ): string {
-  const parts = [
-    `can get ${speedPhrase(filter)}`,
-    `over ${techPhrase(filter)}`,
-  ];
+  const parts = [`can get ${speedPhrase(filter)}`];
+  if (!everyTech(filter)) parts.push(`over ${techPhrase(filter)}`);
   if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");
@@ -53,7 +59,7 @@ export function filterPhrase(
 /**
  * What the filter asks of a home, for a panel beside the filter itself:
  * "can get 100/20+", naming the technologies only when they aren't the
- * usual ones.
+ * usual ones, or all of them.
  */
 export function panelPhrase(
   filter: Filter,
@@ -64,7 +70,7 @@ export function panelPhrase(
     tech.size === DEFAULT_FILTER.tech.length &&
     DEFAULT_FILTER.tech.every((choice) => tech.has(choice));
   const parts = [`can get ${speedPhrase(filter)}`];
-  if (!usual) parts.push(`over ${techPhrase(filter)}`);
+  if (!usual && !everyTech(filter)) parts.push(`over ${techPhrase(filter)}`);
   if (ispNames.length > 0) parts.push(`from ${ispsPhrase(ispNames)}`);
   if (filter.lowLatency) parts.push("with low latency");
   return parts.join(" ");
@@ -83,7 +89,8 @@ export function describeBest(
   filter: Filter,
   ispNames: readonly string[] = [],
 ): string {
-  const parts = [`The fastest download over ${techPhrase(filter)}`];
+  const parts = ["The fastest download"];
+  if (!everyTech(filter)) parts.push(`over ${techPhrase(filter)}`);
   if (filter.up > 1) {
     parts.push(`with ${tierLabel(UP_THRESHOLDS, filter.up)}+ up`);
   }
@@ -99,7 +106,8 @@ export function filterSummary(
   colorBy: "share" | "best" = "share",
 ): string {
   const lead = colorBy === "best" ? "Best speed" : speedPhrase(filter);
-  const parts = [lead, techPhrase(filter)];
+  const parts = [lead];
+  if (!everyTech(filter)) parts.push(techPhrase(filter));
   const [first, ...rest] = ispNames;
   if (first) parts.push(rest.length > 0 ? `${first} +${rest.length}` : first);
   if (filter.lowLatency) parts.push("low latency");
