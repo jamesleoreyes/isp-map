@@ -1,0 +1,10 @@
+# What a CLI deploy never uploads. Vercel builds the site from the source
+# alone; the pipeline's data and anyone's secrets stay where they are.
+.env*
+!.env.example
+tools/pipeline/data/
+**/node_modules
+**/.next
+**/.turbo
+.claude
+.playwright-mcp

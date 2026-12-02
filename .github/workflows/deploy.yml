@@ -1,0 +1,230 @@
+name: Deploy
+
+# Production follows main. Each commit there migrates the database, deploys
+# the API on Render and waits until it answers as that commit, then deploys
+# the site on Vercel. Neither platform deploys main by itself: Render's
+# auto-deploy is off, and apps/web/vercel.json turns off Vercel's for main.
+# Pull requests still get Vercel previews, which call the production API.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: The full SHA of a commit on main
+        required: true
+        type: string
+      service:
+        description: What to deploy
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - api
+          - site
+
+permissions:
+  checks: read
+  contents: read
+
+# One deploy at a time, and none cut off by the next: a migration or a
+# Render deploy stopped halfway helps nobody.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the revision
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      revision: ${{ steps.target.outputs.revision }}
+      deploy_api: ${{ steps.target.outputs.deploy_api }}
+      deploy_site: ${{ steps.target.outputs.deploy_site }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve what to deploy
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PUSHED: ${{ github.sha }}
+          DISPATCH_REVISION: ${{ inputs.revision }}
+          DISPATCH_SERVICE: ${{ inputs.service }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            revision="$DISPATCH_REVISION"
+            service="$DISPATCH_SERVICE"
+          else
+            revision="$PUSHED"
+            service="all"
+          fi
+
+          if [[ "$REF_NAME" != "main" ]]; then
+            echo "::error::Deploy from main, not $REF_NAME."
+            exit 1
+          fi
+          if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The revision must be a commit's full 40-character SHA."
+            exit 1
+          fi
+          if ! git cat-file -e "${revision}^{commit}" 2>/dev/null; then
+            echo "::error::$revision is not a commit in this repository."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$revision" origin/main; then
+            echo "::error::$revision is not on main."
+            exit 1
+          fi
+
+          {
+            echo "revision=$revision"
+            echo "deploy_api=$([[ "$service" == all || "$service" == api ]] && echo true || echo false)"
+            echo "deploy_site=$([[ "$service" == all || "$service" == site ]] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      # CI runs on every push to main; a deploy waits for its result on this
+      # exact commit, and a re-run that passes counts.
+      - name: Wait for CI to pass it
+        uses: actions/github-script@v9
+        env:
+          REVISION: ${{ steps.target.outputs.revision }}
+        with:
+          script: |
+            const { failureReason, waitForValidation } = await import(`${process.env.GITHUB_WORKSPACE}/tooling/deployment.mjs`);
+            try {
+              await waitForValidation({
+                github,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                revision: process.env.REVISION,
+              });
+            } catch (error) {
+              core.setFailed(failureReason(error));
+            }
+
+  migrate:
+    name: Migrate the database
+    needs: prepare
+    if: needs.prepare.outputs.deploy_api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Migrations change public alone. A vintage's schema is loaded by the
+      # pipeline and never migrated.
+      - name: Bring public up to date
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DATABASE_URL_UNPOOLED" ]]; then
+            echo "::error::DATABASE_URL_UNPOOLED is not set for production."
+            exit 1
+          fi
+          pnpm db:migrate
+
+  deploy-api:
+    name: Deploy the API
+    needs: [prepare, migrate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Deploy on Render and wait until it answers
+        uses: actions/github-script@v9
+        env:
+          REVISION: ${{ needs.prepare.outputs.revision }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          API_URL: ${{ vars.API_URL }}
+        with:
+          script: |
+            const { deployRender, failureReason } = await import(`${process.env.GITHUB_WORKSPACE}/tooling/deployment.mjs`);
+            try {
+              const { deployId } = await deployRender(process.env);
+              await core.summary
+                .addRaw(`Render's ${deployId} is live, and the API answers as \`${process.env.REVISION}\`.\n`)
+                .write();
+            } catch (error) {
+              core.setFailed(failureReason(error));
+            }
+
+  deploy-site:
+    name: Deploy the site
+    needs: [prepare, deploy-api]
+    # The site deploys after the API it calls, or alone when only it was
+    # asked for. A failed migration or API deploy stops it.
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.deploy_site == 'true' &&
+      (needs.prepare.outputs.deploy_api != 'true' || needs.deploy-api.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Vercel builds the uploaded source with the project's own settings and
+      # variables; nothing is installed or built here.
+      - name: Deploy on Vercel
+        env:
+          REVISION: ${{ needs.prepare.outputs.revision }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VERCEL_TOKEN" || -z "$VERCEL_ORG_ID" || -z "$VERCEL_PROJECT_ID" ]]; then
+            echo "::error::VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID must all be set for production."
+            exit 1
+          fi
+          url="$(pnpm dlx vercel@65.17.0 deploy \
+            --prod \
+            --yes \
+            --token="$VERCEL_TOKEN" \
+            --meta githubCommitSha="$REVISION")"
+          echo "Vercel deployed \`$REVISION\` to $url." >> "$GITHUB_STEP_SUMMARY"

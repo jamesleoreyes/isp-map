@@ -40,6 +40,12 @@ pnpm pipeline activate --vintage 2026-06
 pnpm dev   # the API on :4000, the site on :3000
 ```
 
+## Deploying
+
+The site runs on Vercel at [ispmapus.com](https://ispmapus.com), the API on
+Render behind Cloudflare, and the database on Neon. Each commit on `main`
+deploys once CI passes it; `AGENTS.md` says how.
+
 ## Data
 
 Availability data comes from the FCC's [Broadband Data
