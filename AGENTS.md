@@ -38,9 +38,13 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
   and kept in memory by their address; the ISPs in a view sum the same
-  cells. A lookup places its point in a 2020 census block through the
-  Census Bureau's geocoder (`src/lib/census.ts`) and answers for the finest
-  unit with homes there.
+  cells, and are kept the same way. Requests for one tile or view at once
+  share its build, six builds run at a time, and a build whose callers
+  have all gone is never started (`src/lib/builds.ts`). A request that
+  finds the queue full, or waits 15 seconds, is answered 503 `BUSY` with
+  `Retry-After`, which nothing keeps. A lookup places its point in a 2020
+  census block through the Census Bureau's geocoder (`src/lib/census.ts`)
+  and answers for the finest unit with homes there.
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
@@ -144,7 +148,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `pnpm db:generate --name <what-changed>`, and commit the SQL. Never edit a
   migration that has been applied. A vintage's tables come from the template
   in `packages/db/src/vintage/tables.ts`, not from migrations. Providers'
-  names are their own text, so they go in as parameters.
+  names are their own text, so they go in as parameters. A query of many
+  cells joins them as rows (`idRows` in `packages/db/src/rows.ts`), each one
+  lookup in the table's key: given `h3 = ANY(array)` with a long list,
+  Postgres reads the whole table instead.
 - **An address never leaves the browser.** What someone types goes to Mapbox
   only, as do the point of a house number clicked at street zoom, which
   Mapbox names the address of, and a clicked hexagon's middle, which it
