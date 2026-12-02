@@ -49,6 +49,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   public data API, turns them into the tables the API reads, with DuckDB,
   and loads them. Its SQL is in `tools/pipeline/sql`, its data (the FCC's
   zips and every build) in `tools/pipeline/data`, which git leaves out.
+- `tooling`: the deploy workflow's gates (`deployment.mjs`), which
+  `.github/workflows/deploy.yml` runs and `node --test tooling/` tests.
 
 ## How the data works
 
@@ -178,6 +180,30 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `pnpm typecheck` before each commit. Fix what it reports instead of
   skipping it.
 
+## Deploying
+
+- **Production follows `main`.** `.github/workflows/deploy.yml` waits for
+  CI to pass the commit, migrates `public` in Neon, deploys the API on
+  Render with its deploy hook and waits until `/healthz` names the commit,
+  then deploys the site with the Vercel CLI. Neither platform deploys
+  `main` by itself: Render's auto-deploy is off, and `apps/web/vercel.json`
+  turns Vercel's off. Run the workflow by hand to deploy one commit of
+  `main`, or one service, again: to retry, or to go back.
+- **Pull requests get Vercel previews**, which call the production API.
+- **Neon is production's database alone.** Development runs on a local
+  Postgres, the whole country loaded into it. A vintage reaches Neon by
+  running the pipeline's `load` and `activate` against it.
+- **Each setting lives with what reads it.** Render keeps the API's
+  (`DATABASE_URL`, `WEB_ORIGINS`), Vercel the site's (`NEXT_PUBLIC_*`), and
+  the GitHub environment `production` the deploy's: the secrets
+  `DATABASE_URL_UNPOOLED`, `RENDER_API_KEY`, `RENDER_DEPLOY_HOOK_URL` and
+  `VERCEL_TOKEN`, and the variables `API_URL`, `WEB_URL`,
+  `RENDER_SERVICE_ID`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+- **Cloudflare holds the domain.** `ispmapus.com` and `www` point at Vercel
+  unproxied, and Vercel sends `www` to the bare domain. `api` is proxied to
+  Render, and a cache rule keeps its GET answers under `/v1/` for as long
+  as each one says.
+
 ## Commands
 
 Run these from the root.
@@ -196,5 +222,6 @@ Run these from the root.
 | `pnpm pipeline report`                            | Print a build's sizes and checks               |
 | `pnpm pipeline load`                              | Load a build into its vintage's schema         |
 | `pnpm pipeline activate --vintage 2025-06`        | Make a loaded vintage the live one             |
+| `node --test tooling/`                            | Test the deploy workflow's gates               |
 
 For one package, add a filter: `pnpm --filter @isp-map/core test`.

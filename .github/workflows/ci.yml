@@ -36,4 +36,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test --concurrency=100%
+      # The deploy workflow's own gates, which no package owns.
+      - run: node --test tooling/
       - run: pnpm build
