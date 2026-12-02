@@ -10,8 +10,11 @@ import { callerAddress, type Limiter } from "../lib/rate-limit.ts";
 export const rateLimit =
   (limiter: Limiter): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
+    // Cloudflare names the caller in a header no caller can set through it.
     const allowance = limiter.take(
-      callerAddress(c.req.header("x-forwarded-for")),
+      callerAddress(
+        c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for"),
+      ),
     );
     if (!allowance.ok) {
       c.set("outcome", "rateLimited");
