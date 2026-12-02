@@ -9,8 +9,11 @@ import { secureHeaders } from "hono/secure-headers";
 import type { AppEnv, AppOptions, Deps } from "./context.ts";
 import { createByteCache } from "./lib/byte-cache.ts";
 import { censusBlockFinder } from "./lib/census.ts";
+import { createGate, type GateLimits } from "./lib/gate.ts";
+import { createLru } from "./lib/lru.ts";
 import { originMatcher } from "./lib/origins.ts";
 import { createLimiter } from "./lib/rate-limit.ts";
+import { createSingleFlight } from "./lib/single-flight.ts";
 import { createVintageCache } from "./lib/vintages.ts";
 import { requestLog } from "./middleware/request-log.ts";
 import { healthRoutes } from "./routes/health.ts";
@@ -20,7 +23,14 @@ import { placeRoutes } from "./routes/places.ts";
 export type { AppOptions, Build, LogEntry } from "./context.ts";
 
 const TILE_CACHE_BYTES = 100 * 2 ** 20;
+const AREA_CACHE_ENTRIES = 5000;
 const LOOKUP_LIMIT = { limit: 20, windowMs: 60_000 };
+
+// Six of the pool's ten connections build at once, leaving four for the
+// quick queries. One visitor's first view asks for thirty tiles or more, so
+// the queue is long; a wait it can't finish in 15 seconds is refused,
+// well before Cloudflare would give up on the origin.
+const BUILD_LIMITS: GateLimits = { open: 6, queue: 300, waitMs: 15_000 };
 
 /**
  * Who may read the API from a browser. Its GET answers are public, and
@@ -54,6 +64,11 @@ export function createApp(options: AppOptions) {
     log: options.log ?? (() => {}),
     vintages: createVintageCache(options.db),
     tiles: createByteCache(options.tileCacheBytes ?? TILE_CACHE_BYTES),
+    areas: createLru(AREA_CACHE_ENTRIES),
+    builds: {
+      gate: createGate(options.buildLimits ?? BUILD_LIMITS),
+      flights: createSingleFlight(),
+    },
     findBlock: options.findBlock ?? censusBlockFinder(),
   };
   const app = new Hono<AppEnv>();

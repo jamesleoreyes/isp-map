@@ -51,6 +51,11 @@ export const API_ERRORS = {
     error: "NO_DATA",
     message: "No data release is live yet.",
   },
+  busy: {
+    code: 503,
+    error: "BUSY",
+    message: "The map is busy. Try again in a moment.",
+  },
 } as const;
 
 export type ApiErrorKind = keyof typeof API_ERRORS;

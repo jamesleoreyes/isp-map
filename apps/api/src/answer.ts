@@ -2,6 +2,7 @@
 // an answer into the response (routes/send.ts).
 
 import { API_ERRORS, type ApiErrorKind, apiError } from "@isp-map/validation";
+import type { Timing } from "./lib/builds.ts";
 
 /** The HTTP statuses the API answers with. */
 export type Code = 200 | 204 | 400 | 404 | 413 | 429 | 500 | 503;
@@ -14,6 +15,10 @@ export type Answer = {
   outcome?: string;
   /** How long a browser and a CDN may keep the answer, in seconds. */
   maxAge?: number;
+  /** When a refused caller may try again, in seconds. */
+  retryAfter?: number;
+  /** How long a build took, for the log and the Server-Timing header. */
+  timing?: Timing;
 };
 
 /** One of the API's errors as an answer, with its details if it has any. */

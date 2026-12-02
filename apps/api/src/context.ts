@@ -1,8 +1,12 @@
 // The types the app, its routes, middleware and handlers share.
 
 import type { Db } from "@isp-map/db";
+import type { AreaIspsAnswer } from "@isp-map/validation";
+import type { Builds, Timing } from "./lib/builds.ts";
 import type { ByteCache } from "./lib/byte-cache.ts";
 import type { BlockFinder } from "./lib/census.ts";
+import type { GateLimits } from "./lib/gate.ts";
+import type { Lru } from "./lib/lru.ts";
 import type { RateLimit } from "./lib/rate-limit.ts";
 import type { VintageCache } from "./lib/vintages.ts";
 
@@ -29,6 +33,8 @@ export type AppOptions = {
   findBlock?: BlockFinder;
   /** How many lookups one caller may make. 20 a minute, unless given. */
   lookupLimit?: RateLimit;
+  /** How many tiles and views may be built at once, and how long the rest may wait. */
+  buildLimits?: GateLimits;
 };
 
 /** What the handlers are given. */
@@ -37,6 +43,9 @@ export type Deps = {
   log: (entry: LogEntry) => void;
   vintages: VintageCache;
   tiles: ByteCache;
+  /** The ISPs in each view asked about, by vintage, resolution and box. */
+  areas: Lru<AreaIspsAnswer>;
+  builds: Builds;
   findBlock: BlockFinder;
 };
 
@@ -45,5 +54,7 @@ export type AppEnv = {
     requestId: string;
     /** What a route did with the request, for the log. */
     outcome?: string;
+    /** How long its build took, for the log. */
+    timing?: Timing;
   };
 };
