@@ -49,6 +49,41 @@ export function keepSearch(
 }
 
 /**
+ * A change to the search box's text: what it held and holds now, whether
+ * the visitor typed it or the box wrote it, and the picked place's name.
+ */
+export type BoxChange = {
+  before: string;
+  after: string;
+  typed: boolean;
+  picked: string | null;
+};
+
+/**
+ * Whether typing wrote over all of the box's text, as typing or pasting
+ * over it, all selected, does: neither end of it is left. An edit inside
+ * it leaves one end or the other.
+ */
+function wroteOver(before: string, after: string): boolean {
+  return before[0] !== after[0] && before.at(-1) !== after.at(-1);
+}
+
+/**
+ * Whether the search box holds the visitor's own words after a change,
+ * which is all the history keeps. A picked place's name is Mapbox's, as
+ * picking it writes it in and as the box writes it back when its list
+ * closes, and so is whatever's edited from it, until the box is emptied
+ * or typed over. Typing over it that begins or ends as it did reads as an
+ * edit, so the history keeps less, never more.
+ */
+export function ownAfter(own: boolean, change: BoxChange): boolean {
+  const { before, after, typed, picked } = change;
+  if (after === "") return true;
+  if (after === picked) return false;
+  return own || (typed && wroteOver(before, after));
+}
+
+/**
  * The searches kept in this browser, read once the page is in it, and the
  * way to add one or forget them all. Those typed this visit are left out
  * of what it offers, since the places they found are listed already.

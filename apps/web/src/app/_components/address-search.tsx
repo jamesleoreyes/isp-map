@@ -15,7 +15,7 @@ import {
 } from "react";
 import type { Suggestion } from "../_lib/geocode";
 import { remember } from "../_lib/recent-places";
-import { useSearchHistory } from "../_lib/search-history";
+import { ownAfter, useSearchHistory } from "../_lib/search-history";
 import { SEARCH_ID } from "../_lib/use-page-keys";
 import {
   type Choice,
@@ -98,14 +98,17 @@ type Props = {
 /**
  * The box's state: what's typed, the place picked, whether its list is
  * open, and what each choice does. A place picked from a search keeps what
- * was typed for it in this browser. A search from before is typed in
- * again, and its list stays open to show what it finds.
+ * was typed for it in this browser, if the visitor typed it rather than
+ * edited a place's name. A search from before is typed in again, and its
+ * list stays open to show what it finds.
  */
 function useSearchBox({ near, onPick, onClear, onLocate }: Props) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Suggestion | null>(null);
   const [open, setOpen] = useState(false);
   const keepOpen = useRef(false);
+  // Whether the box holds the visitor's own words, all the history keeps.
+  const own = useRef(true);
   const found = useFound(onPick, onClear);
   const history = useSearchHistory();
   const search = usePlaceSearch({
@@ -115,15 +118,24 @@ function useSearchBox({ near, onPick, onClear, onLocate }: Props) {
     earlier: history.earlier,
     near,
   });
+  const type = (after: string, { reason }: { reason: string }) => {
+    const typed = reason === "input-change";
+    const change = { before: text, after, typed, picked: picked?.name ?? null };
+    own.current = ownAfter(own.current, change);
+    setText(after);
+  };
   const choose = (choice: Choice | null) => {
     if (choice?.kind === "locate") return onLocate();
     if (choice?.kind === "forget") return history.clear();
     if (choice?.kind === "search") {
       keepOpen.current = true;
+      own.current = true;
       return setText(choice.query);
     }
-    // What was typed, not the search it settled into a moment later.
-    if (choice && !choice.recent) history.keep(text);
+    // What was typed, not the search it settled into a moment later, nor
+    // a place's name edited. The box reads the place's name next.
+    if (choice && !choice.recent && own.current) history.keep(text);
+    own.current = !choice;
     setPicked(choice?.place ?? null);
     if (choice) found.pick(choice.place);
   };
@@ -131,7 +143,7 @@ function useSearchBox({ near, onPick, onClear, onLocate }: Props) {
     if (!next && keepOpen.current) keepOpen.current = false;
     else setOpen(next);
   };
-  return { text, setText, picked, open, onOpenChange, search, choose, found };
+  return { text, type, picked, open, onOpenChange, search, choose, found };
 }
 
 /**
@@ -200,7 +212,7 @@ export function AddressSearch(props: Props) {
         open={state.open}
         onOpenChange={state.onOpenChange}
         inputValue={text}
-        onInputValueChange={state.setText}
+        onInputValueChange={state.type}
         itemToStringLabel={(choice: Choice) => labelOf(choice, text)}
         isItemEqualToValue={(a: Choice, b: Choice) => idOf(a) === idOf(b)}
       >
