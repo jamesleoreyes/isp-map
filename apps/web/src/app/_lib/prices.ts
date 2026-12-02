@@ -7,8 +7,16 @@ import {
   quotedPlan,
 } from "@isp-map/core";
 
-/** The plan a provider's price is quoted from, whether it meets the filter, and the label it's from. */
-export type Quote = { plan: LabeledPlan; meets: boolean; source: string };
+/**
+ * The plan a provider's price is quoted from, whether it meets the filter,
+ * the label it's from, and the day that label was read, as YYYY-MM-DD.
+ */
+export type Quote = {
+  plan: LabeledPlan;
+  meets: boolean;
+  source: string;
+  checked: string;
+};
 
 /** Why a provider misses the filter or the price limit: too slow, too dear, or something else. */
 export type Miss = "speed" | "price" | "other";
@@ -20,7 +28,8 @@ export function quoteFor(
   groups: readonly Group[],
 ): Quote | null {
   const quoted = prices ? quotedPlan(prices, filter, groups) : null;
-  return prices && quoted ? { ...quoted, source: prices.source } : null;
+  if (!prices || !quoted) return null;
+  return { ...quoted, source: prices.source, checked: prices.checked };
 }
 
 /**
@@ -64,17 +73,38 @@ export function dollars(amount: number): string {
   return DOLLARS.format(amount);
 }
 
-/** A quote as a panel writes it: "From $55/mo", and what an introductory price becomes. */
-export function quoteText(quote: Quote): { price: string; terms: string } {
+/**
+ * A quote as a panel writes it: its price, "$55/mo", or a range where the
+ * price varies by area, "$49–$89.99/mo"; the plan it's for; and its terms,
+ * "for Fiber 300, then $80/mo after 12 months".
+ */
+export function quoteText(quote: Quote): {
+  price: string;
+  plan: string;
+  terms: string;
+} {
   const { name, monthly, upTo, intro } = quote.plan;
   const price =
     upTo === undefined
       ? `${dollars(monthly)}/mo`
       : `${dollars(monthly)}–${dollars(upTo)}/mo`;
-  const terms = [`for ${name}`];
-  if (upTo !== undefined) terms.push("by area");
+  const terms = [
+    upTo === undefined ? `for ${name}` : `for ${name} varies by area`,
+  ];
   if (intro) {
     terms.push(`then ${dollars(intro.after)}/mo after ${intro.months} months`);
   }
-  return { price, terms: terms.join(", ") };
+  return { price, plan: name, terms: terms.join(", ") };
+}
+
+const DAY = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** The day a label was read, as people write it: "Nov 30, 2026". */
+export function labelDay(checked: string): string {
+  return DAY.format(new Date(`${checked}T00:00:00Z`));
 }
