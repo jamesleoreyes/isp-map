@@ -1,12 +1,12 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useState } from "react";
 import MapGL, {
-  type MapProps,
   type MapRef,
   type ViewStateChangeEvent,
 } from "react-map-gl/mapbox";
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
+import { restyleOnce, styleUrl } from "../_lib/basemap-scheme";
 import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
 import { copyIds } from "../_lib/coverage-buffer";
 import type { Focus } from "../_lib/focus";
@@ -18,9 +18,9 @@ import {
   readBasemapColors,
   readMapColors,
 } from "../_lib/map-colors";
-import { mapSettled } from "../_lib/map-idle";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { useArrivalFlash } from "../_lib/use-arrival-flash";
+import { useBasemapScheme } from "../_lib/use-basemap-scheme";
 import type { Room } from "../_lib/use-cell-aim";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import type { Compared } from "../_lib/use-compared";
@@ -39,21 +39,11 @@ import {
   YouMarker,
 } from "./selection-layers";
 
-// The two share their layers' ids, so the cells go under the same water in
-// each, and one restyle serves both.
-const STYLES = {
-  light: "mapbox://styles/mapbox/light-v11",
-  dark: "mapbox://styles/mapbox/dark-v11",
-};
-
 /** The map's settings that never change, the page it fills among them. */
 const SETTINGS = {
   minZoom: ZOOM_LIMITS.min,
   maxZoom: ZOOM_LIMITS.max,
   projection: "mercator",
-  // The styles' sprites differ, which Mapbox can't diff, so a change of
-  // scheme rebuilds the style anyway; asking for that spares its warning.
-  styleDiffing: false,
   // A double click or tap zooms the site's own way, onto the hexagon under
   // it (use-map-click.ts); Mapbox's would only step in around the point.
   doubleClickZoom: false,
@@ -61,18 +51,21 @@ const SETTINGS = {
 } as const;
 
 /**
- * The map's colors once the style has loaded, read again when the scheme
- * changes them, and the layers the cells and their outlines go under. Each
- * style the scheme brings is restyled for the cells as it loads, before
- * it's drawn.
+ * The map's style, in the scheme the page first had, and its colors once
+ * it has loaded, read again when the scheme changes them, and the layers
+ * the cells and their outlines go under. The style is restyled for the
+ * cells as it loads, before it's drawn, and recolored for each scheme
+ * after (use-basemap-scheme.ts), in the same commit as the cells' colors.
  */
-function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
+function useStyleInfo(mapRef: RefObject<MapRef | null>) {
+  const { scheme } = useTheme();
+  const [first] = useState(scheme);
   const [loaded, setLoaded] = useState(false);
   const [colors, setColors] = useState<MapColors | null>(null);
   const [beforeIds, setBeforeIds] = useState<BeforeIds>({});
   const restyle = useCallback(() => {
     const map = mapRef.current?.getMap();
-    if (map) restyleBasemap(map, readBasemapColors);
+    if (map) restyleOnce(map, () => restyleBasemap(map, readBasemapColors()));
   }, [mapRef]);
   const onLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
@@ -86,10 +79,11 @@ function useStyleInfo(mapRef: RefObject<MapRef | null>, scheme: string) {
     });
     setLoaded(true);
   }, [mapRef, restyle]);
-  useEffect(() => {
+  useBasemapScheme(mapRef, { loaded, scheme, first });
+  useLayoutEffect(() => {
     if (loaded && scheme) setColors(readMapColors());
   }, [loaded, scheme]);
-  return { colors, beforeIds, onLoad, restyle };
+  return { style: styleUrl(first), colors, beforeIds, onLoad, restyle };
 }
 
 /**
@@ -139,8 +133,6 @@ type CoverageMapProps = {
   initial: { lat: number; lng: number; zoom: number };
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
   onMoveEnd?: (byHand: boolean) => void;
-  /** The basemap, Mapbox's light or dark style unless given. */
-  mapStyle?: MapProps["mapStyle"];
   /** Whenever the map settles: what's in view, and whether any of it matches the filter. */
   onInView?: (view: InView) => void;
   /** The part of the legend's scale to pick out, dimming every cell outside it. */
@@ -153,7 +145,7 @@ type CoverageMapProps = {
   room: Room;
 };
 
-/** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
+/** The map: Mapbox's light or dark style, in the page's scheme, with the coverage cells under its water, roads and names. */
 export function CoverageMap({
   mapRef,
   tiles,
@@ -166,15 +158,13 @@ export function CoverageMap({
   compared,
   initial,
   onMoveEnd,
-  mapStyle,
   onInView,
   focus,
   onHomeClick,
   onDoubleClick,
   room,
 }: CoverageMapProps) {
-  const { scheme } = useTheme();
-  const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
+  const { style, colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef);
   const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
   const front = copyIds(buffer.front);
   const pointer = useMapPointer(mapRef, colors !== null, front.source, {
@@ -197,12 +187,11 @@ export function CoverageMap({
         zoom: initial.zoom,
       }}
       {...SETTINGS}
-      mapStyle={mapStyle ?? STYLES[scheme]}
+      mapStyle={style}
       interactiveLayerIds={colors && !pointer.street ? [front.fill] : []}
       onLoad={onLoaded}
       onStyleData={restyle}
       onMoveEnd={onMoved}
-      onIdle={mapSettled}
       {...pointer.handlers}
     >
       {colors && (

@@ -18,7 +18,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   usable. Dark mode is the visitor's choice of light, dark or the
   system's, kept in their browser and set before the first paint, and the
   basemap follows it. The basemap is Mapbox's light or dark style,
-  restyled as each loads (`_lib/basemap.ts`): the cells sit under its
+  restyled as it loads (`_lib/basemap.ts`). A change of scheme recolors it
+  in place with the other style's colors (`_lib/basemap-scheme.ts`), so
+  the map changes in the same frame as the page. The cells sit under its
   water, roads, borders and names, which are drawn to read on any of their
   colors, and highways carry their numbers. Providers' logos are in
   `public/providers`, each from the provider's own site, as `SOURCES.md`

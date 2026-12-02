@@ -26,13 +26,19 @@ export function setPaint(
   }
 }
 
-/** Adds a layer once, just under one of the style's own or just over it. */
+/**
+ * Adds a layer once, just under one of the style's own or just over it.
+ * Added already, it takes the paint it's given: a new scheme's colors.
+ */
 export function addNextTo(
   map: MapboxMap,
   layer: LayerSpecification,
   place: { under: string } | { over: string },
 ): void {
-  if (map.getLayer(layer.id)) return;
+  if (map.getLayer(layer.id)) {
+    if ("paint" in layer && layer.paint) setPaint(map, layer.id, layer.paint);
+    return;
+  }
   const layers = map.getStyle()?.layers ?? [];
   const anchor = "under" in place ? place.under : place.over;
   const index = layers.findIndex((each) => each.id === anchor);

@@ -117,7 +117,7 @@ export function useCellAim(
     let frame = 0;
     const aim = () => {
       frame = 0;
-      // While a change of scheme swaps the style, the cells aren't there.
+      // Until the cells are on the map, there's nothing to aim at.
       if (!map.getLayer(fill)) return;
       const next = spotOf(ref, { wide, panelOpen });
       setSpot((current) => (sameSpot(current, next) ? current : next));
