@@ -126,6 +126,11 @@ export default function AboutPage() {
           The page&apos;s address keeps the map&apos;s view and your filters, to
           about a kilometer, and never what you searched.
         </li>
+        <li>
+          Vercel Web Analytics counts visits to each page. It&apos;s sent the
+          page&apos;s address cut to its path, without the map&apos;s view or
+          your filters.
+        </li>
       </Section>
       <Section title="Credits">
         <li>
