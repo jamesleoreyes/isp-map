@@ -98,6 +98,15 @@ describe("sameText", () => {
     );
   });
 
+  it("says over 99% where every hexagon only rounds to 100%", () => {
+    // Ten hexagons of 500 homes, 499 of each matching, each at 100%.
+    const rounded = { ...view(10, { share: 100, best: 3 }), matched: 4990 };
+    assert.equal(
+      sameText(rounded, SHARE),
+      "Every hexagon in view is over 99%. A faster speed or fewer connection types will show where homes differ.",
+    );
+  });
+
   it("says when every hexagon in view is under 1%, and what would set them apart", () => {
     assert.equal(
       sameText(view(10, { share: 0, best: 1 }), SHARE),

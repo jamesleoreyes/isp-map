@@ -64,10 +64,15 @@ const ENOUGH = 10;
 
 const EVERY = "Every hexagon in view is";
 
-/** Every hexagon in view at the same share, as the map colors it, and what would set them apart. */
-function sameShare(share: number): string {
+/**
+ * Every hexagon in view at the same share, as the map colors it, and what
+ * would set them apart. A hexagon rounds to 100% before all its homes
+ * match, so it's 100% only when every home in view does.
+ */
+function sameShare(share: number, everyHome: boolean): string {
   if (share >= 100) {
-    return `${EVERY} 100%. A faster speed or fewer connection types will show where homes differ.`;
+    const all = everyHome ? "100%" : "over 99%";
+    return `${EVERY} ${all}. A faster speed or fewer connection types will show where homes differ.`;
   }
   if (share <= 0) {
     return `${EVERY} under 1%. A slower speed or more connection types will show where homes differ.`;
@@ -91,6 +96,9 @@ function sameBest(best: number, minDown: number): string | null {
 export function sameText(inView: InView, coloring: Coloring): string | null {
   if (inView.matches !== "some" || inView.cells < ENOUGH) return null;
   const { share, best } = inView.same;
-  if (coloring.by === "share") return share === null ? null : sameShare(share);
+  if (coloring.by === "share") {
+    if (share === null) return null;
+    return sameShare(share, inView.matched >= inView.homes);
+  }
   return best === null ? null : sameBest(best, coloring.minDown);
 }
