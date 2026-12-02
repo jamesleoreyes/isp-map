@@ -16,6 +16,7 @@ import {
   readBasemapColors,
   readMapColors,
 } from "../_lib/map-colors";
+import { mapSettled } from "../_lib/map-idle";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { useArrivalFlash } from "../_lib/use-arrival-flash";
 import type { HoveredCell } from "../_lib/use-cell-hover";
@@ -182,6 +183,7 @@ export function CoverageMap({
       onLoad={onLoaded}
       onStyleData={restyle}
       onMoveEnd={onMoved}
+      onIdle={mapSettled}
       {...pointer.handlers}
     >
       {colors && (
