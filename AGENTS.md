@@ -25,15 +25,18 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   water, roads, borders and names, which are drawn to read on any of their
   colors, and highways carry their numbers. Providers' logos are in
   `public/providers`, each from the provider's own site, as `SOURCES.md`
-  there says. The site's own mark is drawn in `brand/`, and its icons are
-  made from it. Search engines are let in on the production deploy alone
-  (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them to stay out.
-  The site installs as an app. Its service worker, `public/sw.js`, is
-  plain JavaScript with no build step, registered by production builds
-  alone, and `/offline` is what it shows when a page can't load. Bump
-  `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
-  Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
-  the dev server its script only logs to the console.
+  there says, and `_lib/provider-marks.ts` lists them by provider id. A
+  provider with none is marked with its initials, on one of eight tints
+  picked by its id. The site's own mark is drawn in `brand/`, and its
+  icons are made from it. Search engines are let in on the production
+  deploy alone (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them
+  to stay out. The site installs as an app. Its service worker,
+  `public/sw.js`, is plain JavaScript with no build step, registered by
+  production builds alone, and `/offline` is what it shows when a page
+  can't load. Bump `VERSION` in `sw.js` when `/offline` or what the worker
+  keeps changes. Vercel Web Analytics counts visits
+  (`_components/count-visits.tsx`); on the dev server its script only logs
+  to the console.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
@@ -53,8 +56,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   every query goes through. Tests run on PGlite.
 - `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
   and its colors for each download tier, the shadows that draw edges, and
-  COSS's tokens) and COSS UI's components, copied in with the shadcn CLI as
-  its `README.md` says.
+  COSS's tokens), `marks.css` (the tints under providers' initials) and
+  COSS UI's components, copied in with the shadcn CLI as its `README.md`
+  says.
 - `packages/tsconfig`: compiler settings for the packages.
 - `tools/pipeline`: the command line that fetches the FCC's files from its
   public data API, turns them into the tables the API reads, with DuckDB,
@@ -96,8 +100,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - **An ISP is an FCC provider id**, which stays the same from one release to
   the next (0 stands for every provider together). Its name is the brand it
   reports for the most homes, tidied, unless `PROVIDER_NAMES` in
-  `packages/core/src/providers.ts` gives a better one. An offer shows the
-  brand its provider reports for that technology.
+  `packages/core/src/providers.ts` gives a better one. Its slug is made from
+  its name by the first load that has it, and every later load keeps it
+  (`tools/pipeline/src/names.ts`), so a link that names an ISP still works
+  when its name changes. An offer shows the brand its provider reports for
+  that technology.
 - **Prices are curated, not the FCC's.** `packages/core/src/prices` keeps
   the larger providers' plans as their FCC broadband labels state them,
   each with the label's address and the day it was read. The API serves
