@@ -1,35 +1,20 @@
 "use client";
 
-import { Button } from "@isp-map/ui/components/button";
 import { Separator } from "@isp-map/ui/components/separator";
-import { Spinner } from "@isp-map/ui/components/spinner";
-import { cn } from "@isp-map/ui/lib/utils";
-import {
-  LocateFixedIcon,
-  LocateOffIcon,
-  MapIcon,
-  MinusIcon,
-  PlusIcon,
-} from "lucide-react";
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-} from "react";
+import { MapIcon, MinusIcon, PlusIcon } from "lucide-react";
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import {
   type ByHand,
   type Cover,
   panelCover,
   showCountry,
-  showPoint,
   ZOOM_LIMITS,
   zoomStep,
 } from "../_lib/camera";
 import { useCameraState } from "../_lib/use-camera-state";
-import { type Locating, type Point, useLocate } from "../_lib/use-locate";
+import type { FindMe } from "../_lib/use-locate";
+import { LocateTool, ShareTool, type Side, Tool } from "./toolbar-tools";
 
 // One frosted pill, as the cards are, with its buttons' corners nested in
 // its own, faded in once the map is there. On a wide screen it's a row in
@@ -38,45 +23,6 @@ import { type Locating, type Point, useLocate } from "../_lib/use-locate";
 // a column at the top right, under the search.
 const BAR =
   "absolute top-36 right-3 z-10 flex flex-col gap-0.5 rounded-[calc(var(--radius-lg)+--spacing(1))] bg-background/90 p-1 shadow-(--shadow-panel) backdrop-blur-xl backdrop-saturate-150 transition-opacity duration-300 ease-out starting:opacity-0 dark:bg-background/85 lg:top-auto lg:bottom-8 lg:flex-row";
-
-// A tool that can't act now says so, and keeps its focus: a disabled
-// button would drop it.
-const TOOL =
-  "rounded-lg transition-[scale,background-color,opacity] duration-150 ease-out active:scale-[0.96] aria-disabled:cursor-default aria-disabled:opacity-64 aria-disabled:hover:bg-transparent aria-disabled:active:scale-100";
-
-function Tool({
-  label,
-  onClick,
-  off = false,
-  className,
-  children,
-}: {
-  label: string;
-  onClick: (event: MouseEvent) => void;
-  off?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      title={label}
-      aria-disabled={off || undefined}
-      onClick={off ? undefined : onClick}
-      className={cn(TOOL, className)}
-    >
-      {children}
-    </Button>
-  );
-}
-
-const LOCATE: Record<Locating, { label: string; icon: ReactNode }> = {
-  idle: { label: "Show where I am", icon: <LocateFixedIcon /> },
-  locating: { label: "Finding where you are", icon: <Spinner /> },
-  failed: { label: "Your location isn't available", icon: <LocateOffIcon /> },
-};
 
 /** The arrow keys move between the toolbar's buttons, as in any toolbar. */
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
@@ -101,6 +47,8 @@ type Act = (move: Move) => (event: MouseEvent) => void;
  * Each holds at its end of the map's range. A phone pinches instead.
  */
 function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
+  const out = zoom <= ZOOM_LIMITS.min;
+  const most = zoom >= ZOOM_LIMITS.max;
   return (
     <>
       <Separator
@@ -108,17 +56,19 @@ function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
         className="mx-0.5 my-auto h-5 max-lg:hidden"
       />
       <Tool
-        label="Zoom out"
+        label={out ? "Zoomed all the way out" : "Zoom out"}
+        side="top"
         className="max-lg:hidden"
-        off={zoom <= ZOOM_LIMITS.min}
+        off={out}
         onClick={act((map, cover, byHand) => zoomStep(map, cover, -1, byHand))}
       >
         <MinusIcon />
       </Tool>
       <Tool
-        label="Zoom in"
+        label={most ? "Zoomed all the way in" : "Zoom in"}
+        side="top"
         className="max-lg:hidden"
-        off={zoom >= ZOOM_LIMITS.max}
+        off={most}
         onClick={act((map, cover, byHand) => zoomStep(map, cover, 1, byHand))}
       >
         <PlusIcon />
@@ -154,10 +104,19 @@ function Needle({ bearing }: { bearing: number }) {
  * tilted, its needle pointing north. It comes at the end away from the
  * corner the toolbar's pinned to, so nothing else moves when it does.
  */
-function Compass({ bearing, act }: { bearing: number; act: Act }) {
+function Compass({
+  bearing,
+  side,
+  act,
+}: {
+  bearing: number;
+  side: Side;
+  act: Act;
+}) {
   return (
     <Tool
       label="Turn the map north"
+      side={side}
       className="starting:opacity-0 max-lg:order-last"
       onClick={act((map, _cover, byHand) =>
         map.resetNorthPitch({ duration: 400 }, byHand),
@@ -171,20 +130,21 @@ function Compass({ bearing, act }: { bearing: number; act: Act }) {
 /**
  * The map's own controls, in a pill at its corner: once the map has turned
  * or tilted, point it north again; find where the visitor is; show the
- * whole country; and zoom out and in.
+ * whole country; share this view; and zoom out and in. Each names itself in a tooltip,
+ * over the row on a wide screen and beside the column on a narrow one.
  */
 export function MapToolbar({
   mapRef,
   ready,
   wide,
   panelOpen,
-  onLocated,
+  find,
 }: {
   mapRef: RefObject<MapRef | null>;
   ready: boolean;
   wide: boolean;
   panelOpen: boolean;
-  onLocated: (point: Point) => void;
+  find: FindMe;
 }) {
   const camera = useCameraState(mapRef, ready);
   const act: Act = (move) => (event) => {
@@ -193,16 +153,8 @@ export function MapToolbar({
     const cover = panelCover(map, wide, panelOpen);
     move(map, cover, { originalEvent: event.nativeEvent });
   };
-  const found = useCallback(
-    (point: Point) => {
-      const map = mapRef.current;
-      if (map) showPoint(map, point, panelCover(map, wide, panelOpen));
-      onLocated(point);
-    },
-    [mapRef, wide, panelOpen, onLocated],
-  );
-  const locate = useLocate(found);
   if (!camera) return null;
+  const side: Side = wide ? "top" : "left";
   const turned = camera.bearing !== 0 || camera.pitch !== 0;
   return (
     <div
@@ -212,24 +164,17 @@ export function MapToolbar({
       onKeyDown={moveFocus}
       className={BAR}
     >
-      {turned && <Compass bearing={camera.bearing} act={act} />}
-      <Tool
-        label={LOCATE[locate.state].label}
-        off={locate.state === "locating"}
-        onClick={locate.locate}
-      >
-        {LOCATE[locate.state].icon}
-      </Tool>
+      {turned && <Compass bearing={camera.bearing} side={side} act={act} />}
+      <LocateTool find={find} side={side} />
       <Tool
         label="Show the whole country"
+        side={side}
         onClick={act((map, cover, byHand) => showCountry(map, cover, byHand))}
       >
         <MapIcon />
       </Tool>
+      <ShareTool side={side} wide={wide} />
       <ZoomTools zoom={camera.zoom} act={act} />
-      <span className="sr-only" aria-live="polite">
-        {locate.state === "failed" ? LOCATE.failed.label : ""}
-      </span>
     </div>
   );
 }

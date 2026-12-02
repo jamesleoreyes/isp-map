@@ -11,7 +11,7 @@ import type { HoveredCell } from "./use-cell-hover";
 import { useColorBy } from "./use-color-by";
 import { useDoubleZoom } from "./use-double-zoom";
 import { useFilter } from "./use-filter";
-import type { Point } from "./use-locate";
+import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
 import type { Matches } from "./use-matches-in-view";
 import { useMediaQuery, WIDE } from "./use-media-query";
@@ -70,12 +70,12 @@ export function useMapApp() {
   const [colorBy, setColorBy] = useColorBy();
   const [hovered, setHovered] = useState<HoveredCell | null>(null);
   const [matches, setMatches] = useState<Matches>("unknown");
-  // Only ever in memory: it moves and marks the map, and goes nowhere.
-  const [you, setYou] = useState<Point | null>(null);
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
   const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
+  // Where the visitor is, only ever in memory: it moves and marks the map.
+  const findMe = useFindMe(mapRef, wide, picked.selection !== null);
   const pickHome = usePickHome(picked);
   const zoomIn = useDoubleZoom(mapRef, wide);
   const search = useSearch(mapRef, picked);
@@ -95,8 +95,7 @@ export function useMapApp() {
     setHovered,
     matches,
     setMatches,
-    you,
-    setYou,
+    findMe,
     mapRef,
     picked,
     pickHome,

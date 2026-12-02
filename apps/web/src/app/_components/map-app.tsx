@@ -78,7 +78,7 @@ function MapView({ app }: { app: App }) {
           marker={
             picked.selection?.kind === "place" ? picked.selection.place : null
           }
-          you={app.you}
+          you={app.findMe.you}
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
           onMatches={app.setMatches}
@@ -120,7 +120,7 @@ export function MapApp() {
         ready={app.view !== null}
         wide={app.wide}
         panelOpen={app.picked.selection !== null}
-        onLocated={app.setYou}
+        find={app.findMe}
       />
       <LegendCard
         filter={filter}
