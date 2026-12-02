@@ -104,6 +104,13 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 
 - **Next.js is a frontend only.** No server actions and no route handlers:
   the browser calls the API, at `NEXT_PUBLIC_API_URL`.
+- **A GET answers any site; a lookup answers ours.** Cloudflare keeps the
+  API's GET answers for as long as their `Cache-Control` says (an answer
+  addressed by its vintage for good, others briefly, an error never), and
+  it ignores `Vary: Origin`. So every GET answer is the same for every
+  site and says `Access-Control-Allow-Origin: *`. A lookup is a `POST`,
+  which no cache keeps, and it answers only the sites `WEB_ORIGINS` names;
+  a `*` there stands for this project's Vercel previews.
 - **Every answer takes one of three shapes.** A success is the data itself,
   or `{ data, meta }` when it says more about the data. An error is
   `{ status: "error", code, error, message, details? }`: the HTTP status
