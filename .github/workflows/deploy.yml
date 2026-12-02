@@ -156,9 +156,11 @@ jobs:
       name: production
       url: ${{ vars.API_URL }}
     steps:
+      # The workflow's own commit, for its deploy helper, which a commit from
+      # before the helper lacks. Render is told which commit to deploy by
+      # REVISION, so going back to an older one still works.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prepare.outputs.revision }}
           persist-credentials: false
 
       - name: Deploy on Render and wait until it answers
