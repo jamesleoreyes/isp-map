@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { providerName, slugify } from "@isp-map/core";
+import { providerName } from "@isp-map/core";
 import {
   activateVintage,
+  activeVintage,
   connect,
   createVintageSql,
   type Db,
@@ -11,15 +12,16 @@ import {
   findVintage,
   finishVintage,
   finishVintageSql,
-  type IspValues,
   insertIspBrands,
   insertIsps,
+  listIsps,
   runMigrations,
   startVintage,
   vintageSchema,
   vintageSizes,
 } from "@isp-map/db";
 import { type Duck, openDuck, queryRows, sqlString } from "./duck.ts";
+import { namedIsps } from "./names.ts";
 import { buildDir, duckTempDir, nationalBuildDir } from "./paths.ts";
 import { vintageOfFiles } from "./vintage.ts";
 
@@ -42,28 +44,12 @@ function databaseUrl(): string {
   return url;
 }
 
-/** Names and slugs, each slug unique: a repeat takes its provider id. */
-function namedIsps(rows: Record<string, unknown>[]): IspValues[] {
-  const isps = rows.map((row) => {
-    const ispId = Number(row.isp_id);
-    const name = providerName(ispId, String(row.reported_name));
-    return {
-      ispId,
-      name,
-      slug: slugify(name) || `isp-${ispId}`,
-      reportedName: String(row.reported_name),
-      homes: Number(row.homes),
-      groupMask: Number(row.group_mask),
-      isSatellite: Boolean(row.is_satellite),
-    };
-  });
-  const seen = new Map<string, number>();
-  for (const isp of isps) seen.set(isp.slug, (seen.get(isp.slug) ?? 0) + 1);
-  return isps.map((isp) =>
-    (seen.get(isp.slug) ?? 0) > 1
-      ? { ...isp, slug: `${isp.slug}-${isp.ispId}` }
-      : isp,
-  );
+/** Each ISP's slug in the live vintage, by provider id, which the next keeps (names.ts). */
+async function liveSlugs(db: Db): Promise<Map<number, string>> {
+  const live = await activeVintage(db);
+  if (!live) return new Map();
+  const isps = await listIsps(db, live.schemaName);
+  return new Map(isps.map((isp) => [isp.ispId, isp.slug]));
 }
 
 async function copyTables(
@@ -92,7 +78,7 @@ async function writeNames(duck: Duck, db: Db, schema: string, from: string) {
     duck,
     `SELECT * FROM read_parquet(${sqlString(path.join(from, "isps.parquet"))})`,
   );
-  await insertIsps(db, schema, namedIsps(isps));
+  await insertIsps(db, schema, namedIsps(isps, await liveSlugs(db)));
   const brands = await queryRows(
     duck,
     `SELECT * FROM read_parquet(${sqlString(path.join(from, "isp_brands.parquet"))})`,
