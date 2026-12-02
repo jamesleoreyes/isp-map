@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { CountVisits } from "./_components/count-visits";
 import { InlineScript } from "./_components/inline-script";
 import { RegisterServiceWorker } from "./_components/register-service-worker";
 import { INDEXED, SITE } from "./_lib/site";
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Providers>{children}</Providers>
         <RegisterServiceWorker />
+        <CountVisits />
       </body>
     </html>
   );

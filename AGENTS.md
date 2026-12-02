@@ -32,6 +32,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   plain JavaScript with no build step, registered by production builds
   alone, and `/offline` is what it shows when a page can't load. Bump
   `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
+  Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
+  the dev server its script only logs to the console.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
@@ -168,7 +170,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   content, the icons, the manifest and `/offline`. It never answers or
   keeps a request to another site, Mapbox's or the API's, nor anything but
   a GET, and never keeps a page, so no view, filter or search lands in its
-  caches.
+  caches. Vercel Web Analytics is told a page's path alone: its script
+  sends the whole address unless told otherwise, so `_lib/visits.ts` cuts
+  the query and hash from each event before it leaves the browser.
 - **`/healthz` never touches the database.** Render asks it every few
   seconds, and a query that often would keep Neon awake all month.
 - **Say where the data comes from.** The site credits the FCC, Mapbox and
