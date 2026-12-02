@@ -105,7 +105,10 @@ export function middleOfView(
 }
 
 /** The middle of a box, as [longitude, latitude]. */
-function middleOf([[west, south], [east, north]]: Bounds): [number, number] {
+export function middleOf([[west, south], [east, north]]: Bounds): [
+  number,
+  number,
+] {
   return [(west + east) / 2, (south + north) / 2];
 }
 

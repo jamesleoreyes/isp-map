@@ -5,7 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { cellQuery } from "./api";
-import { type Bounds, centerCell, panelCover, showPlace } from "./camera";
+import {
+  type Bounds,
+  centerCell,
+  middleOf,
+  panelCover,
+  showPlace,
+} from "./camera";
 import type { Suggestion } from "./geocode";
 import { pendingLookup } from "./pending-lookup";
 import { asDrawn, reveal } from "./reveal";
@@ -40,9 +46,9 @@ function pickedCell(current: Picked, h3: string | null): Picked {
 
 /**
  * Moves a clicked hexagon to the middle of what the cards leave in view, at
- * the same zoom; while places are compared, only out from under the panel
- * as it's drawn, so a place picked beside or below it, and the places
- * picked before, stay where they are.
+ * the same zoom; while places are compared, only its middle, where its
+ * letter goes, out from under the panel as it's drawn, so a place picked
+ * beside or below it, and the places picked before, stay where they are.
  */
 function glideTo(
   map: MapRef,
@@ -51,8 +57,9 @@ function glideTo(
   bounds: Bounds | null,
   comparing: Comparing,
 ) {
-  if (comparing) reveal(map, at, asDrawn(map, cover, comparing === "columns"));
-  else centerCell(map, at, cover, bounds);
+  if (!comparing) return centerCell(map, at, cover, bounds);
+  const [lng, lat] = bounds ? middleOf(bounds) : [at.lng, at.lat];
+  reveal(map, { lng, lat }, asDrawn(map, cover, comparing === "columns"));
 }
 
 /** While a panel is open, Escape closes it, unless something inside already took the key. */
