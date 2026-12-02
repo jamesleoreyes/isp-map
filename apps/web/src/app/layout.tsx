@@ -24,7 +24,14 @@ export const metadata: Metadata = {
     url: "./",
   },
   twitter: { card: "summary_large_image" },
-  appleWebApp: { title: SITE.name, statusBarStyle: "default" },
+  // Opened from a phone's home screen, the site is an app of its own, as
+  // the manifest's display says too. Next writes the standard name for
+  // that, and Safari is given its own, which its status bar style also
+  // needs. The default bar takes the theme color below, light or dark,
+  // with text that reads on it; a translucent one would lay white text
+  // over the light map.
+  appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
+  other: { "apple-mobile-web-app-capable": "yes" },
   // Speeds and counts aren't phone numbers, so Safari shouldn't link them.
   formatDetection: { telephone: false },
   category: "utilities",
