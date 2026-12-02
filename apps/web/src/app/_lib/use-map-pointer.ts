@@ -6,6 +6,7 @@ import { HOME_ZOOM } from "./homes";
 import { type HoveredCell, useCellHover } from "./use-cell-hover";
 import { useHomeHover } from "./use-home-hover";
 import { type ClickHandlers, useMapClick } from "./use-map-click";
+import { COARSE, useMediaQuery } from "./use-media-query";
 
 /** Whether the map is at street zoom, kept as it zooms, once it's ready. */
 function useStreetZoom(mapRef: RefObject<MapRef | null>, ready: boolean) {
@@ -33,6 +34,9 @@ type Handlers = ClickHandlers & {
  * house numbers instead: the one it's near, marked, and a click on it. A
  * click there away from any number does nothing, so dragging the map never
  * picks a home by accident. Clicking twice zooms in (use-map-click.ts).
+ * A touch screen has nothing to hover with, so there the hexagon outlined
+ * and named is the one the map aims at instead, through `aimAt`
+ * (use-cell-aim.ts), once the map is ready; it's null elsewhere.
  */
 export function useMapPointer(
   mapRef: RefObject<MapRef | null>,
@@ -41,25 +45,27 @@ export function useMapPointer(
   { onHover, ...clicks }: Handlers,
 ) {
   const street = useStreetZoom(mapRef, ready);
+  const aiming = useMediaQuery(COARSE);
   const cells = useCellHover(mapRef, source, onHover);
   const homes = useHomeHover(mapRef);
   const { onMouseMove: overCell, onMouseLeave: offCells } = cells;
   const { onMouseMove: overHome, onMouseLeave: offHomes } = homes;
   const onMouseMove = useCallback(
     (event: MapMouseEvent) => {
-      overCell(event);
+      if (!aiming) overCell(event);
       overHome(event);
     },
-    [overCell, overHome],
+    [aiming, overCell, overHome],
   );
   const onMouseLeave = useCallback(() => {
-    offCells();
+    if (!aiming) offCells();
     offHomes();
-  }, [offCells, offHomes]);
+  }, [aiming, offCells, offHomes]);
   const onClick = useMapClick(mapRef, source, clicks);
   return {
     street,
     home: homes.home,
+    aimAt: aiming && ready ? cells.aimAt : null,
     handlers: { onMouseMove, onMouseLeave, onClick },
   };
 }

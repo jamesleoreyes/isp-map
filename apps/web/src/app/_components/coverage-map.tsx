@@ -21,6 +21,7 @@ import {
 import { mapSettled } from "../_lib/map-idle";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { useArrivalFlash } from "../_lib/use-arrival-flash";
+import type { Room } from "../_lib/use-cell-aim";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import type { Compared } from "../_lib/use-compared";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
@@ -28,6 +29,7 @@ import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
 import { useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
+import { CellAim } from "./cell-aim";
 import { CompareMarks } from "./compare-marks";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import {
@@ -147,6 +149,8 @@ type CoverageMapProps = {
   onHomeClick: (home: Home) => void;
   /** A double click or tap, which zooms in: see use-map-click.ts. */
   onDoubleClick: ClickHandlers["onDoubleClick"];
+  /** What the cards leave of the map, the middle of which a touch screen aims with. */
+  room: Room;
 };
 
 /** The map: Mapbox's light or dark style, as the system asks, with the coverage cells under its water, roads and names. */
@@ -167,6 +171,7 @@ export function CoverageMap({
   focus,
   onHomeClick,
   onDoubleClick,
+  room,
 }: CoverageMapProps) {
   const { scheme } = useTheme();
   const { colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef, scheme);
@@ -178,6 +183,7 @@ export function CoverageMap({
     onHomeClick,
     onDoubleClick,
   });
+  const aim = pointer.aimAt && { mapRef, front, room, aimAt: pointer.aimAt };
   useMatchesInView(mapRef, front.fill, colors !== null, onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
@@ -227,6 +233,7 @@ export function CoverageMap({
         <YouMarker key={`${you.lng},${you.lat}`} lng={you.lng} lat={you.lat} />
       )}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
+      {aim && <CellAim {...aim} />}
     </MapGL>
   );
 }
