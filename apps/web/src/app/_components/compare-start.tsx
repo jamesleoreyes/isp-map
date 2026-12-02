@@ -4,7 +4,7 @@ import { Button } from "@isp-map/ui/components/button";
 import { cn } from "@isp-map/ui/lib/utils";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { PINS_MAX } from "../_lib/pins";
-import { SEARCH_ID } from "../_lib/use-page-keys";
+import { openSearch } from "../_lib/use-page-keys";
 import { Letter } from "./letter";
 import { Tip } from "./tip";
 
@@ -39,8 +39,6 @@ function PlusTile({ small = false }: { small?: boolean }) {
   );
 }
 
-const focusSearch = () => document.getElementById(SEARCH_ID)?.focus();
-
 /**
  * After a wide screen's panel, the slot as a slim strip: before comparing,
  * it starts comparing what the panel shows with other places; while there's
@@ -71,7 +69,7 @@ export function CompareSlot({
             ? "Add a place: search for an address, or click a hexagon on the map"
             : "Compare this place with others"
         }
-        onClick={armed ? focusSearch : onStart}
+        onClick={armed ? openSearch : onStart}
         className={cn(
           "group flex w-12 shrink-0 flex-col items-center justify-center gap-3 transition-[background-color,border-color,color]",
           SLOT,
@@ -128,7 +126,7 @@ export function AddBar({ letter }: { letter: string }) {
           or search
         </span>
       </p>
-      <Button size="xs" variant="outline" onClick={focusSearch}>
+      <Button size="xs" variant="outline" onClick={openSearch}>
         <SearchIcon aria-hidden="true" />
         Search
       </Button>
@@ -162,7 +160,7 @@ export function EmptyCompare({ tall = false }: { tall?: boolean }) {
           to {PINS_MAX}.
         </p>
       </div>
-      <Button size="sm" variant="outline" onClick={focusSearch}>
+      <Button size="sm" variant="outline" onClick={openSearch}>
         <SearchIcon aria-hidden="true" />
         Search for an address
       </Button>
