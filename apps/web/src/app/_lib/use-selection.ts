@@ -85,7 +85,7 @@ export function useSelection(
       if (map && cover && fly) showPlace(map, place, cover);
       else if (map && cover) reveal(map, place, cover);
       setPicked({
-        selection: place.isAddress ? { kind: "place", place } : null,
+        selection: place.kind === "address" ? { kind: "place", place } : null,
         fromCell: false,
       });
     },

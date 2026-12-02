@@ -128,8 +128,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   only, as do the point of a house number clicked at street zoom, which
   Mapbox names the address of, and a clicked hexagon's middle, which it
   names the state of for its satellite offers. Mapbox's results are never
-  stored. The API is sent coordinates,
-  in a `POST`'s body, never in an address, because addresses end up in
+  stored: the places picked in a visit, which the empty search box lists,
+  stay in the page's memory and go when it closes. What someone typed for
+  a place they picked is their own words, kept in their browser alone for
+  the empty box to offer again, until they forget it there; picking it
+  asks Mapbox afresh. The API is sent coordinates, in a `POST`'s body, never in an address, because addresses end up in
   hosts' logs and browser history. The API passes the point on to the
   Census geocoder and keeps nothing. Logs hold neither coordinates nor
   addresses, and the site's own address holds the view and the filters,

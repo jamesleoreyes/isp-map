@@ -206,7 +206,7 @@ export function zoomAt(
  * panel, so it lands in the part left in view; or fit an area.
  */
 export function showPlace(map: MapRef, place: Suggestion, cover: Cover): void {
-  if (place.isAddress) {
+  if (place.kind === "address") {
     map.flyTo({
       center: [place.lng, place.lat],
       zoom: Math.max(map.getZoom(), 14),

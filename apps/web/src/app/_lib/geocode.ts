@@ -1,4 +1,5 @@
 import { z } from "zod/mini";
+import { shortDetail } from "./place-text";
 import { MAPBOX_TOKEN } from "./settings";
 
 /**
@@ -7,15 +8,18 @@ import { MAPBOX_TOKEN } from "./settings";
  * never stored, sent to the API, or put in the page's address.
  */
 
+/** What a place is: an address, a street, or an area, like a town or a ZIP code. */
+export type PlaceKind = "address" | "street" | "area";
+
 /** A place Mapbox suggests. */
 export type Suggestion = {
   id: string;
   /** Its first line, like "1 East Edenton Street". */
   name: string;
-  /** The rest, like "Raleigh, North Carolina 27601". */
+  /** The rest, like "Raleigh, NC 27601". */
   detail: string;
   /** An address is looked up; anything wider is only shown on the map. */
-  isAddress: boolean;
+  kind: PlaceKind;
   lng: number;
   lat: number;
   /** An area's bounds: west, south, east, north. */
@@ -48,20 +52,29 @@ const feature = z.object({
 
 const answer = z.object({ features: z.array(feature) });
 
+function kindOf(featureType: string): PlaceKind {
+  if (featureType === "address" || featureType === "street") {
+    return featureType;
+  }
+  return "area";
+}
+
 function suggestionOf({
   id,
   properties: p,
 }: z.infer<typeof feature>): Suggestion {
   const region = p.context?.region?.region_code ?? "";
+  const state = /^[A-Z]{2}$/.test(region) ? region : null;
+  const detail = (p.place_formatted ?? "").replace(/, United States$/, "");
   return {
     id,
     name: p.name,
-    detail: (p.place_formatted ?? "").replace(/, United States$/, ""),
-    isAddress: p.feature_type === "address",
+    detail: shortDetail(detail, state),
+    kind: kindOf(p.feature_type),
     lng: p.coordinates.longitude,
     lat: p.coordinates.latitude,
     bbox: p.bbox ?? null,
-    state: /^[A-Z]{2}$/.test(region) ? region : null,
+    state,
   };
 }
 
@@ -114,9 +127,4 @@ export async function placeAt(
     throw new Error(`Mapbox reverse geocoding answered ${res.status}`);
   const found = z.parse(answer, await res.json()).features[0];
   return found ? suggestionOf(found) : null;
-}
-
-/** A picked suggestion, as the search box shows it. */
-export function suggestionLabel(place: Suggestion): string {
-  return place.detail ? `${place.name}, ${place.detail}` : place.name;
 }

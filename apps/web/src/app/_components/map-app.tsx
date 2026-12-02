@@ -104,7 +104,7 @@ export function MapApp() {
     <>
       <MapView app={app} />
       <SearchCard
-        search={app.search}
+        search={{ ...app.search, onLocate: app.findMe.locate }}
         filters={{
           filter,
           onChange: app.setFilter,
