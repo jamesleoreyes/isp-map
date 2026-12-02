@@ -116,7 +116,8 @@ function SelectionBody({
 
 /**
  * What's picked, with the slot that starts comparing it with other places:
- * beside it on a wide screen, and at the top of the sheet on a narrow one.
+ * after it on a wide screen, where the next place will go, and at the top
+ * of the sheet on a narrow one.
  */
 function WithCompareSlot({
   wide,
@@ -135,11 +136,12 @@ function WithCompareSlot({
       </div>
     );
   }
-  // The panel keeps the width it has on its own: a w-96 card's, less its padding.
+  // The panel keeps the width it has on its own: a w-96 card's, less its
+  // padding. Comparing it puts its place and the slot just where they are.
   return (
     <div className="flex min-h-0 flex-1 gap-3.5">
-      <CompareSlot armed={false} onStart={onStart} />
       <div className="flex min-h-0 w-[22.25rem] flex-col">{children}</div>
+      <CompareSlot armed={false} onStart={onStart} />
     </div>
   );
 }

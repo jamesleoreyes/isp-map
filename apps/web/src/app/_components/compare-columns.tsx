@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type Ref, useEffect, useRef } from "react";
 import { type Compared, LETTERS } from "../_lib/use-compared";
 import { type PanelData, PinPanel } from "./compare-pin";
 import { CompareSlot, EmptyCompare } from "./compare-start";
@@ -18,7 +18,7 @@ type Props = {
 /**
  * A place's column, as wide as its panel is on its own, or where three
  * don't fit so, as narrow as 19rem to share the room: it comes in softly,
- * scrolls into view as it does, and dims while a swap is aimed at it.
+ * and dims while a swap is aimed at it.
  */
 function Column({
   compared,
@@ -26,20 +26,18 @@ function Column({
   aimed,
   onRemove,
   onLight,
+  columnRef,
 }: Omit<Props, "compared" | "aimed"> & {
   compared: Compared;
   aimed: boolean;
+  columnRef: Ref<HTMLElement>;
 }) {
-  const column = useRef<HTMLElement>(null);
-  useEffect(() => {
-    column.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, []);
   const key = compared.pin.key;
   return (
     // While the pointer or the focus is on a place's panel, the map picks
     // its place out. Nothing here takes a click of its own.
     <article
-      ref={column}
+      ref={columnRef}
       data-aimed={aimed}
       onPointerEnter={() => onLight(key)}
       onPointerLeave={() => onLight(null)}
@@ -56,13 +54,38 @@ function Column({
 }
 
 /**
- * The places compared side by side, each in its own panel: the first at
- * the screen's edge, where its panel was, and each after it to its left,
- * where the slot it was picked for was; then the slot for the next, while
- * there's room, as slim as it was before comparing. Wider than the room
- * beside the filters, they scroll sideways, and a place that joins scrolls
- * into view. A place's panel under the pointer picks its place out on the
- * map.
+ * The places' columns, by their keys, and a place that joins the
+ * comparison, or is swapped into it, scrolled into view: not the places
+ * it opens with, so it opens at the first.
+ */
+function useJoinedInView(keys: readonly string[]) {
+  const columns = useRef(new Map<string, HTMLElement>());
+  const seen = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = new Set(keys);
+    const joined = before && keys.find((key) => !before.has(key));
+    if (!joined) return;
+    columns.current
+      .get(joined)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  return (key: string) => (column: HTMLElement) => {
+    columns.current.set(key, column);
+    return () => {
+      columns.current.delete(key);
+    };
+  };
+}
+
+/**
+ * The places compared side by side, each in its own panel, in their
+ * letters' order: A first, then B and C, then the slot for the next while
+ * there's room, as slim as it was before comparing. The panel stays where
+ * it is on screen, at the map's right, and grows to the left as places
+ * join. Wider than the room beside the filters, they scroll sideways, and
+ * a place that joins, or is swapped in, scrolls into view. A place's panel
+ * under the pointer picks its place out on the map.
  */
 export function CompareColumns({
   compared,
@@ -71,6 +94,7 @@ export function CompareColumns({
   onRemove,
   onLight,
 }: Props) {
+  const columnOf = useJoinedInView(compared.map((c) => c.pin.key));
   const room = compared.length < LETTERS.length;
   if (compared.length === 0) {
     return (
@@ -81,8 +105,8 @@ export function CompareColumns({
     );
   }
   return (
-    <div className="-mx-3.5 flex min-h-0 flex-1 flex-row-reverse overflow-x-auto overscroll-x-contain">
-      <div className="flex min-h-0 min-w-0 flex-row-reverse divide-x divide-x-reverse">
+    <div className="-mx-3.5 flex min-h-0 flex-1 overflow-x-auto overscroll-x-contain">
+      <div className="flex min-h-0 min-w-0 divide-x">
         {compared.map((c) => (
           <Column
             key={c.pin.key}
@@ -91,11 +115,12 @@ export function CompareColumns({
             aimed={aimed === c.pin.key}
             onRemove={onRemove}
             onLight={onLight}
+            columnRef={columnOf(c.pin.key)}
           />
         ))}
       </div>
       {room && (
-        <div className="flex shrink-0 ps-3.5">
+        <div className="flex shrink-0 pe-3.5">
           <CompareSlot armed />
         </div>
       )}
