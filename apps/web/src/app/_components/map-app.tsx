@@ -180,7 +180,7 @@ export function MapApp() {
         mapRef={app.mapRef}
         ready={app.view !== null}
         wide={app.wide}
-        panelOpen={app.picked.selection !== null}
+        panelOpen={app.panelOpen}
         find={app.findMe}
       />
       <LegendCard

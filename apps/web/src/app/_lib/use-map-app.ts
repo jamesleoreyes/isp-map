@@ -178,7 +178,10 @@ function usePicks(
   );
   useStartInView(mapRef, wide, layout, compared[0]);
   const show = useShowCompared(mapRef, wide, layout, compared);
-  return { picked, compare, compared, waiting, show };
+  // The panel is open while something's picked, or places are compared,
+  // even none yet: what the camera keeps clear of.
+  const panelOpen = picked.selection !== null || compare.active;
+  return { picked, compare, compared, waiting, show, panelOpen };
 }
 
 /**
@@ -220,18 +223,18 @@ export function useMapApp() {
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
-  const { picked, compare, compared, waiting, show } = usePicks(
+  const { picked, compare, compared, waiting, show, panelOpen } = usePicks(
     mapRef,
     release.vintage?.id,
     filter,
     wide,
   );
   // Where the visitor is, only ever in memory: it moves and marks the map.
-  const findMe = useFindMe(mapRef, wide, picked.selection !== null);
+  const findMe = useFindMe(mapRef, wide, panelOpen);
   const keys = usePageKeys({
     mapRef,
     wide,
-    panelOpen: picked.selection !== null,
+    panelOpen,
     locate: findMe.locate,
   });
   const pickHome = usePickHome(picked);
@@ -256,6 +259,7 @@ export function useMapApp() {
     compared,
     waiting,
     showCompared: show,
+    panelOpen,
     mapRef,
     picked,
     pickHome,
