@@ -24,7 +24,14 @@ export const SHORTCUTS: readonly { keys: readonly string[]; does: string }[] = [
  * among them.
  */
 function forSomethingElse(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.metaKey || event.ctrlKey) return true;
+  if (
+    event.defaultPrevented ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey
+  ) {
+    return true;
+  }
   const target = event.target instanceof HTMLElement ? event.target : null;
   if (!target) return false;
   return (
