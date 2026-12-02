@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./theme.css": "./theme.css",
+    "./marks.css": "./marks.css",
     "./components/*": "./src/components/*.tsx",
     "./lib/*": "./src/lib/*.ts"
   },

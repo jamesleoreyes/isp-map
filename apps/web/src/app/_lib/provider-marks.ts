@@ -2,9 +2,9 @@
  * Each provider's logo the site keeps in public/providers, by FCC provider
  * id. Every one is the provider's own square icon, from its own site, and
  * public/providers/SOURCES.md says where each came from. A provider with
- * no logo here is marked with its initials.
+ * no logo here is marked with its initials, on a tint of its own.
  */
-const LOGOS: Readonly<Record<number, string>> = {
+export const LOGOS: Readonly<Record<number, string>> = {
   130077: "130077.png", // AT&T
   470022: "470022.png", // Brightspeed
   130926: "130926.png", // Carolina West Wireless
@@ -36,17 +36,81 @@ export function providerLogo(id: number): string | null {
   return file ? `/providers/${file}` : null;
 }
 
-const ACRONYM = /^[A-Z0-9]{2,3}$/;
+// The tints initials sit on (packages/ui's marks.css), each a plain string
+// so Tailwind finds it.
+const TINTS = [
+  "bg-mark-1 text-mark-1-ink",
+  "bg-mark-2 text-mark-2-ink",
+  "bg-mark-3 text-mark-3-ink",
+  "bg-mark-4 text-mark-4-ink",
+  "bg-mark-5 text-mark-5-ink",
+  "bg-mark-6 text-mark-6-ink",
+  "bg-mark-7 text-mark-7-ink",
+  "bg-mark-8 text-mark-8-ink",
+] as const;
 
-/** A provider's initials: "Spectrum" → "S", "Google Fiber" → "GF", "HTC" → "HTC". */
+/**
+ * The tint a provider's initials sit on, the same for it everywhere: the
+ * top three bits of its id's Fibonacci hash, so ids close together, as a
+ * state's providers' are, spread across the eight.
+ */
+export function providerTint(id: number): string {
+  return TINTS[Math.imul(id, 0x9e3779b1) >>> 29] ?? TINTS[0];
+}
+
+// Words that say what a provider is, not which: left out of its initials
+// after the first word, which always counts, as in Service Electric.
+const GENERIC = new Set([
+  "and",
+  "broadband",
+  "by",
+  "cable",
+  "communication",
+  "communications",
+  "cooperative",
+  "coop",
+  "fiber",
+  "fibre",
+  "holding",
+  "holdings",
+  "internet",
+  "isp",
+  "net",
+  "network",
+  "networks",
+  "of",
+  "phone",
+  "service",
+  "services",
+  "solutions",
+  "systems",
+  "technologies",
+  "technology",
+  "telecom",
+  "telecommunications",
+  "telephone",
+  "tv",
+  "wireless",
+  "wisp",
+]);
+
+/** A word in capitals, kept whole: TDS, HTC, AT&T, IT&E. */
+function isAcronym(word: string): boolean {
+  const letters = word.replaceAll("&", "").length;
+  return /^[A-Z0-9][A-Z0-9&]*[A-Z0-9]$/.test(word) && letters <= 3;
+}
+
+/**
+ * A provider's initials: "Spectrum" → "S", "Mediacom Xtream" → "MX",
+ * "TDS Telecom" → "TDS", "Rise Broadband" → "R".
+ */
 export function providerInitials(name: string): string {
-  const words = name
-    .split(/[\s/–-]+/)
-    .map((word) => word.replace(/[^A-Za-z0-9]/g, ""))
-    .filter((word) => word !== "");
-  const [first = "", second] = words;
-  if (!second) {
-    return ACRONYM.test(first) ? first : first.slice(0, 1).toUpperCase();
-  }
+  const [first = "", ...rest] = name
+    .split(/[\s/–.,-]+/)
+    .map((word) => word.replace(/[^A-Za-z0-9&]/g, ""))
+    .filter((word) => /[A-Za-z0-9]/.test(word) && !/^the$/i.test(word));
+  if (isAcronym(first)) return first;
+  const second = rest.find((word) => !GENERIC.has(word.toLowerCase()));
+  if (!second) return first.slice(0, 1).toUpperCase();
   return `${first[0]}${second[0]}`.toUpperCase();
 }

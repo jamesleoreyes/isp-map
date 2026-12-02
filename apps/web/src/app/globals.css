@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@isp-map/ui/theme.css";
+@import "@isp-map/ui/marks.css";
 @import "mapbox-gl/dist/mapbox-gl.css";
 
 /* Mapbox draws its attribution for a light map. */
