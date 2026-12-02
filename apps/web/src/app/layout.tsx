@@ -9,7 +9,7 @@ import { Providers } from "./providers";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "ISP Map: home internet across the US",
+  title: "ISP Map: Home internet across the US",
   description:
     "See what share of homes can get the internet service you want, anywhere in the US, from the FCC's broadband data.",
 };
