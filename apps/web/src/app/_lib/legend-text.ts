@@ -1,4 +1,5 @@
 import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
+import type { InView } from "./in-view";
 import type { Coloring } from "./map-colors";
 import { homesWord, shortPercent, tierWord } from "./offers.ts";
 import type { HoveredCell } from "./use-cell-hover";
@@ -56,4 +57,40 @@ export function hoveredText(cell: HoveredCell, coloring: Coloring): string {
   if (coloring.by === "share") return shareText(cell.matched, cell.homes);
   const best = bestText(cell.best, coloring.minDown);
   return `${best} here · ${homesWord(cell.homes)}`;
+}
+
+/** Fewer hexagons than this all alike say little about the map. */
+const ENOUGH = 10;
+
+const EVERY = "Every hexagon in view is";
+
+/** Every hexagon in view at the same share, as the map colors it, and what would set them apart. */
+function sameShare(share: number): string {
+  if (share >= 100) {
+    return `${EVERY} 100%. A faster speed or fewer connection types will show where homes differ.`;
+  }
+  if (share <= 0) {
+    return `${EVERY} under 1%. A slower speed or more connection types will show where homes differ.`;
+  }
+  return `${EVERY} ${share}%.`;
+}
+
+/** Every hexagon in view at the same best download, and what would set them apart. */
+function sameBest(best: number, minDown: number): string | null {
+  if (best < Math.max(1, minDown)) return null;
+  if (best === 1) return `${EVERY} under ${floorOf(2)}.`;
+  return `${EVERY} up to ${andUp(best)}. Fewer connection types will show where speeds differ.`;
+}
+
+/**
+ * What the legend says, quietly, once every hexagon in view shows the
+ * same, so the map is one flat color: what they show, and what would set
+ * them apart. Nothing while they differ, while too few are in view to
+ * mean much, or while none match, which the legend says its own way.
+ */
+export function sameText(inView: InView, coloring: Coloring): string | null {
+  if (inView.matches !== "some" || inView.cells < ENOUGH) return null;
+  const { share, best } = inView.same;
+  if (coloring.by === "share") return share === null ? null : sameShare(share);
+  return best === null ? null : sameBest(best, coloring.minDown);
 }

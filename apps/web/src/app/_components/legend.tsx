@@ -3,7 +3,7 @@ import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
 import type { Focus } from "../_lib/focus";
 import type { InView } from "../_lib/in-view";
-import { hoveredText } from "../_lib/legend-text";
+import { hoveredText, sameText } from "../_lib/legend-text";
 import type { Coloring } from "../_lib/map-colors";
 import { shortPercent } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
@@ -72,6 +72,22 @@ function HoverLine({
 }
 
 /**
+ * Said, quietly, while every hexagon in view shows the same, so the map
+ * is one flat color: what they all show, and what would set them apart.
+ */
+function AllAlike({
+  inView,
+  coloring,
+}: {
+  inView: InView;
+  coloring: Coloring;
+}) {
+  const text = sameText(inView, coloring);
+  if (!text) return null;
+  return <p className="text-muted-foreground text-xs">{text}</p>;
+}
+
+/**
  * Said in place of the scale when not one home in view matches: why the
  * map is all grey, and the way back to a map that isn't.
  */
@@ -102,8 +118,9 @@ function NoMatches({ onReset }: { onReset?: () => void }) {
 
 /**
  * The legend: the filter as a sentence, how the view does as a whole, the
- * scale, the cell under the pointer, and where the data is from. Pointing
- * at the scale picks out its hexagons on the map.
+ * scale, the cell under the pointer, word when every hexagon in view is
+ * alike, and where the data is from. Pointing at the scale picks out its
+ * hexagons on the map.
  */
 export function Legend({
   title,
@@ -165,6 +182,7 @@ export function Legend({
             coloring={coloring}
             streetZoom={streetZoom}
           />
+          <AllAlike inView={inView} coloring={coloring} />
         </>
       )}
       {limit !== null && (
