@@ -44,7 +44,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   finds the queue full, or waits 15 seconds, is answered 503 `BUSY` with
   `Retry-After`, which nothing keeps. A lookup places its point in a 2020
   census block through the Census Bureau's geocoder (`src/lib/census.ts`)
-  and answers for the finest unit with homes there.
+  and answers for the finest unit with homes there. With `SENTRY_DSN` set,
+  an error answered 500 goes to Better Stack (`src/lib/reporter.ts`) with
+  its stack, its route's pattern and the request's id, and nothing else of
+  the request; any URL's query and any number precise enough to be a point
+  are cut from its message.
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
@@ -238,9 +242,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   Postgres, the whole country loaded into it. A vintage reaches Neon by
   running the pipeline's `load` and `activate` against it.
 - **Each setting lives with what reads it.** Render keeps the API's
-  (`DATABASE_URL`, `WEB_ORIGINS`, `ORIGIN_SECRET`), Vercel the site's
-  (`NEXT_PUBLIC_*`), and the GitHub environment `production` the deploy's:
-  the secrets `DATABASE_URL_UNPOOLED`, `RENDER_API_KEY`,
+  (`DATABASE_URL`, `WEB_ORIGINS`, `ORIGIN_SECRET`, `SENTRY_DSN`), Vercel the
+  site's (`NEXT_PUBLIC_*`), and the GitHub environment `production` the
+  deploy's: the secrets `DATABASE_URL_UNPOOLED`, `RENDER_API_KEY`,
   `RENDER_DEPLOY_HOOK_URL` and `VERCEL_TOKEN`, and the variables `API_URL`,
   `WEB_URL`, `RENDER_SERVICE_ID`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
 - **Cloudflare holds the domain.** `ispmapus.com` and `www` point at Vercel
