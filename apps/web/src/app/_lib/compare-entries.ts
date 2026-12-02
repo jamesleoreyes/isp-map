@@ -145,24 +145,65 @@ function speedsOf(entry: Entry): Speed[] {
   });
 }
 
-function groupsOf(entry: Entry): Group[] {
-  if (entry.kind === "cell") return entry.item.offers.map((o) => o.group);
-  return entry.offers.flatMap((offer) => (offer.group ? [offer.group] : []));
+/** Why a provider misses, if it does, and the price it's quoted at. */
+type Verdict = { miss: Miss | null; quote: Quote | null };
+
+/**
+ * A hexagon's provider, weighed whole as CellIspList weighs it: against
+ * the filter by its homes' tiers, and priced in every group it offers.
+ */
+function cellVerdict(
+  item: CellIsp,
+  labels: ProviderPrices | undefined,
+  filter: Filter,
+  limit: number | null,
+): Verdict {
+  const groups = item.offers.map((offer) => offer.group);
+  return {
+    miss: missOf(
+      cellIspMeets(item, filter),
+      cellIspTiersMeet(item, anySpeed(filter)),
+      withinLimit(labels, filter, groups, limit),
+    ),
+    quote: quoteFor(labels, filter, groups),
+  };
 }
 
-/** Whether an entry meets the filter, and whether it would at any speed. */
-function meetsOf(entry: Entry, filter: Filter): [boolean, boolean] {
-  if (entry.kind === "cell") {
-    return [
-      cellIspMeets(entry.item, filter),
-      cellIspTiersMeet(entry.item, anySpeed(filter)),
-    ];
-  }
-  const offers: readonly (PlaceOffer | SatelliteOffer)[] = entry.offers;
-  return [
-    offers.some((offer) => offerMeets(offer, filter)),
-    offers.some((offer) => offerMeets(offer, anySpeed(filter))),
-  ];
+/** How far a miss is from meeting: none, the price alone, the speed, or the service. */
+const DISTANCE = { price: 1, speed: 2, other: 3 } as const;
+const distance = (miss: Miss | null) => (miss === null ? 0 : DISTANCE[miss]);
+
+/**
+ * A provider's offers at an address or across a state, weighed one at a
+ * time as OfferList and SatelliteList weigh them: each against the filter,
+ * and against the price limit in its own group. The provider comes as near
+ * to meeting as its nearest offer, and is quoted from the groups of the
+ * offers that near, so a plan for one offer never prices another.
+ */
+function offersVerdict(
+  offers: readonly (PlaceOffer | SatelliteOffer)[],
+  labels: ProviderPrices | undefined,
+  filter: Filter,
+  limit: number | null,
+): Verdict {
+  const weighed = offers.map((offer) => {
+    const groups: Group[] = offer.group ? [offer.group] : [];
+    const miss = missOf(
+      offerMeets(offer, filter),
+      offerMeets(offer, anySpeed(filter)),
+      withinLimit(labels, filter, groups, limit),
+    );
+    return { groups, miss };
+  });
+  const miss = weighed.reduce<Miss | null>(
+    (near, offer) =>
+      distance(offer.miss) < distance(near) ? offer.miss : near,
+    "other",
+  );
+  const groups = weighed
+    .filter((offer) => offer.miss === miss)
+    .flatMap((offer) => offer.groups);
+  return { miss, quote: quoteFor(labels, filter, groups) };
 }
 
 /** An entry as the comparison weighs it: why it misses the filters or the price limit, if it does; its price; and its best speed. */
@@ -174,8 +215,9 @@ export type Judged = {
 };
 
 /**
- * Weighs an entry as a panel's list does: it meets if any of its offers
- * does, and its price is quoted from the plans of every group it offers.
+ * Weighs an entry as a panel's list does: a hexagon's provider whole, and
+ * an address's or a state's offers one at a time, the provider meeting
+ * where any of them does.
  */
 export function judge(
   entry: Entry,
@@ -184,20 +226,13 @@ export function judge(
   limit: number | null,
 ): Judged {
   const labels = prices.get(entry.isp.id);
-  const groups = groupsOf(entry);
-  const [meets, meetsAtAnySpeed] = meetsOf(entry, filter);
+  const verdict =
+    entry.kind === "cell"
+      ? cellVerdict(entry.item, labels, filter, limit)
+      : offersVerdict(entry.offers, labels, filter, limit);
   const best = speedsOf(entry).reduce(
     (top, speed) => (faster(speed, top) > 0 ? speed : top),
     { down: 0, up: 0 },
   );
-  return {
-    entry,
-    miss: missOf(
-      meets,
-      meetsAtAnySpeed,
-      withinLimit(labels, filter, groups, limit),
-    ),
-    quote: quoteFor(labels, filter, groups),
-    best,
-  };
+  return { entry, ...verdict, best };
 }

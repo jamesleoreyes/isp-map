@@ -173,6 +173,39 @@ describe("judge", () => {
     assert.equal(wisp?.miss, "speed");
   });
 
+  it("weighs an address's offers one at a time, each against its own plans", () => {
+    // Fibre Co's fiber here is fast but dear, and its DSL too slow, though
+    // its DSL label lists a plan fast enough and cheap enough.
+    const labels = new Map<number, ProviderPrices>([
+      [
+        FIBRE.id,
+        {
+          ispId: FIBRE.id,
+          source: "https://example.com/labels",
+          checked: "2026-11-30",
+          plans: [
+            {
+              name: "Fiber 300",
+              group: "fiber",
+              down: 300,
+              up: 300,
+              monthly: 80,
+            },
+            { name: "DSL 100", group: "dsl", down: 100, up: 20, monthly: 45 },
+          ],
+        },
+      ],
+    ]);
+    const [fibre] = placeEntries(ADDRESS).ground;
+    assert.ok(fibre);
+    const capped = judge(fibre, DEFAULT_FILTER, labels, 50);
+    assert.equal(capped.miss, "price");
+    assert.equal(capped.quote?.plan.name, "Fiber 300");
+    const open = judge(fibre, DEFAULT_FILTER, labels, null);
+    assert.equal(open.miss, null);
+    assert.equal(open.quote?.plan.name, "Fiber 300");
+  });
+
   it("reads a provider's best speed, a hexagon's tiers as their slowest", () => {
     const [fibre] = weighed(placeEntries(ADDRESS).ground) ?? [];
     assert.deepEqual(fibre?.best, { down: 1000, up: 1000 });
