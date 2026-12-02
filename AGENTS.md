@@ -8,7 +8,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 ## Where things live
 
 - `apps/web`: the site (Next.js 16): the map, its filters, its legend, the
-  panels for an address and a hexagon, and `/about`. Read
+  panels for an address and a hexagon, the comparison that lines places up
+  a row to each provider, and `/about`. Read
   `apps/web/node_modules/next/dist/docs/` before changing it: this Next.js
   is newer than your training data. Mapbox draws only in the browser, so
   the map loads through `next/dynamic` with `ssr: false`. The filters, the
@@ -24,7 +25,13 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   water, roads, borders and names, which are drawn to read on any of their
   colors, and highways carry their numbers. Providers' logos are in
   `public/providers`, each from the provider's own site, as `SOURCES.md`
-  there says.
+  there says. The site's own mark is drawn in `brand/`, and its icons are
+  made from it. Search engines are let in on the production deploy alone
+  (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them to stay out.
+  The site installs as an app. Its service worker, `public/sw.js`, is
+  plain JavaScript with no build step, registered by production builds
+  alone, and `/offline` is what it shows when a page can't load. Bump
+  `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
@@ -138,7 +145,8 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - **An address never leaves the browser.** What someone types goes to Mapbox
   only, as do the point of a house number clicked at street zoom, which
   Mapbox names the address of, and a clicked hexagon's middle, which it
-  names the state of for its satellite offers. Mapbox's results are never
+  names the neighborhood, postcode, town and state of, for the hexagon's
+  title and its satellite offers. Mapbox's results are never
   stored: the places picked in a visit, which the empty search box lists,
   and those set aside to compare stay in the page's memory and go when it
   closes. What someone typed for a place they picked is their own words,
@@ -154,7 +162,12 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   there. Where the visitor is, found only when they ask the map to find
   them, moves the map and marks it. The point itself is never sent, kept,
   or written to the site's address; the view it lands on asks for its
-  tiles and providers by its snapped box, as any view does.
+  tiles and providers by its snapped box, as any view does. The service
+  worker keeps only the site's own files: the build's, named by their
+  content, the icons, the manifest and `/offline`. It never answers or
+  keeps a request to another site, Mapbox's or the API's, nor anything but
+  a GET, and never keeps a page, so no view, filter or search lands in its
+  caches.
 - **`/healthz` never touches the database.** Render asks it every few
   seconds, and a query that often would keep Neon awake all month.
 - **Say where the data comes from.** The site credits the FCC, Mapbox and
