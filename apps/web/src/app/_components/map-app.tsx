@@ -49,7 +49,10 @@ function MissingToken() {
   );
 }
 
-/** The legend, titled with the filter: across the foot of a narrow screen, at the corner of a wide one. */
+/**
+ * The legend, titled with the filter: across the foot of a narrow screen,
+ * at the corner of a wide one. A touch screen aims above it (use-cell-aim.ts).
+ */
 function LegendCard({
   filter,
   ispNames,
@@ -63,7 +66,10 @@ function LegendCard({
       ? describeBest(filter, ispNames)
       : describeFilter(filter, ispNames);
   return (
-    <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
+    <MapCard
+      data-slot="legend-card"
+      className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88"
+    >
       <Legend title={title} phrase={panelPhrase(filter, ispNames)} {...props} />
     </MapCard>
   );
@@ -141,6 +147,7 @@ function MapView({ app }: { app: App }) {
           onMoveEnd={app.onMoveEnd}
           onInView={app.setInView}
           focus={app.focus}
+          room={{ wide: app.wide, panelOpen: app.panelOpen }}
         />
       )}
       {!vintage && app.meta.failureCount > 0 && (

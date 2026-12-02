@@ -2,6 +2,7 @@
 
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import type { MapMouseEvent, MapRef } from "react-map-gl/mapbox";
+import { sameCell } from "./aim";
 import { CELLS_LAYER } from "./coverage-buffer";
 
 /** The cell under the pointer, as the legend shows it. */
@@ -64,14 +65,27 @@ function useFollowSwap(
   return outlined;
 }
 
-/** Outlines the cell under the pointer, in the copy on show, and reports it. */
+/**
+ * Outlines the cell under the pointer, in the copy on show, and reports it.
+ * A touch screen aims instead (use-cell-aim.ts), with the same outline and
+ * report, but only when what it aims at says something new.
+ */
 export function useCellHover(
   mapRef: RefObject<MapRef | null>,
   source: string,
   onHover: (cell: HoveredCell | null) => void,
 ) {
   const hovered = useRef<string | null>(null);
-  const outlined = useFollowSwap(mapRef, source, hovered, onHover);
+  // What the legend was last told, from the pointer, an aim or a swap.
+  const told = useRef<HoveredCell | null>(null);
+  const report = useCallback(
+    (cell: HoveredCell | null) => {
+      told.current = cell;
+      onHover(cell);
+    },
+    [onHover],
+  );
+  const outlined = useFollowSwap(mapRef, source, hovered, report);
   const mark = useCallback(
     (id: string | null) => {
       const map = mapRef.current?.getMap();
@@ -95,13 +109,20 @@ export function useCellHover(
     (event: MapMouseEvent) => {
       const cell = cellOf(event.features?.[0]);
       mark(cell?.h3 ?? null);
-      onHover(cell);
+      report(cell);
     },
-    [mark, onHover],
+    [mark, report],
   );
   const onMouseLeave = useCallback(() => {
     mark(null);
-    onHover(null);
-  }, [mark, onHover]);
-  return { onMouseMove, onMouseLeave };
+    report(null);
+  }, [mark, report]);
+  const aimAt = useCallback(
+    (cell: HoveredCell | null) => {
+      mark(cell?.h3 ?? null);
+      if (!sameCell(told.current, cell)) report(cell);
+    },
+    [mark, report],
+  );
+  return { onMouseMove, onMouseLeave, aimAt };
 }

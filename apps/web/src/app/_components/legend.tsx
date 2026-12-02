@@ -34,7 +34,11 @@ function ViewHeadline({ inView, phrase }: { inView: InView; phrase: string }) {
     </p>
   );
 }
-/** The cell under the pointer, or what a click shows: a hexagon's homes, or at street zoom, a house's providers. */
+/**
+ * The cell under the pointer, or on a touch screen the one the map aims at,
+ * or what a click shows: a hexagon's homes, or at street zoom, a house's
+ * providers.
+ */
 function HoverLine({
   hovered,
   coloring,

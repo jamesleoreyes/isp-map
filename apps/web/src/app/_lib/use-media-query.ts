@@ -12,6 +12,9 @@ export const WIDE = "(min-width: 64rem)";
  */
 export const ROOMY = "(min-width: 90rem)";
 
+/** A touch screen, where a finger is the pointer: there's nothing to hover with. */
+export const COARSE = "(pointer: coarse)";
+
 /**
  * Whether a media query matches, kept current as it changes. The server and
  * the first render in the browser say no, so the page they draw agrees.
