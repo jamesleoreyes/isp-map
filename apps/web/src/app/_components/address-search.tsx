@@ -122,7 +122,8 @@ function useSearchBox({ near, onPick, onClear, onLocate }: Props) {
       keepOpen.current = true;
       return setText(choice.query);
     }
-    if (choice && !choice.recent) history.keep(search.query);
+    // What was typed, not the search it settled into a moment later.
+    if (choice && !choice.recent) history.keep(text);
     setPicked(choice?.place ?? null);
     if (choice) found.pick(choice.place);
   };
