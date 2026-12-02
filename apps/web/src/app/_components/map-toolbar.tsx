@@ -58,6 +58,7 @@ function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
       <Tool
         label={out ? "Zoomed all the way out" : "Zoom out"}
         side="top"
+        keys={["−"]}
         className="max-lg:hidden"
         off={out}
         onClick={act((map, cover, byHand) => zoomStep(map, cover, -1, byHand))}
@@ -67,6 +68,7 @@ function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
       <Tool
         label={most ? "Zoomed all the way in" : "Zoom in"}
         side="top"
+        keys={["+"]}
         className="max-lg:hidden"
         off={most}
         onClick={act((map, cover, byHand) => zoomStep(map, cover, 1, byHand))}

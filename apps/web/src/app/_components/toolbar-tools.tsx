@@ -78,6 +78,7 @@ export function LocateTool({ find, side }: { find: FindMe; side: Side }) {
     <Tool
       label={label[find.state]}
       side={side}
+      keys={["L"]}
       off={find.state === "locating"}
       onClick={find.locate}
     >

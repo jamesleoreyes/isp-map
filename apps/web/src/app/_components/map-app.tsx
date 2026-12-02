@@ -13,6 +13,7 @@ import { MapCard } from "./map-card";
 import { MapToolbar } from "./map-toolbar";
 import { SearchCard } from "./search-card";
 import { SelectionPanel } from "./selection-panel";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 
 // Mapbox draws with WebGL, which only a browser has.
 const CoverageMap = dynamic(
@@ -141,6 +142,10 @@ export function MapApp() {
           picked={app.picked}
         />
       )}
+      <ShortcutsDialog
+        open={app.keys.helpOpen}
+        onOpenChange={app.keys.setHelpOpen}
+      />
     </>
   );
 }

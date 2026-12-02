@@ -15,6 +15,7 @@ import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
 import type { Matches } from "./use-matches-in-view";
 import { useMediaQuery, WIDE } from "./use-media-query";
+import { usePageKeys } from "./use-page-keys";
 import { usePickHome } from "./use-pick-home";
 import { useResetFilters } from "./use-reset-filters";
 import { useSelection } from "./use-selection";
@@ -76,6 +77,12 @@ export function useMapApp() {
   const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
   // Where the visitor is, only ever in memory: it moves and marks the map.
   const findMe = useFindMe(mapRef, wide, picked.selection !== null);
+  const keys = usePageKeys({
+    mapRef,
+    wide,
+    panelOpen: picked.selection !== null,
+    locate: findMe.locate,
+  });
   const pickHome = usePickHome(picked);
   const zoomIn = useDoubleZoom(mapRef, wide);
   const search = useSearch(mapRef, picked);
@@ -96,6 +103,7 @@ export function useMapApp() {
     matches,
     setMatches,
     findMe,
+    keys,
     mapRef,
     picked,
     pickHome,

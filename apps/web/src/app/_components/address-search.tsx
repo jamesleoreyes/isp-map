@@ -18,6 +18,7 @@ import {
   suggestionLabel,
 } from "../_lib/geocode";
 import { useDebounced } from "../_lib/use-debounced";
+import { SEARCH_ID } from "../_lib/use-page-keys";
 
 const MIN_LETTERS = 3;
 
@@ -138,6 +139,7 @@ export function AddressSearch({
       isItemEqualToValue={(a: Suggestion, b: Suggestion) => a.id === b.id}
     >
       <ComboboxInput
+        id={SEARCH_ID}
         aria-label="Search for an address"
         placeholder="Search for an address"
         size="lg"
