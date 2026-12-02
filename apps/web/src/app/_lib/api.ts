@@ -16,7 +16,11 @@ import {
   type SatelliteAnswer,
   satelliteAnswer,
 } from "@isp-map/validation";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { z } from "zod/mini";
 import { ApiFailure, mayRecover } from "./api-failure";
 import { API_URL } from "./settings";
@@ -93,6 +97,29 @@ export const cellQuery = (vintage: string, h3: string, filter: Filter) =>
     queryFn: () =>
       read(`/v1/${vintage}/cells/${h3}?${filterQuery(filter)}`, cellAnswer),
   });
+
+/**
+ * A cell's newest answer in memory, for whatever filter it was asked for:
+ * what's shown of it while the answer for a new filter is on its way.
+ */
+export function lastCellAnswer(
+  client: QueryClient,
+  vintage: string,
+  h3: string,
+): CellAnswer | undefined {
+  let last: CellAnswer | undefined;
+  let at = Number.NEGATIVE_INFINITY;
+  const cached = client.getQueryCache().findAll({
+    queryKey: ["cell", vintage, h3],
+  });
+  for (const { state } of cached) {
+    if (state.data !== undefined && state.dataUpdatedAt > at) {
+      last = state.data as CellAnswer;
+      at = state.dataUpdatedAt;
+    }
+  }
+  return last;
+}
 
 /** What each satellite provider reports across a state, for a hexagon's panel. */
 export const satelliteQuery = (vintage: string, state: string) =>

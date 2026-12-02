@@ -107,6 +107,17 @@ export function Opens({
 }
 
 /**
+ * Where a provider's item is, and who keeps whether it's open: an item of
+ * a panel's list, open on its own; or, in a comparison's row, a place's
+ * cell, which opens and closes with the row.
+ */
+export type ItemProps = {
+  as?: "li" | "div";
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+/**
  * A provider in a panel's list: its name's line, then a line for each kind
  * of service it offers. Its name opens what those come to and the label
  * its price is from. One the filters miss is dimmed.
@@ -116,8 +127,11 @@ export function ProviderItem({
   meets,
   quote,
   more,
+  as: Item = "li",
+  open: kept,
+  onOpenChange,
   children,
-}: {
+}: ItemProps & {
   isp: Isp;
   meets: boolean;
   quote: Quote | null;
@@ -125,11 +139,13 @@ export function ProviderItem({
   more: boolean;
   children: (open: boolean) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = kept ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const id = useId();
   const opens = more || quote !== null;
   return (
-    <li
+    <Item
       className={
         meets
           ? "flex flex-col gap-1 py-2.5"
@@ -154,6 +170,6 @@ export function ProviderItem({
       {!meets && (
         <span className="sr-only">Doesn&apos;t meet your filter.</span>
       )}
-    </li>
+    </Item>
   );
 }

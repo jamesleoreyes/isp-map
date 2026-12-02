@@ -4,7 +4,9 @@ import { Button } from "@isp-map/ui/components/button";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 import { PINS_MAX } from "../_lib/pins";
+import { type CompareTable, useCompareTable } from "../_lib/use-compare-table";
 import type { Compared } from "../_lib/use-compared";
+import { SortLine } from "./cell-panel";
 import { CompareColumns } from "./compare-columns";
 import type { PanelData } from "./compare-pin";
 import { CompareTabs } from "./compare-tabs";
@@ -89,12 +91,71 @@ function CountLine({ count, roomy }: { count: number; roomy: boolean }) {
 }
 
 /**
- * The panel while places are compared, each in the panel it has when it's
- * picked, lettered as the map marks them: side by side where there's room
- * for them, and in tabs where there isn't, with the slot for the next
- * place while there's room for it. Once it's full, a place picked waits
- * above them to be swapped in. Done goes back to the panel for what's
- * picked; the × closes it all.
+ * The comparison's heading: its title, how many places it holds, Done and
+ * the ×, and under them, once for every place, the key to the bars and
+ * the order their providers keep. Its words wrap to the places' width
+ * rather than widening the panel.
+ */
+function CompareHead({
+  count,
+  roomy,
+  table,
+  byPrice,
+  onSort,
+  onDone,
+  onClose,
+}: {
+  count: number;
+  roomy: boolean;
+  table: CompareTable;
+  byPrice: boolean;
+  onSort: (byPrice: boolean) => void;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <header className="flex flex-col gap-3 [contain:inline-size]">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold leading-snug">Compare places</h2>
+          <p className="text-muted-foreground text-sm">
+            <CountLine count={count} roomy={roomy} />
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={onDone} className={PRESS}>
+          Done
+        </Button>
+        <Button
+          aria-label="Close"
+          onClick={onClose}
+          size="icon-sm"
+          variant="ghost"
+          className={PRESS}
+        >
+          <XIcon />
+        </Button>
+      </div>
+      {count > 0 && (
+        <SortLine
+          count={table.count}
+          bars={table.bars}
+          byPrice={byPrice}
+          onChange={onSort}
+        />
+      )}
+    </header>
+  );
+}
+
+/**
+ * The panel while places are compared, lettered as the map marks them:
+ * side by side where there's room for them, each provider on one row
+ * across them, and in tabs where there isn't, each place in the panel it
+ * has when it's picked, with the slot for the next place while there's
+ * room for it. Their providers keep one order, the fastest first or the
+ * cheapest, set once for them all under the heading, with the key to the
+ * bars. Once it's full, a place picked waits above them to be swapped in.
+ * Done goes back to the panel for what's picked; the × closes it all.
  */
 export function CompareView({
   compared,
@@ -129,6 +190,8 @@ export function CompareView({
   onClose: () => void;
 }) {
   const [aimed, setAimed] = useState<string | null>(null);
+  const [byPrice, setByPrice] = useState(false);
+  const table = useCompareTable(compared, data.vintage, data.filter, byPrice);
   const swap = (key: string) => {
     setAimed(null);
     onSwap(key);
@@ -145,27 +208,15 @@ export function CompareView({
       aria-label="Compare places"
       className="flex max-h-full min-h-0 flex-1 flex-col gap-3"
     >
-      {/* Its words wrap to the places' width rather than widening the panel. */}
-      <header className="flex items-start gap-2 [contain:inline-size]">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-semibold leading-snug">Compare places</h2>
-          <p className="text-muted-foreground text-sm">
-            <CountLine count={compared.length} roomy={roomy} />
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={onDone} className={PRESS}>
-          Done
-        </Button>
-        <Button
-          aria-label="Close"
-          onClick={onClose}
-          size="icon-sm"
-          variant="ghost"
-          className={PRESS}
-        >
-          <XIcon />
-        </Button>
-      </header>
+      <CompareHead
+        count={compared.length}
+        roomy={roomy}
+        table={table}
+        byPrice={byPrice}
+        onSort={setByPrice}
+        onDone={onDone}
+        onClose={onClose}
+      />
       <p className="sr-only" aria-live="polite">
         {waiting
           ? `${waiting.title} is waiting. Swap it in for one of the places compared, or keep them.`
@@ -181,10 +232,11 @@ export function CompareView({
         />
       )}
       {roomy ? (
-        <CompareColumns {...places} />
+        <CompareColumns {...places} table={table} />
       ) : (
         <CompareTabs
           {...places}
+          order={{ byPrice, rank: table.rank }}
           onShow={onShow}
           tabsAt={sheet ? "bottom" : "top"}
         />

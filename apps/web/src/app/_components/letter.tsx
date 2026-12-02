@@ -28,12 +28,19 @@ export function Letter({
 }
 
 /**
- * The place a panel stands for while places are compared, side by side or
- * in tabs: the letter it goes by, and its name, which for a hexagon says
- * it's an area, in its neighborhood or town. A panel heads itself with
- * them, and its × takes the place out of the comparison.
+ * How the places compared order their providers, all in one order: the
+ * cheapest first or not, and each provider's place in that order.
  */
-export type PanelPlace = { letter: string; title: string };
+export type SharedOrder = { byPrice: boolean; rank: (ispId: number) => number };
+
+/**
+ * The place a panel stands for while places are compared, in tabs: the
+ * letter it goes by, and its name, which for a hexagon says it's an area,
+ * in its neighborhood or town. A panel heads itself with them, and its ×
+ * takes the place out of the comparison. Its lists keep to the order the
+ * comparison sets, whose toggle and key it leaves to the comparison.
+ */
+export type PanelPlace = { letter: string; title: string; order?: SharedOrder };
 
 const ComparedContext = createContext<PanelPlace | null>(null);
 

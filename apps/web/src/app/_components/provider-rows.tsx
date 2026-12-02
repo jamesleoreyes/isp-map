@@ -13,7 +13,7 @@ import {
   tierSpeed,
 } from "../_lib/offers";
 import type { Quote } from "../_lib/prices";
-import { Opens, ProviderItem } from "./provider-item";
+import { type ItemProps, Opens, ProviderItem } from "./provider-item";
 import { MeterLine, NoteLine, PairLines } from "./service-lines";
 
 type TierOffer = CellIsp["offers"][number];
@@ -30,28 +30,41 @@ export function fastestFirst(offers: readonly TierOffer[]): TierOffer[] {
   });
 }
 
-/** One provider's offer at a place, and how many of the place's homes it's for. */
+type Isp = PlaceOffer["isp"];
+
+/**
+ * A provider's offers at a place, a line to each, and how many of the
+ * place's homes each is for: one offer in a panel's list, or all of them
+ * in a comparison's row.
+ */
 export function OfferRow({
-  offer,
+  isp,
+  offers,
   of,
   meets,
   quote,
+  item,
 }: {
-  offer: PlaceOffer;
+  isp: Isp;
+  offers: readonly PlaceOffer[];
   of: number;
   meets: boolean;
   quote: Quote | null;
+  item?: ItemProps;
 }) {
   return (
-    <ProviderItem isp={offer.isp} meets={meets} quote={quote} more={false}>
-      {() => (
-        <NoteLine
-          group={offer.group}
-          lowLatency={offer.lowLatency}
-          speed={offerSpeed(offer.maxDown, offer.maxUp)}
-          note={reach(offer.homes, of)}
-        />
-      )}
+    <ProviderItem isp={isp} meets={meets} quote={quote} more={false} {...item}>
+      {() =>
+        offers.map((offer) => (
+          <NoteLine
+            key={offer.tech}
+            group={offer.group}
+            lowLatency={offer.lowLatency}
+            speed={offerSpeed(offer.maxDown, offer.maxUp)}
+            note={reach(offer.homes, of)}
+          />
+        ))
+      }
     </ProviderItem>
   );
 }
@@ -68,15 +81,17 @@ export function CellIspRow({
   meets,
   quote,
   filter,
+  item,
 }: {
   isp: CellIsp;
   of: number | null;
   meets: boolean;
   quote: Quote | null;
   filter: Filter;
+  item?: ItemProps;
 }) {
   return (
-    <ProviderItem isp={isp.isp} meets={meets} quote={quote} more>
+    <ProviderItem isp={isp.isp} meets={meets} quote={quote} more {...item}>
       {(open) =>
         fastestFirst(isp.offers).map((offer) => {
           const coverage = coverageOf(offer, filter, isp.isp.slug);
@@ -104,26 +119,33 @@ export function CellIspRow({
   );
 }
 
-/** A satellite offer across the place's state. */
+/** A provider's satellite offers across the place's state, a line to each. */
 export function SatelliteRow({
-  offer,
+  isp,
+  offers,
   meets,
   quote,
+  item,
 }: {
-  offer: SatelliteOffer;
+  isp: Isp;
+  offers: readonly SatelliteOffer[];
   meets: boolean;
   quote: Quote | null;
+  item?: ItemProps;
 }) {
   return (
-    <ProviderItem isp={offer.isp} meets={meets} quote={quote} more={false}>
-      {() => (
-        <NoteLine
-          group={offer.group}
-          lowLatency={offer.lowLatency}
-          speed={offerSpeed(offer.maxDown, offer.maxUp)}
-          note={`${shortPercent(offer.share, 1)} of the state`}
-        />
-      )}
+    <ProviderItem isp={isp} meets={meets} quote={quote} more={false} {...item}>
+      {() =>
+        offers.map((offer) => (
+          <NoteLine
+            key={offer.tech}
+            group={offer.group}
+            lowLatency={offer.lowLatency}
+            speed={offerSpeed(offer.maxDown, offer.maxUp)}
+            note={`${shortPercent(offer.share, 1)} of the state`}
+          />
+        ))
+      }
     </ProviderItem>
   );
 }
