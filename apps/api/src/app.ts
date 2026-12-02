@@ -26,20 +26,26 @@ const LOOKUP_LIMIT = { limit: 20, windowMs: 60_000 };
  * Who may read the API from a browser. Its GET answers are public, and
  * Cloudflare keeps them by their address alone, whoever asked first, so
  * any site may read them. A lookup, the one POST, comes only from the
- * sites in WEB_ORIGINS.
+ * sites in WEB_ORIGINS. A preflight is answered for the method it asks
+ * about, so another site's GET that has to ask first is let through too.
  */
 function corsFor(webOrigins: readonly string[]): MiddlewareHandler {
-  const anySite = cors({ origin: "*", allowMethods: ["GET"] });
+  const anySite = cors({ origin: "*", allowMethods: ["GET"], maxAge: 86_400 });
   const ourSites = cors({
     origin: originMatcher(webOrigins),
     allowMethods: ["GET", "POST"],
     allowHeaders: ["Content-Type"],
     maxAge: 86_400,
   });
-  return (c, next) =>
-    c.req.method === "GET" || c.req.method === "HEAD"
+  return (c, next) => {
+    const method =
+      c.req.method === "OPTIONS"
+        ? c.req.header("Access-Control-Request-Method")
+        : c.req.method;
+    return method === "GET" || method === "HEAD"
       ? anySite(c, next)
       : ourSites(c, next);
+  };
 }
 
 export function createApp(options: AppOptions) {

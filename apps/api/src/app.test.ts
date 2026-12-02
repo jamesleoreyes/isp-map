@@ -130,6 +130,23 @@ test("a lookup's preflight is allowed only from the site", async () => {
   assert.equal(theirs.headers.get("Access-Control-Allow-Origin"), null);
 });
 
+test("any site's preflight for a GET is allowed", async () => {
+  const res = await app.request("/v1/prices", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://elsewhere.example",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "Content-Type",
+    },
+  });
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(
+    res.headers.get("Access-Control-Allow-Headers") ?? "",
+    /content-type/i,
+  );
+});
+
 test("the ISPs come with their groups", async () => {
   const res = await app.request("/v1/2025-06/isps");
   const body = (await res.json()) as { slug: string; groups: string[] }[];
