@@ -9,21 +9,26 @@ import MapGL, {
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
 import { copyIds } from "../_lib/coverage-buffer";
+import type { Focus } from "../_lib/focus";
 import type { Home } from "../_lib/homes";
+import type { InView } from "../_lib/in-view";
 import {
   type Coloring,
   type MapColors,
   readBasemapColors,
   readMapColors,
 } from "../_lib/map-colors";
+import { mapSettled } from "../_lib/map-idle";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import { useArrivalFlash } from "../_lib/use-arrival-flash";
 import type { HoveredCell } from "../_lib/use-cell-hover";
+import type { Compared } from "../_lib/use-compared";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
 import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
-import { type Matches, useMatchesInView } from "../_lib/use-matches-in-view";
+import { useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
+import { CompareMarks } from "./compare-marks";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import {
   HoveredHome,
@@ -123,14 +128,21 @@ type CoverageMapProps = {
   marker: { lng: number; lat: number } | null;
   /** Where the visitor is, once they've asked the map to find them. */
   you: { lng: number; lat: number } | null;
+  /**
+   * The places compared, which the map letters as the panel does, and the
+   * one being looked at, which it picks out.
+   */
+  compared: { marks: readonly Compared[]; lit: string | null };
   /** Where the map opens. */
   initial: { lat: number; lng: number; zoom: number };
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
   onMoveEnd?: (byHand: boolean) => void;
   /** The basemap, Mapbox's light or dark style unless given. */
   mapStyle?: MapProps["mapStyle"];
-  /** Whenever the map settles: whether any home in view matches the filter. */
-  onMatches?: (matches: Matches) => void;
+  /** Whenever the map settles: what's in view, and whether any of it matches the filter. */
+  onInView?: (view: InView) => void;
+  /** The part of the legend's scale to pick out, dimming every cell outside it. */
+  focus: Focus | null;
   /** A click on a house number, at street zoom. */
   onHomeClick: (home: Home) => void;
   /** A double click or tap, which zooms in: see use-map-click.ts. */
@@ -147,10 +159,12 @@ export function CoverageMap({
   selectedCell,
   marker,
   you,
+  compared,
   initial,
   onMoveEnd,
   mapStyle,
-  onMatches,
+  onInView,
+  focus,
   onHomeClick,
   onDoubleClick,
 }: CoverageMapProps) {
@@ -164,7 +178,7 @@ export function CoverageMap({
     onHomeClick,
     onDoubleClick,
   });
-  useMatchesInView(mapRef, front.fill, colors !== null, onMatches);
+  useMatchesInView(mapRef, front.fill, colors !== null, onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
@@ -182,20 +196,36 @@ export function CoverageMap({
       onLoad={onLoaded}
       onStyleData={restyle}
       onMoveEnd={onMoved}
+      onIdle={mapSettled}
       {...pointer.handlers}
     >
       {colors && (
-        <CoverageLayers buffer={buffer} colors={colors} beforeIds={beforeIds} />
+        <CoverageLayers
+          buffer={buffer}
+          colors={colors}
+          beforeIds={beforeIds}
+          focus={focus}
+        />
       )}
       {colors && selectedCell && (
         <SelectedCell
+          key={selectedCell[0]?.join()}
           boundary={selectedCell}
           color={colors.hover}
           beforeId={beforeIds.line}
         />
       )}
       {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
-      {you && <YouMarker lng={you.lng} lat={you.lat} />}
+      {colors && compared.marks.length > 0 && (
+        <CompareMarks
+          {...compared}
+          color={colors.hover}
+          beforeId={beforeIds.line}
+        />
+      )}
+      {you && (
+        <YouMarker key={`${you.lng},${you.lat}`} lng={you.lng} lat={you.lat} />
+      )}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
     </MapGL>
   );

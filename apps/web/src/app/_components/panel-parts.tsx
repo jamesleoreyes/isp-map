@@ -10,10 +10,15 @@ import { Spinner } from "@isp-map/ui/components/spinner";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { asOfDate } from "../_lib/describe";
+import { FadingScroll } from "./fading-scroll";
+import { Letter, useComparedPanel } from "./letter";
 
 /**
  * A panel's frame: its heading, a close button, and what it shows, which
- * scrolls. While it loads something new, a small spinner sits by the title.
+ * scrolls, fading at an edge with more beyond it. While it loads something
+ * new, a small spinner sits by the title. As one of the places compared,
+ * it heads itself with the place's letter and name, and its × takes the
+ * place out.
  */
 export function PanelShell({
   title,
@@ -28,15 +33,22 @@ export function PanelShell({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const compared = useComparedPanel();
+  const name = compared?.title ?? title;
   return (
     <section
-      aria-label={title}
+      aria-label={compared ? `${compared.letter}: ${name}` : name}
       className="flex max-h-full min-h-0 flex-col gap-3"
     >
       <header className="flex items-start gap-2">
+        {compared && (
+          <span className="pt-0.5">
+            <Letter letter={compared.letter} />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="font-semibold leading-snug">{title}</h2>
+            <h2 className="font-semibold leading-snug">{name}</h2>
             {busy && (
               <span
                 aria-hidden="true"
@@ -49,7 +61,7 @@ export function PanelShell({
           {detail && <p className="text-muted-foreground text-sm">{detail}</p>}
         </div>
         <Button
-          aria-label="Close"
+          aria-label={compared ? `Take ${name} out` : "Close"}
           onClick={onClose}
           size="icon-sm"
           variant="ghost"
@@ -58,10 +70,9 @@ export function PanelShell({
           <XIcon />
         </Button>
       </header>
-      {/* touch-auto: a sheet takes touches to drag, and this part scrolls instead. */}
-      <div className="-mx-3.5 flex min-h-0 touch-auto flex-col gap-3 overflow-y-auto px-3.5">
-        {children}
-      </div>
+      <FadingScroll>
+        <div className="flex flex-col gap-3 px-3.5">{children}</div>
+      </FadingScroll>
     </section>
   );
 }

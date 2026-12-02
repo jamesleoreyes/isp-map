@@ -8,12 +8,20 @@ import { cellQuery } from "./api";
 import {
   type Bounds,
   centerCell,
+  middleOf,
   panelCover,
-  reveal,
   showPlace,
 } from "./camera";
 import type { Suggestion } from "./geocode";
 import { pendingLookup } from "./pending-lookup";
+import { asDrawn, reveal } from "./reveal";
+
+/**
+ * How places compared are laid out, which the camera keeps picks clear of:
+ * side by side in columns, which grow the panel as each joins, or in tabs,
+ * in a panel as wide as one; null while nothing is compared.
+ */
+export type Comparing = "columns" | "tabs" | null;
 
 /** What a panel is open for: an address someone picked, or a hexagon they clicked. */
 export type Selection =
@@ -34,6 +42,24 @@ function pickedCell(current: Picked, h3: string | null): Picked {
   const wasCell = current.selection?.kind === "cell";
   if (h3) return { selection: { kind: "cell", h3 }, fromCell: wasCell };
   return wasCell ? { selection: null, fromCell: false } : current;
+}
+
+/**
+ * Moves a clicked hexagon to the middle of what the cards leave in view, at
+ * the same zoom; while places are compared, only its middle, where its
+ * letter goes, out from under the panel as it's drawn, so a place picked
+ * beside or below it, and the places picked before, stay where they are.
+ */
+function glideTo(
+  map: MapRef,
+  at: Point,
+  cover: ReturnType<typeof panelCover>,
+  bounds: Bounds | null,
+  comparing: Comparing,
+) {
+  if (!comparing) return centerCell(map, at, cover, bounds);
+  const [lng, lat] = bounds ? middleOf(bounds) : [at.lng, at.lat];
+  reveal(map, { lng, lat }, asDrawn(map, cover, comparing === "columns"));
 }
 
 /** While a panel is open, Escape closes it, unless something inside already took the key. */
@@ -61,6 +87,8 @@ export function useSelection(
   vintage: string | undefined,
   filter: Filter,
   wide: boolean,
+  /** Whether places are being compared, when a picked hexagon moves the map only to clear it of the panel. */
+  comparing: Comparing = null,
 ) {
   const [{ selection, fromCell }, setPicked] = useState<Picked>({
     selection: null,
@@ -83,25 +111,29 @@ export function useSelection(
       const map = mapRef.current;
       const cover = map ? panelCover(map, wide) : null;
       if (map && cover && fly) showPlace(map, place, cover);
-      else if (map && cover) reveal(map, place, cover);
+      else if (map && cover) {
+        const shown = comparing
+          ? asDrawn(map, cover, comparing === "columns")
+          : cover;
+        reveal(map, place, shown);
+      }
       setPicked({
-        selection: place.isAddress ? { kind: "place", place } : null,
+        selection: place.kind === "address" ? { kind: "place", place } : null,
         fromCell: false,
       });
     },
-    [mapRef, wide, lookup],
+    [mapRef, wide, lookup, comparing],
   );
-  // A clicked hexagon glides to the middle of what the cards leave in view, at the same zoom.
   const pickCell = useCallback(
     (picked: string | null, at?: Point, bounds: Bounds | null = null) => {
       lookup.callOff();
       const map = mapRef.current;
       if (picked && at && map) {
-        centerCell(map, at, panelCover(map, wide), bounds);
+        glideTo(map, at, panelCover(map, wide), bounds, comparing);
       }
       setPicked((current) => pickedCell(current, picked));
     },
-    [mapRef, wide, lookup],
+    [mapRef, wide, lookup, comparing],
   );
   const close = useCallback(() => {
     lookup.callOff();

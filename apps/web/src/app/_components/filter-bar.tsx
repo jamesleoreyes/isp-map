@@ -15,6 +15,14 @@ import { useId } from "react";
 import type { ColorBy } from "../_lib/map-colors";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { Field, Section } from "./filter-layout";
+import {
+  COLOR_BY_NOTE,
+  CONNECTION_NOTE,
+  LATENCY_NOTE,
+  SPEED_NOTE,
+} from "./filter-notes";
+import { FilterPresets } from "./filter-presets";
+import { InfoTip } from "./info-tip";
 import { IspPicker } from "./isp-picker";
 import { type Segment, Segmented } from "./segmented";
 import { TechChips } from "./tech-chips";
@@ -46,7 +54,7 @@ type Set = (changes: Partial<Filter>) => void;
 /** The slowest download and upload that count. */
 function SpeedSection({ filter, set }: { filter: Filter; set: Set }) {
   return (
-    <Section title="Speed" aside="Mbps">
+    <Section title="Speed" aside="Mbps" info={SPEED_NOTE}>
       {() => (
         <>
           <Field label="Download">
@@ -88,9 +96,12 @@ function LowLatency({
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex flex-col gap-0.5">
-        <Label htmlFor={id} className="font-normal text-sm/5">
-          Low latency only
-        </Label>
+        <span className="flex items-center gap-1">
+          <Label htmlFor={id} className="font-normal text-sm/5">
+            Low latency only
+          </Label>
+          <InfoTip label="latency">{LATENCY_NOTE}</InfoTip>
+        </span>
         <span id={hintId} className="text-muted-foreground text-xs">
           Leaves out service reported as high latency
         </span>
@@ -109,7 +120,7 @@ function LowLatency({
 /** What a home's service comes over, and whether it must be low latency. */
 function ConnectionSection({ filter, set }: { filter: Filter; set: Set }) {
   return (
-    <Section title="Connection type">
+    <Section title="Connection type" info={CONNECTION_NOTE}>
       {(titleId) => (
         <>
           <TechChips
@@ -200,11 +211,12 @@ export function FilterBar({
   const set: Set = (changes) => onChange({ ...filter, ...changes });
   return (
     <div className="flex flex-col gap-4">
+      <FilterPresets filter={filter} onChange={onChange} />
       <SpeedSection filter={filter} set={set} />
       <ConnectionSection filter={filter} set={set} />
       <ProviderSection filter={filter} set={set} isps={isps} area={area} />
       <Separator />
-      <Field label="Color by">
+      <Field label="Color by" info={COLOR_BY_NOTE}>
         {(id) => (
           <Segmented
             labelledBy={id}

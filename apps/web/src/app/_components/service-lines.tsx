@@ -8,10 +8,12 @@ import { CoverageMeter } from "./coverage-meter";
  * The lines under a provider's name, one for each kind of service it
  * offers, all on one grid so they line up down a panel: what the service
  * runs over, its speed, then a bar and the bar's share, or a note in their
- * place.
+ * place. Where a panel is too narrow for a bar worth reading, such as one
+ * of three places compared side by side, the share stands alone.
  */
 const METER_LINE =
-  "grid grid-cols-[5.25rem_5.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-2";
+  "grid grid-cols-[5.25rem_5.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-2 @max-[16.75rem]:grid-cols-[5.25rem_minmax(0,1fr)_2.5rem]";
+const BAR_ROOM = "contents @max-[16.75rem]:hidden";
 const NOTE_LINE =
   "grid grid-cols-[5.25rem_minmax(0,1fr)_auto] items-baseline gap-x-2";
 
@@ -67,12 +69,14 @@ export function MeterLine({
     <div className={METER_LINE}>
       <Over group={offer.group} lowLatency={offer.lowLatency} />
       <span className="tabular-nums">{tierSpeed(top.down, top.up)}</span>
-      <CoverageMeter
-        match={coverage.match}
-        miss={coverage.miss}
-        open={coverage.open}
-        of={of}
-      />
+      <span className={BAR_ROOM}>
+        <CoverageMeter
+          match={coverage.match}
+          miss={coverage.miss}
+          open={coverage.open}
+          of={of}
+        />
+      </span>
       <span className="sr-only">{splitWords(coverage)}</span>
       <span className="text-right tabular-nums">
         {shortPercent(offer.homes, of)}

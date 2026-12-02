@@ -2,24 +2,19 @@
 
 import { type RefObject, useEffect } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
+import { type InView, inViewOf } from "./in-view";
 import { cellOf } from "./use-cell-hover";
 
 /**
- * Whether any home in view matches the filter: "none" when cells are in
- * view but not one home in them matches, "unknown" when no cell is in
- * view at all, as over the sea.
- */
-export type Matches = "some" | "none" | "unknown";
-
-/**
- * Reports, each time the map settles, whether any home in view matches
- * the filter, as each cell's tile says how many of its homes do.
+ * Reports, each time the map settles, what's in view: whether any home
+ * there matches the filter, and how many homes there are and match, as
+ * each cell's tile says.
  */
 export function useMatchesInView(
   mapRef: RefObject<MapRef | null>,
   layerId: string,
   ready: boolean,
-  onChange?: (matches: Matches) => void,
+  onChange?: (view: InView) => void,
 ): void {
   useEffect(() => {
     const map = mapRef.current?.getMap();
@@ -27,9 +22,7 @@ export function useMatchesInView(
     const check = () => {
       if (!map.getLayer(layerId)) return;
       const cells = map.queryRenderedFeatures({ layers: [layerId] });
-      if (cells.length === 0) return onChange("unknown");
-      const some = cells.some((cell) => (cellOf(cell)?.matched ?? 0) > 0);
-      onChange(some ? "some" : "none");
+      onChange(inViewOf(cells.map(cellOf)));
     };
     map.on("idle", check);
     return () => {

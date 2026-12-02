@@ -123,7 +123,7 @@ export function ProviderItem({
         controls={id}
         onToggle={opens ? () => setOpen(!open) : undefined}
       />
-      <div id={id} className="flex flex-col gap-1 ps-7 text-xs">
+      <div id={id} className="@container flex flex-col gap-1 ps-7 text-xs">
         {children(open)}
         {quote && (
           <Opens open={open}>

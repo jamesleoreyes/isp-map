@@ -13,6 +13,7 @@ import {
   copyState,
   type Look,
 } from "../_lib/coverage-buffer";
+import { type Focus, outsideOf } from "../_lib/focus";
 import { fillColor, type MapColors } from "../_lib/map-colors";
 
 const IS_HOVERED = ["boolean", ["feature-state", "hover"], false];
@@ -97,6 +98,38 @@ function FlashLayers({
 /** The layers the cells go under, and their outlines: see coverage-map.tsx. */
 export type BeforeIds = { fill?: string; line?: string };
 
+const NONE = ["boolean", false];
+
+/**
+ * A wash of the basemap's ground over every cell outside what the legend's
+ * pointer is on, so those inside stand out. It's in the copy on show only,
+ * and stays in place, hidden, while nothing is picked out.
+ */
+function FocusWash({
+  ids,
+  focus,
+  colors,
+  beforeIds,
+}: {
+  ids: ReturnType<typeof copyIds>;
+  focus: Focus | null;
+  colors: MapColors;
+  beforeIds: BeforeIds;
+}) {
+  return (
+    <Layer
+      id={ids.focus}
+      type="fill"
+      source={ids.source}
+      source-layer={CELLS_LAYER}
+      beforeId={beforeIds.fill}
+      layout={{ visibility: focus ? "visible" : "none" }}
+      filter={(focus ? outsideOf(focus) : NONE) as never}
+      paint={{ "fill-color": colors.paper, "fill-opacity": 0.72 }}
+    />
+  );
+}
+
 /**
  * One copy of the coverage cells: filled by share, outlined at street
  * zooms, and outlined strongly under the pointer. The fill isn't smoothed
@@ -114,12 +147,14 @@ function CoverageCopy({
   state,
   colors,
   beforeIds,
+  focus,
 }: {
   copy: Copy;
   look: Look;
   state: CopyState;
   colors: MapColors;
   beforeIds: BeforeIds;
+  focus: Focus | null;
 }) {
   const ids = copyIds(copy);
   const shown = state === "front" || state === "entering";
@@ -168,6 +203,12 @@ function CoverageCopy({
         />
       </Source>
       <FlashLayers {...flash} />
+      <FocusWash
+        ids={ids}
+        focus={state === "front" ? focus : null}
+        colors={colors}
+        beforeIds={beforeIds}
+      />
     </>
   );
 }
@@ -177,10 +218,13 @@ export function CoverageLayers({
   buffer,
   colors,
   beforeIds,
+  focus,
 }: {
   buffer: CoverageBuffer;
   colors: MapColors;
   beforeIds: BeforeIds;
+  /** What the legend's pointer is on, which the copy on show picks out. */
+  focus: Focus | null;
 }) {
   return COPIES.map((copy) => {
     const look = buffer.looks[copy];
@@ -192,6 +236,7 @@ export function CoverageLayers({
         state={copyState(buffer, copy)}
         colors={colors}
         beforeIds={beforeIds}
+        focus={focus}
       />
     ) : null;
   });

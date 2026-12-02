@@ -1,39 +1,27 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
-import { useQuery } from "@tanstack/react-query";
+import { Button } from "@isp-map/ui/components/button";
+import { Spinner } from "@isp-map/ui/components/spinner";
 import dynamic from "next/dynamic";
-import {
-  type ComponentProps,
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useRef,
-  useState,
-} from "react";
-import type { MapRef } from "react-map-gl/mapbox";
-import { areaIspsQuery, ispsQuery, metaQuery, tileUrl } from "../_lib/api";
-import { describeBest, describeFilter } from "../_lib/describe";
-import type { Suggestion } from "../_lib/geocode";
+import type { ComponentProps, ReactNode } from "react";
+import { tileUrl } from "../_lib/api";
+import { describeBest, describeFilter, panelPhrase } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
-import type { Coloring } from "../_lib/map-colors";
 import { MAPBOX_TOKEN } from "../_lib/settings";
-import type { HoveredCell } from "../_lib/use-cell-hover";
-import { useColorBy } from "../_lib/use-color-by";
-import { useDoubleZoom } from "../_lib/use-double-zoom";
-import { useFilter } from "../_lib/use-filter";
-import type { Point } from "../_lib/use-locate";
-import { useMapView } from "../_lib/use-map-view";
-import type { Matches } from "../_lib/use-matches-in-view";
-import { useMediaQuery, WIDE } from "../_lib/use-media-query";
-import { usePickHome } from "../_lib/use-pick-home";
-import { useResetFilters } from "../_lib/use-reset-filters";
-import { useSelection } from "../_lib/use-selection";
+import type { Compared } from "../_lib/use-compared";
+import { type App, pickedMarks, useMapApp } from "../_lib/use-map-app";
+import { useMapBusy } from "../_lib/use-map-busy";
 import { Legend } from "./legend";
+import { LoadingLine } from "./loading-line";
 import { MapCard } from "./map-card";
 import { MapToolbar } from "./map-toolbar";
 import { SearchCard } from "./search-card";
 import { SelectionPanel } from "./selection-panel";
+import { ShortcutsDialog } from "./shortcuts-dialog";
+
+// No places compared: the same each time, so the map's marks keep still.
+const NOT_COMPARING = { marks: [] as readonly Compared[], lit: null };
 
 // Mapbox draws with WebGL, which only a browser has.
 const CoverageMap = dynamic(
@@ -51,42 +39,6 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** The live release, its ISPs, and the names of those the filter picks. */
-function useRelease(filter: Filter) {
-  const meta = useQuery(metaQuery);
-  const vintage = meta.data?.vintage;
-  const isps = useQuery({
-    ...ispsQuery(vintage?.id ?? ""),
-    enabled: !!vintage,
-  });
-  const bySlug = new Map(isps.data?.map((isp) => [isp.slug, isp.name]));
-  const ispNames = filter.isps.flatMap((slug) => bySlug.get(slug) ?? []);
-  return { meta, vintage, isps, ispNames };
-}
-
-/**
- * What the search needs: where the map is centered, which it ranks places
- * near; what to do with a picked place; and, when it's cleared, to close
- * the panel for the address it had found, but nothing picked since.
- */
-function useSearch(
-  mapRef: RefObject<MapRef | null>,
-  { selection, pickPlace, close }: ReturnType<typeof useSelection>,
-) {
-  const near = useCallback(() => {
-    const center = mapRef.current?.getCenter();
-    return center ? { lng: center.lng, lat: center.lat } : null;
-  }, [mapRef]);
-  const onClear = useCallback(
-    (found: Suggestion | null) => {
-      const shown = selection?.kind === "place" ? selection.place : null;
-      if (found && shown?.id === found.id) close();
-    },
-    [selection, close],
-  );
-  return { near, onPick: pickPlace, onClear };
-}
-
 function MissingToken() {
   return (
     <Notice>
@@ -102,7 +54,7 @@ function LegendCard({
   filter,
   ispNames,
   ...props
-}: Omit<ComponentProps<typeof Legend>, "title"> & {
+}: Omit<ComponentProps<typeof Legend>, "title" | "phrase"> & {
   filter: Filter;
   ispNames: readonly string[];
 }) {
@@ -112,71 +64,62 @@ function LegendCard({
       : describeFilter(filter, ispNames);
   return (
     <MapCard className="inset-x-3 bottom-8 lg:inset-x-auto lg:left-3 lg:w-88">
-      <Legend title={title} {...props} />
+      <Legend title={title} phrase={panelPhrase(filter, ispNames)} {...props} />
     </MapCard>
   );
 }
 
-/** The outline of the hexagon a panel is open for, once its own answer is in. */
-function selectedBoundary(picked: ReturnType<typeof useSelection>) {
-  const { selection } = picked;
-  const cell = picked.cell.data?.cell;
-  return selection?.kind === "cell" && cell?.h3 === selection.h3
-    ? cell.boundary
-    : null;
+/**
+ * Word that the map's data can't be reached. While it's asked for again,
+ * it says so, and goes once the API answers, the map coming in under it;
+ * a failure that asking again won't fix leaves only the way to try again.
+ */
+function Unreachable({
+  retrying,
+  busy,
+  onRetry,
+}: {
+  /** Whether it's still being asked for, by itself. */
+  retrying: boolean;
+  /** Whether it's being asked for right now. */
+  busy: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <Notice>
+      <div role="status" className="flex flex-col items-start gap-3">
+        <p>
+          {retrying
+            ? "The map's data isn't reachable right now. It'll come back by itself as soon as it can."
+            : "The map's data couldn't be loaded."}
+        </p>
+        <span className="flex items-center gap-3 text-muted-foreground">
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            {retrying ? "Try again now" : "Try again"}
+          </Button>
+          {busy && (
+            <>
+              <Spinner className="size-4" />
+              Trying again
+            </>
+          )}
+        </span>
+      </div>
+    </Notice>
+  );
 }
 
-/** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
-function useMapApp() {
-  const [filter, setFilter] = useFilter();
-  const [colorBy, setColorBy] = useColorBy();
-  const [hovered, setHovered] = useState<HoveredCell | null>(null);
-  const [matches, setMatches] = useState<Matches>("unknown");
-  // Only ever in memory: it moves and marks the map, and goes nowhere.
-  const [you, setYou] = useState<Point | null>(null);
-  const mapRef = useRef<MapRef>(null);
-  const release = useRelease(filter);
-  const wide = useMediaQuery(WIDE);
-  const picked = useSelection(mapRef, release.vintage?.id, filter, wide);
-  const pickHome = usePickHome(picked);
-  const zoomIn = useDoubleZoom(mapRef, wide);
-  const search = useSearch(mapRef, picked);
-  const reset = useResetFilters({ filter, setFilter, colorBy, setColorBy });
-  const mapView = useMapView(mapRef);
-  const area = useQuery(areaIspsQuery(release.vintage?.id ?? "", mapView.view));
-  const coloring: Coloring = { by: colorBy, minDown: filter.down };
-  return {
-    ...release,
-    ...mapView,
-    filter,
-    setFilter,
-    colorBy,
-    setColorBy,
-    coloring,
-    hovered,
-    setHovered,
-    matches,
-    setMatches,
-    you,
-    setYou,
-    mapRef,
-    picked,
-    pickHome,
-    zoomIn,
-    search,
-    reset,
-    area,
-    wide,
-  };
-}
-
-type App = ReturnType<typeof useMapApp>;
-
-/** The map, once the live release is known, or word that its data can't be reached. */
+/**
+ * The map, once the live release is known, with a line along its top while
+ * it loads; or word that its data can't be reached.
+ */
 function MapView({ app }: { app: App }) {
   const { vintage, picked } = app;
+  const busy = useMapBusy(app.mapRef, app.view !== null);
+  const marks = pickedMarks(picked, app.compare);
   return (
     <>
+      <LoadingLine busy={busy} />
       {vintage && (
         <CoverageMap
           mapRef={app.mapRef}
@@ -186,23 +129,49 @@ function MapView({ app }: { app: App }) {
           onCellClick={picked.pickCell}
           onHomeClick={app.pickHome}
           onDoubleClick={app.zoomIn}
-          selectedCell={selectedBoundary(picked)}
-          marker={
-            picked.selection?.kind === "place" ? picked.selection.place : null
+          selectedCell={marks.cell}
+          marker={marks.marker}
+          you={app.findMe.you}
+          compared={
+            app.compare.active
+              ? { marks: app.compared, lit: app.compare.lit }
+              : NOT_COMPARING
           }
-          you={app.you}
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
-          onMatches={app.setMatches}
+          onInView={app.setInView}
+          focus={app.focus}
         />
       )}
-      {app.meta.isError && (
-        <Notice>
-          The map&apos;s data isn&apos;t reachable right now. Try again in a
-          moment.
-        </Notice>
+      {!vintage && app.meta.failureCount > 0 && (
+        <Unreachable
+          retrying={!app.meta.isError}
+          busy={app.meta.isFetching}
+          onRetry={() => void app.meta.refetch()}
+        />
       )}
     </>
+  );
+}
+
+/** The panel for what's picked, or for the places compared, once the live release is known. */
+function Panel({ app }: { app: App }) {
+  const { vintage, filter, ispNames } = app;
+  if (!vintage) return null;
+  return (
+    <SelectionPanel
+      vintage={vintage.id}
+      asOf={vintage.asOf}
+      filter={filter}
+      ispNames={ispNames}
+      picked={app.picked}
+      comparison={{
+        compare: app.compare,
+        compared: app.compared,
+        waiting: app.waiting,
+        show: app.showCompared,
+      }}
+    />
   );
 }
 
@@ -215,7 +184,7 @@ export function MapApp() {
     <>
       <MapView app={app} />
       <SearchCard
-        search={app.search}
+        search={{ ...app.search, onLocate: app.findMe.locate }}
         filters={{
           filter,
           onChange: app.setFilter,
@@ -231,8 +200,8 @@ export function MapApp() {
         mapRef={app.mapRef}
         ready={app.view !== null}
         wide={app.wide}
-        panelOpen={app.picked.selection !== null}
-        onLocated={app.setYou}
+        panelOpen={app.panelOpen}
+        find={app.findMe}
       />
       <LegendCard
         filter={filter}
@@ -241,18 +210,17 @@ export function MapApp() {
         asOf={vintage?.asOf}
         hovered={app.hovered}
         streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
-        noMatches={app.matches === "none"}
-        onReset={app.reset.onReset}
+        inView={app.inView}
+        focus={app.focus}
+        onFocus={app.setFocus}
+        onShortcuts={() => app.keys.setHelpOpen(true)}
+        onReset={app.reset.changed ? app.reset.onReset : undefined}
       />
-      {vintage && (
-        <SelectionPanel
-          vintage={vintage.id}
-          asOf={vintage.asOf}
-          filter={filter}
-          ispNames={ispNames}
-          picked={app.picked}
-        />
-      )}
+      <Panel app={app} />
+      <ShortcutsDialog
+        open={app.keys.helpOpen}
+        onOpenChange={app.keys.setHelpOpen}
+      />
     </>
   );
 }

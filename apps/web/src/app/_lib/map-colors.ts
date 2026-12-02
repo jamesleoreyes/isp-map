@@ -12,6 +12,8 @@ export type MapColors = {
   hover: string;
   /** A hexagon lit for a moment where the camera lands on an address. */
   flash: string;
+  /** The basemap's own ground, which washes over cells the legend leaves out. */
+  paper: string;
 };
 
 /** What the map's colors stand for: the share of homes that match, or the best download on offer. */
@@ -71,6 +73,7 @@ export function readMapColors(): MapColors {
     outline: read("outline"),
     hover: read("hover"),
     flash: read("flash"),
+    paper: read("paper"),
   };
 }
 

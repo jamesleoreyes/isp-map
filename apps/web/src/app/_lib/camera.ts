@@ -7,6 +7,11 @@ export type Cover = {
   right: number;
   bottom: number;
   left: number;
+  /**
+   * How far down the card on the right reaches, in pixels from the top,
+   * where it's known to stop short of the foot; otherwise the whole way.
+   */
+  rightReach?: number;
 };
 
 /** How far up a narrow screen's sheet comes: about half the screen, or nearly all of it. */
@@ -29,6 +34,23 @@ const SEARCH_CARD = 132;
 const SHEET_SHARE = SHEET_SNAP_POINTS[0] ?? 0.45;
 
 /**
+ * How much of the map's side the side panel covers: as wide as it's drawn,
+ * which comparing places makes wider, with as much again to spare; before
+ * it's drawn, as wide as it opens.
+ */
+function sideCard(map: MapRef): number {
+  const panel = sidePanel(map);
+  return panel ? panel.offsetWidth + 24 : SIDE_CARD;
+}
+
+/** The side panel, once it's drawn. */
+export function sidePanel(map: MapRef) {
+  return map
+    .getContainer()
+    .ownerDocument?.querySelector<HTMLElement>("[data-slot=side-panel]");
+}
+
+/**
  * What the cards cover: on a wide screen the search card's side, and with a
  * panel open the other; on a narrow one the top, and with a panel open the
  * sheet at the foot.
@@ -37,7 +59,7 @@ export function panelCover(map: MapRef, wide: boolean, open = true): Cover {
   if (wide) {
     return {
       top: 0,
-      right: open ? SIDE_CARD : 0,
+      right: open ? sideCard(map) : 0,
       bottom: 0,
       left: SEARCH_SIDE,
     };
@@ -58,27 +80,6 @@ export function panelCover(map: MapRef, wide: boolean, open = true): Cover {
  */
 export function offsetFor(cover: Cover): [number, number] {
   return [(cover.left - cover.right) / 2, (cover.top - cover.bottom) / 2];
-}
-
-/** Moves a picked point into the part of the map a panel leaves in view, if a panel would hide it. */
-export function reveal(
-  map: MapRef,
-  point: { lng: number; lat: number },
-  cover: Cover,
-): void {
-  const { x, y } = map.project([point.lng, point.lat]);
-  const { clientWidth: width, clientHeight: height } = map.getContainer();
-  const seen =
-    x >= cover.left &&
-    x <= width - cover.right &&
-    y >= cover.top &&
-    y <= height - cover.bottom;
-  if (seen) return;
-  map.easeTo({
-    center: [point.lng, point.lat],
-    offset: offsetFor(cover),
-    duration: 300,
-  });
 }
 
 /** A box on the map, its south-west corner then its north-east, as [longitude, latitude]. */
@@ -104,7 +105,10 @@ export function middleOfView(
 }
 
 /** The middle of a box, as [longitude, latitude]. */
-function middleOf([[west, south], [east, north]]: Bounds): [number, number] {
+export function middleOf([[west, south], [east, north]]: Bounds): [
+  number,
+  number,
+] {
   return [(west + east) / 2, (south + north) / 2];
 }
 
@@ -206,7 +210,7 @@ export function zoomAt(
  * panel, so it lands in the part left in view; or fit an area.
  */
 export function showPlace(map: MapRef, place: Suggestion, cover: Cover): void {
-  if (place.isAddress) {
+  if (place.kind === "address") {
     map.flyTo({
       center: [place.lng, place.lat],
       zoom: Math.max(map.getZoom(), 14),

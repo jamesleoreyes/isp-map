@@ -23,7 +23,7 @@ export function usePickHome({ pickPlace, startLookup }: Picked) {
       void placeAt(home, "address", signal)
         .catch(() => null)
         .then((place) => {
-          if (!signal.aborted && place?.isAddress) {
+          if (!signal.aborted && place?.kind === "address") {
             pickPlace(place, { fly: false });
           }
         });

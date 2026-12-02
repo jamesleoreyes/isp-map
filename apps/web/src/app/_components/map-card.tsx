@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 /**
  * A card floating over the map. Its corners are its controls' radius plus its
@@ -8,16 +8,12 @@ import type { ReactNode } from "react";
  */
 export function MapCard({
   className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) {
+  ...props
+}: ComponentProps<"div"> & { className: string }) {
   return (
     <div
+      {...props}
       className={`absolute z-10 rounded-[calc(var(--radius-lg)+--spacing(3.5))] bg-background/90 p-3.5 shadow-(--shadow-panel) backdrop-blur-xl backdrop-saturate-150 dark:bg-background/85 ${className}`}
-    >
-      {children}
-    </div>
+    />
   );
 }
