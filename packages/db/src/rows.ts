@@ -29,6 +29,17 @@ export function bigintArray(values: readonly (bigint | string)[]): string {
   return `{${values.map(String).join(",")}}`;
 }
 
+/**
+ * A list of 64-bit ids as rows to join on, each once: `FROM ${idRows(cells)} AS t(h3)`.
+ * Joined to a table's key, each id is one index lookup however long the
+ * list. `h3 = ANY(array)` lets the planner read the whole table instead,
+ * which it does for a long list of fine cells.
+ */
+export function idRows(values: readonly (bigint | string)[]): SQL {
+  const distinct = [...new Set(values.map(String))];
+  return sql`unnest(${bigintArray(distinct)}::bigint[])`;
+}
+
 /** A list of 32-bit ids as one Postgres array literal, for `= ANY(...::integer[])`. */
 export function integerArray(values: readonly number[]): string {
   return `{${values.map((value) => Math.trunc(value)).join(",")}}`;

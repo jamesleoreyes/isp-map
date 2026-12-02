@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { bigintArray, integerArray, queryRows, schemaId } from "../rows.ts";
+import { idRows, integerArray, queryRows, schemaId } from "../rows.ts";
 
 /** One cell of a tile: its homes, how many of them match the filter, and the best tier there. */
 export type CellShare = {
@@ -56,9 +56,9 @@ export async function cellShares(
           WHERE ${s}.bb_match(v.profile, ${query.mask}, ${query.minDown}, ${query.minUp})
         ), 0)::integer AS matched,
         coalesce(max(${s}.bb_best(v.profile, ${query.mask}, ${query.minUp})), 0)::integer AS best
-      FROM ${s}.cells AS c
+      FROM ${idRows(query.cells)} AS t(h3)
+      JOIN ${s}.cells AS c ON c.h3 = t.h3
       LEFT JOIN ${s}.coverage AS v ON v.h3 = c.h3 AND v.isp_id = ${query.ispId}
-      WHERE c.h3 = ANY(${bigintArray(query.cells)}::bigint[])
       GROUP BY c.h3, c.homes
     `,
   );
@@ -83,24 +83,28 @@ export async function cellSharesAnyOf(
 ): Promise<CellShare[]> {
   if (query.cells.length === 0 || query.ispIds.length === 0) return [];
   const s = schemaId(schema);
-  const cells = sql`${bigintArray(query.cells)}::bigint[]`;
   const isps = sql`${integerArray(query.ispIds)}::integer[]`;
   const rows = await queryRows<ShareRow>(
     db,
     sql`
-      WITH hits AS (
+      WITH asked AS MATERIALIZED (
+        SELECT h3 FROM ${idRows(query.cells)} AS t(h3)
+      ),
+      hits AS (
         SELECT cm.h3, cm.mix_id, max(cm.homes) AS homes
-        FROM ${s}.cell_mixes AS cm
+        FROM asked AS a
+        JOIN ${s}.cell_mixes AS cm ON cm.h3 = a.h3
         JOIN ${s}.mixes AS m ON m.mix_id = cm.mix_id
-        WHERE cm.h3 = ANY(${cells}) AND m.isp_id = ANY(${isps})
+        WHERE m.isp_id = ANY(${isps})
           AND ${s}.bb_match(m.profile, ${query.mask}, ${query.minDown}, ${query.minUp})
         GROUP BY cm.h3, cm.mix_id
       ),
       matched AS (SELECT h3, sum(homes) AS homes FROM hits GROUP BY h3),
       best AS (
         SELECT v.h3, max(${s}.bb_best(v.profile, ${query.mask}, ${query.minUp})) AS best
-        FROM ${s}.coverage AS v
-        WHERE v.h3 = ANY(${cells}) AND v.isp_id = ANY(${isps})
+        FROM asked AS a
+        JOIN ${s}.coverage AS v ON v.h3 = a.h3
+        WHERE v.isp_id = ANY(${isps})
         GROUP BY v.h3
       )
       SELECT
@@ -108,10 +112,10 @@ export async function cellSharesAnyOf(
         c.homes,
         coalesce(m.homes, 0)::integer AS matched,
         coalesce(b.best, 0)::integer AS best
-      FROM ${s}.cells AS c
+      FROM asked AS a
+      JOIN ${s}.cells AS c ON c.h3 = a.h3
       LEFT JOIN matched AS m ON m.h3 = c.h3
       LEFT JOIN best AS b ON b.h3 = c.h3
-      WHERE c.h3 = ANY(${cells})
     `,
   );
   return toShares(rows);
