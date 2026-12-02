@@ -183,9 +183,9 @@ export function createFcc(
 }
 
 /**
- * Writes a download beside where it belongs, checks that it's a zip, and
- * only then gives it its name, so a file cut short is never taken for a
- * whole one. The FCC's files are data: nothing in them is ever run.
+ * Writes a download beside where it belongs, checks that it's a whole zip,
+ * and only then gives it its name, so a file cut short is never taken for
+ * a whole one. The FCC's files are data: nothing in them is ever run.
  */
 async function saveZip(response: Response, to: string): Promise<string> {
   const part = `${to}.part`;
@@ -194,7 +194,7 @@ async function saveZip(response: Response, to: string): Promise<string> {
     const body = Readable.fromWeb(response.body as ReadableStream);
     await pipeline(body, createWriteStream(part));
     if (!(await isZip(part))) {
-      throw new Error(`The FCC's ${path.basename(to)} isn't a zip.`);
+      throw new Error(`The FCC's ${path.basename(to)} isn't a whole zip.`);
     }
     await rename(part, to);
     return to;
@@ -203,13 +203,47 @@ async function saveZip(response: Response, to: string): Promise<string> {
   }
 }
 
-/** Whether a file starts the way every zip does. */
+/** How a zip starts, and the record that ends it. */
+const ZIP_START = 0x04034b50;
+const ZIP_END = 0x06054b50;
+/** The end record's length, without its comment of up to 64 KiB. */
+const END_LENGTH = 22;
+
+/**
+ * Whether a file is a whole zip: it starts the way every zip does, and
+ * ends with the record that closes one. A file cut short ends elsewhere.
+ */
 async function isZip(file: string): Promise<boolean> {
   const handle = await open(file, "r");
   try {
-    const { buffer, bytesRead } = await handle.read(Buffer.alloc(4), 0, 4, 0);
-    return bytesRead === 4 && buffer.readUInt32LE(0) === 0x04034b50;
+    const { size } = await handle.stat();
+    const head = await handle.read(Buffer.alloc(4), 0, 4, 0);
+    const length = Math.min(size, END_LENGTH + 0xffff);
+    const tail = await handle.read(
+      Buffer.alloc(length),
+      0,
+      length,
+      size - length,
+    );
+    return (
+      head.bytesRead === 4 &&
+      head.buffer.readUInt32LE(0) === ZIP_START &&
+      endsAsZip(tail.buffer)
+    );
   } finally {
     await handle.close();
   }
+}
+
+/** Whether a zip's last bytes are its end record, then that record's comment. */
+function endsAsZip(tail: Buffer): boolean {
+  for (let at = tail.length - END_LENGTH; at >= 0; at -= 1) {
+    if (
+      tail.readUInt32LE(at) === ZIP_END &&
+      at + END_LENGTH + tail.readUInt16LE(at + 20) === tail.length
+    ) {
+      return true;
+    }
+  }
+  return false;
 }

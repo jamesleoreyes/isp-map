@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { crc32 } from "node:zlib";
 import { pickRelease } from "./download.ts";
 import {
   createFcc,
@@ -12,6 +13,42 @@ import {
 } from "./fcc.ts";
 
 const credentials = { username: "someone@example.com", hashValue: "token" };
+
+/**
+ * A zip of one file, stored as it is, as the FCC's are but uncompressed:
+ * the file's header and bytes, the directory that lists it, and the
+ * record that ends a zip, with a comment if one is given.
+ */
+function zipOf(name: string, text: string, comment = ""): Buffer {
+  const file = Buffer.from(name);
+  const data = Buffer.from(text);
+  const crc = crc32(data);
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(0x04034b50, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt32LE(crc, 14);
+  header.writeUInt32LE(data.length, 18);
+  header.writeUInt32LE(data.length, 22);
+  header.writeUInt16LE(file.length, 26);
+  const entry = Buffer.alloc(46);
+  entry.writeUInt32LE(0x02014b50, 0);
+  entry.writeUInt16LE(20, 4);
+  entry.writeUInt16LE(20, 6);
+  entry.writeUInt32LE(crc, 16);
+  entry.writeUInt32LE(data.length, 20);
+  entry.writeUInt32LE(data.length, 24);
+  entry.writeUInt16LE(file.length, 28);
+  const directory = Buffer.concat([entry, file]);
+  const note = Buffer.from(comment);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(header.length + file.length + data.length, 16);
+  end.writeUInt16LE(note.length, 20);
+  return Buffer.concat([header, file, data, directory, end, note]);
+}
 
 /** A clock and a sleep that only move when the code under test waits. */
 function fakeTime() {
@@ -121,28 +158,37 @@ test("a refused account stops at once, without its credentials", async () => {
 test("a download is kept only when it's a whole zip", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "fcc-"));
   try {
-    const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
-    const bodies = [zip, Buffer.from("<html>busy</html>")];
+    const zip = zipOf("bdc_44_cable.csv", "location_id,provider_id\n1,2\n");
+    const commented = zipOf("bdc_44_fiber.csv", "location_id\n3\n", "FCC");
+    const bodies = [
+      zip,
+      commented,
+      zip.subarray(0, zip.length - 10),
+      Buffer.from("<html>busy</html>"),
+    ];
     const fetch = async () => new Response(bodies.shift() ?? null);
     const fcc = createFcc(credentials, {
       ...fakeTime(),
       fetch: fetch as typeof globalThis.fetch,
     });
-    const file = {
+    const file = (technology: string) => ({
       id: 1,
-      name: "bdc_44_Cable_fixed_broadband_D25_03feb2026.zip",
+      name: `bdc_44_${technology}_fixed_broadband_D25_03feb2026.zip`,
       fips: "44",
-    };
-    const saved = await fcc.download(file, dir);
+    });
+    const saved = await fcc.download(file("Cable"), dir);
     assert.deepEqual(await readFile(saved), zip);
-    await assert.rejects(
-      fcc.download(
-        { ...file, name: "bdc_44_Copper_fixed_broadband_D25_03feb2026.zip" },
-        dir,
-      ),
-      /isn't a zip/,
-    );
-    assert.deepEqual(await readdir(dir), [file.name]);
+    await fcc.download(file("FibertothePremises"), dir);
+    for (const cutShortOrNot of ["Copper", "LicensedFixedWireless"]) {
+      await assert.rejects(
+        fcc.download(file(cutShortOrNot), dir),
+        /isn't a whole zip/,
+      );
+    }
+    assert.deepEqual((await readdir(dir)).sort(), [
+      file("Cable").name,
+      file("FibertothePremises").name,
+    ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
