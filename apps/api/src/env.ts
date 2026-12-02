@@ -36,7 +36,11 @@ const settings = z
     RENDER_GIT_COMMIT: optionalText,
     /** Postgres. On Neon, the pooled address. */
     DATABASE_URL: z.string().min(1).optional(),
-    /** The sites allowed to call the API from a browser, separated by commas. */
+    /**
+     * The sites allowed to make lookups from a browser, separated by commas.
+     * One may stand for a family of sites with a *, as a Vercel project's
+     * previews do: https://isp-map-*-jameslreyes.vercel.app.
+     */
     WEB_ORIGINS: z
       .string()
       .default("http://localhost:3000,https://localhost:3000")

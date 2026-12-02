@@ -101,6 +101,35 @@ test("/v1/meta names the live release", async () => {
   });
 });
 
+test("a GET answer is the same for every site, so a shared cache can keep it", async () => {
+  for (const origin of [undefined, "https://elsewhere.example"]) {
+    const res = await app.request("/v1/meta", {
+      headers: origin ? { Origin: origin } : {},
+    });
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
+    assert.doesNotMatch(res.headers.get("Vary") ?? "", /Origin/);
+  }
+});
+
+test("a lookup's preflight is allowed only from the site", async () => {
+  const preflight = (origin: string) =>
+    app.request("/v1/2025-06/lookup", {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "Content-Type",
+      },
+    });
+  const ours = await preflight("http://localhost:3000");
+  assert.equal(
+    ours.headers.get("Access-Control-Allow-Origin"),
+    "http://localhost:3000",
+  );
+  const theirs = await preflight("https://elsewhere.example");
+  assert.equal(theirs.headers.get("Access-Control-Allow-Origin"), null);
+});
+
 test("the ISPs come with their groups", async () => {
   const res = await app.request("/v1/2025-06/isps");
   const body = (await res.json()) as { slug: string; groups: string[] }[];
@@ -182,10 +211,7 @@ test("a browser on the site may draw the tiles", async () => {
   const res = await app.request("/v1/meta", {
     headers: { Origin: "http://localhost:3000" },
   });
-  assert.equal(
-    res.headers.get("Access-Control-Allow-Origin"),
-    "http://localhost:3000",
-  );
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
 });
 
 test("the ISPs in a view come with their homes there", async () => {

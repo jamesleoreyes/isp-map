@@ -19,7 +19,7 @@ export type AppOptions = {
   db: Db;
   /** What /healthz says is running. */
   build?: Build;
-  /** The sites allowed to call the API from a browser. */
+  /** The sites allowed to make lookups from a browser; a * stands for a family of them. */
   webOrigins: string[];
   /** Where log lines go. Nowhere, unless given. */
   log?: (entry: LogEntry) => void;
