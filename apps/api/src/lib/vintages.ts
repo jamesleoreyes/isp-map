@@ -20,7 +20,10 @@ export type IspRef = { id: number; slug: string; name: string };
 export type Namer = (ispId: number, tech?: number) => IspRef;
 
 export type VintageCache = {
-  /** The live vintage, asked for again after a minute. */
+  /**
+   * The live vintage. After a minute it's asked for again, while the one
+   * known so far still answers, so only the first request waits on it.
+   */
   active: () => Promise<Servable | null>;
   /** A vintage by its id, if it can be served. */
   find: (id: string) => Promise<Servable | null>;
@@ -69,21 +72,48 @@ function keptPerSchema<T>(load: (schema: string) => Promise<T>) {
   };
 }
 
-export function createVintageCache(db: Db): VintageCache {
-  let active: { value: Servable | null; until: number } | null = null;
+/** The live vintage, asked for once a minute; a stale one answers while it's asked for again. */
+function liveVintage(db: Db, now: () => number) {
+  let known: { value: Servable | null; until: number } | null = null;
+  let asking: Promise<Servable | null> | null = null;
+
+  function ask(): Promise<Servable | null> {
+    asking ??= activeVintage(db)
+      .then((vintage) => {
+        const value = servable(vintage);
+        known = { value, until: now() + ACTIVE_FOR_MS };
+        return value;
+      })
+      .finally(() => {
+        asking = null;
+      });
+    return asking;
+  }
+
+  return async (): Promise<Servable | null> => {
+    if (!known) return ask();
+    // A failed refresh leaves the stale value, and the next request tries again.
+    if (known.until <= now()) ask().catch(() => {});
+    return known.value;
+  };
+}
+
+export function createVintageCache(
+  db: Db,
+  now: () => number = Date.now,
+): VintageCache {
   const found = new Map<string, Servable>();
   const ispsOf = keptPerSchema((schema) => listIsps(db, schema));
+  const slugsOf = keptPerSchema(
+    async (schema) =>
+      new Map((await ispsOf(schema)).map((isp) => [isp.slug, isp])),
+  );
   const namerOf = keptPerSchema(async (schema) =>
     makeNamer(await ispsOf(schema), await listIspBrands(db, schema)),
   );
 
   return {
-    async active() {
-      if (active && active.until > Date.now()) return active.value;
-      const value = servable(await activeVintage(db));
-      active = { value, until: Date.now() + ACTIVE_FOR_MS };
-      return value;
-    },
+    active: liveVintage(db, now),
     async find(id) {
       const known = found.get(id);
       if (known) return known;
@@ -93,7 +123,7 @@ export function createVintageCache(db: Db): VintageCache {
     },
     isps: ispsOf,
     async ispBySlug(schema, slug) {
-      return (await ispsOf(schema)).find((isp) => isp.slug === slug) ?? null;
+      return (await slugsOf(schema)).get(slug) ?? null;
     },
     namer: namerOf,
   };
