@@ -1,17 +1,16 @@
-import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
 import { Button } from "@isp-map/ui/components/button";
 import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
 import type { Focus } from "../_lib/focus";
 import type { InView } from "../_lib/in-view";
+import { hoveredText } from "../_lib/legend-text";
 import type { Coloring } from "../_lib/map-colors";
-import { shortPercent, tierWord } from "../_lib/offers";
+import { shortPercent } from "../_lib/offers";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { ShareScale, SpeedScale } from "./legend-scales";
 import { AboutLink } from "./map-links";
 
-const COUNT = new Intl.NumberFormat("en-US");
 const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -35,22 +34,6 @@ function ViewHeadline({ inView, phrase }: { inView: InView; phrase: string }) {
     </p>
   );
 }
-/** What the legend says of the cell under the pointer, in the map's own terms. */
-function hoveredText(cell: HoveredCell, coloring: Coloring): string {
-  const homes = `${COUNT.format(cell.homes)} homes`;
-  if (coloring.by === "share") {
-    return `${cell.share}% of ${homes} here (${COUNT.format(cell.matched)})`;
-  }
-  const from = Math.max(1, coloring.minDown);
-  if (cell.best === 0) return `None of this service here · ${homes}`;
-  if (cell.best < from) {
-    return `Under ${tierLabel(DOWN_THRESHOLDS, from)} here · ${homes}`;
-  }
-  if (cell.best === 1) return `Under 25 Mbps here · ${homes}`;
-  const unit = cell.best >= 5 ? "" : " Mbps";
-  return `Up to ${tierWord(DOWN_THRESHOLDS, cell.best)}${unit} here · ${homes}`;
-}
-
 /** The cell under the pointer, or what a click shows: a hexagon's homes, or at street zoom, a house's providers. */
 function HoverLine({
   hovered,
