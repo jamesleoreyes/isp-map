@@ -1,5 +1,5 @@
 import { DOWN_THRESHOLDS, tierLabel } from "@isp-map/core";
-import { type PointerEvent, useState } from "react";
+import { type PointerEvent, useEffect, useState } from "react";
 import { type Focus, NO_SHARE, SHARE_BANDS, shareBand } from "../_lib/focus";
 
 const TIERS = [1, 2, 3, 4, 5, 6];
@@ -20,6 +20,15 @@ const LIFT =
 
 /** What the legend tells the map to pick out as the pointer moves over it. */
 type OnFocus = (focus: Focus | null) => void;
+
+/**
+ * Lets go of what a scale picked out on the map once the scale goes, as it
+ * does when nothing in view matches: a pointer leaving never says so then,
+ * and the map would stay washed out with no scale to explain it.
+ */
+function useLetGoWhenGone(onFocus: OnFocus | undefined) {
+  useEffect(() => () => onFocus?.(null), [onFocus]);
+}
 
 /**
  * Hover handlers that pick out `focus` on the map while a mouse is over
@@ -126,6 +135,7 @@ export function ShareScale({
   focus: Focus | null;
   onFocus?: OnFocus;
 }) {
+  useLetGoWhenGone(onFocus);
   const along = (event: PointerEvent) => {
     const box = event.currentTarget.getBoundingClientRect();
     return shareBand((event.clientX - box.left) / box.width);
@@ -174,6 +184,7 @@ export function SpeedScale({
   focus: Focus | null;
   onFocus?: OnFocus;
 }) {
+  useLetGoWhenGone(onFocus);
   const from = Math.max(1, minDown);
   const under = from > 1 ? `Under ${tierLabel(DOWN_THRESHOLDS, from)}` : "None";
   const picked = (tier: number) =>
