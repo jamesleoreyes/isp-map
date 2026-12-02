@@ -1,30 +1,41 @@
-// The API: one log line per request, safe answers to errors, and the routes.
+// The API: one log line per request, only what came through Cloudflare,
+// each caller's allowances, safe answers to errors, and the routes.
 
-import { apiError } from "@isp-map/validation";
 import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
+import { refusal } from "./answer.ts";
 import type { AppEnv, AppOptions, Deps } from "./context.ts";
 import { createByteCache } from "./lib/byte-cache.ts";
 import { censusBlockFinder } from "./lib/census.ts";
 import { createGate, type GateLimits } from "./lib/gate.ts";
 import { createLru } from "./lib/lru.ts";
 import { originMatcher } from "./lib/origins.ts";
-import { createLimiter } from "./lib/rate-limit.ts";
 import { createSingleFlight } from "./lib/single-flight.ts";
 import { createVintageCache } from "./lib/vintages.ts";
+import { edgeOnly } from "./middleware/edge-only.ts";
+import { type Allowances, rateLimits } from "./middleware/limits.ts";
 import { requestLog } from "./middleware/request-log.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { mapRoutes } from "./routes/map.ts";
 import { placeRoutes } from "./routes/places.ts";
+import { send } from "./routes/send.ts";
 
 export type { AppOptions, Build, LogEntry } from "./context.ts";
 
 const TILE_CACHE_BYTES = 100 * 2 ** 20;
 const AREA_CACHE_ENTRIES = 5000;
-const LOOKUP_LIMIT = { limit: 20, windowMs: 60_000 };
+
+// What one caller may ask for a minute. Only Cloudflare's misses reach the
+// API, so these bound what a caller costs the database, not what it sees.
+// A view's first tiles are a few dozen, and a lookup asks the Census Bureau.
+const ALLOWANCES: Allowances = {
+  tiles: { limit: 900, windowMs: 60_000 },
+  lookups: { limit: 20, windowMs: 60_000 },
+  reads: { limit: 300, windowMs: 60_000 },
+};
 
 // Six of the pool's ten connections build at once, leaving four for the
 // quick queries. One visitor's first view asks for thirty tiles or more, so
@@ -74,31 +85,30 @@ export function createApp(options: AppOptions) {
   const app = new Hono<AppEnv>();
 
   app.use(requestLog(deps.log));
+  app.use(edgeOnly(options.originSecret));
   // The site is on another origin and draws the tiles from here.
   app.use(secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
   app.use("/v1/*", corsFor(options.webOrigins));
+  app.use("/v1/*", rateLimits({ ...ALLOWANCES, ...options.limits }));
+  // An error is never kept: each says no-store, as send() writes it.
   app.onError((error, c) => {
     // Hono throws this for a JSON body that won't parse.
     if (error instanceof HTTPException && error.status === 400) {
-      c.set("outcome", "unreadable");
-      return c.json(apiError("unreadable"), 400);
+      return send(c, refusal("unreadable"));
     }
     deps.log({
       event: "error",
       requestId: c.get("requestId"),
       name: error.name,
     });
-    return c.json(apiError("internal"), 500);
+    return send(c, refusal("internal"));
   });
-  app.notFound((c) => c.json(apiError("notFound"), 404));
+  app.notFound((c) => send(c, refusal("notFound")));
 
   return app
     .route("/", healthRoutes(options.build))
     .route("/", mapRoutes(deps))
-    .route(
-      "/",
-      placeRoutes(deps, createLimiter(options.lookupLimit ?? LOOKUP_LIMIT)),
-    );
+    .route("/", placeRoutes(deps));
 }
 
 export type AppType = ReturnType<typeof createApp>;

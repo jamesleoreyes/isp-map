@@ -16,6 +16,11 @@ export const API_ERRORS = {
     error: "UNREADABLE",
     message: "The request's body couldn't be read.",
   },
+  forbidden: {
+    code: 403,
+    error: "FORBIDDEN",
+    message: "The API answers only at api.ispmapus.com.",
+  },
   notFound: {
     code: 404,
     error: "NOT_FOUND",

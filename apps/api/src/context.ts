@@ -7,8 +7,8 @@ import type { ByteCache } from "./lib/byte-cache.ts";
 import type { BlockFinder } from "./lib/census.ts";
 import type { GateLimits } from "./lib/gate.ts";
 import type { Lru } from "./lib/lru.ts";
-import type { RateLimit } from "./lib/rate-limit.ts";
 import type { VintageCache } from "./lib/vintages.ts";
+import type { Allowances } from "./middleware/limits.ts";
 
 /**
  * One line in the log. Ids, counts and outcomes only: never an address
@@ -31,8 +31,13 @@ export type AppOptions = {
   tileCacheBytes?: number;
   /** Where lookups find a point's census block. The Census Bureau's geocoder, unless given. */
   findBlock?: BlockFinder;
-  /** How many lookups one caller may make. 20 a minute, unless given. */
-  lookupLimit?: RateLimit;
+  /** How much one caller may ask for, of each kind of request. As app.ts says, unless given. */
+  limits?: Partial<Allowances>;
+  /**
+   * The secret Cloudflare adds to each request it passes on. Given, every
+   * request but /healthz must carry it. Not given, as locally, none need to.
+   */
+  originSecret?: string;
   /** How many tiles and views may be built at once, and how long the rest may wait. */
   buildLimits?: GateLimits;
 };

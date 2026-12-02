@@ -25,6 +25,16 @@ test("one without the other stops the API, naming the one left out", () => {
   );
 });
 
+test("Cloudflare's secret is left out locally, and can't be short", () => {
+  assert.equal(readEnv({ ORIGIN_SECRET: " " }).ORIGIN_SECRET, undefined);
+  const secret = "0123456789abcdef".repeat(4);
+  assert.equal(readEnv({ ORIGIN_SECRET: secret }).ORIGIN_SECRET, secret);
+  assert.throws(
+    () => readEnv({ ORIGIN_SECRET: "hunter2" }),
+    /settings: ORIGIN_SECRET\./,
+  );
+});
+
 test("locally, the site may call over HTTP or, with its certificate, HTTPS", () => {
   assert.deepEqual(readEnv({}).WEB_ORIGINS, [
     "http://localhost:3000",

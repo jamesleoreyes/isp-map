@@ -72,7 +72,7 @@ function appWith(
     webOrigins: ["http://localhost:3000"],
     log: (entry) => logs.push(entry),
     findBlock,
-    lookupLimit,
+    limits: { lookups: lookupLimit },
   });
   return { app, logs };
 }

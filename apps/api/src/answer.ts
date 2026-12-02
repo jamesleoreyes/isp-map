@@ -5,7 +5,7 @@ import { API_ERRORS, type ApiErrorKind, apiError } from "@isp-map/validation";
 import type { Timing } from "./lib/builds.ts";
 
 /** The HTTP statuses the API answers with. */
-export type Code = 200 | 204 | 400 | 404 | 413 | 429 | 500 | 503;
+export type Code = 200 | 204 | 400 | 403 | 404 | 413 | 429 | 500 | 503;
 
 export type Answer = {
   code: Code;

@@ -54,6 +54,13 @@ const settings = z
      */
     HTTPS_CERT: optionalText,
     HTTPS_KEY: optionalText,
+    /**
+     * In production, the secret Cloudflare adds to each request it passes
+     * on, as X-Origin-Auth. Set, the API refuses any request without it but
+     * /healthz, so nobody reaches Render around Cloudflare. Long enough not
+     * to be guessed: `openssl rand -hex 32` makes one. Left out locally.
+     */
+    ORIGIN_SECRET: optionalText.pipe(z.string().min(32).optional()),
   })
   .superRefine(({ HTTPS_CERT, HTTPS_KEY }, context) => {
     // A certificate is no use without its key, nor a key without its certificate.

@@ -10,8 +10,7 @@ import type { AppEnv, Deps } from "../context.ts";
 import { cell } from "../handlers/cell.ts";
 import { lookup } from "../handlers/lookup.ts";
 import { satellite } from "../handlers/satellite.ts";
-import type { Limiter } from "../lib/rate-limit.ts";
-import { limitBody, rateLimit } from "../middleware/limits.ts";
+import { limitBody } from "../middleware/limits.ts";
 import { validate } from "../middleware/validate.ts";
 import { send } from "./send.ts";
 
@@ -19,7 +18,7 @@ import { send } from "./send.ts";
 const LOOKUP_BODY_BYTES = 1_024;
 
 /** The panels' routes: a cell of the map, its state's satellite offers, and a place someone searched for. */
-export function placeRoutes(deps: Deps, lookups: Limiter) {
+export function placeRoutes(deps: Deps) {
   return new Hono<AppEnv>()
     .get(
       "/v1/:vintage/cells/:h3",
@@ -35,7 +34,6 @@ export function placeRoutes(deps: Deps, lookups: Limiter) {
     )
     .post(
       "/v1/:vintage/lookup",
-      rateLimit(lookups),
       limitBody(LOOKUP_BODY_BYTES),
       validate("param", vintageParams),
       validate("json", lookupBody),

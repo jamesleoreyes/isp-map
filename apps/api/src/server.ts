@@ -33,6 +33,7 @@ const app = createApp({
   db,
   build: { commit: env.RENDER_GIT_COMMIT },
   webOrigins: env.WEB_ORIGINS,
+  originSecret: env.ORIGIN_SECRET,
   log,
 });
 
@@ -45,7 +46,13 @@ const hostname = https ? "::" : "0.0.0.0";
 const server = serve(
   { fetch: app.fetch, port: env.PORT, hostname, ...https },
   (address) =>
-    log({ event: "listening", port: address.port, https: https !== null }),
+    log({
+      event: "listening",
+      port: address.port,
+      https: https !== null,
+      // Whether only Cloudflare may reach it. Never the secret itself.
+      edgeOnly: env.ORIGIN_SECRET !== undefined,
+    }),
 );
 
 // Render sends SIGTERM before it replaces this version with a new one.
