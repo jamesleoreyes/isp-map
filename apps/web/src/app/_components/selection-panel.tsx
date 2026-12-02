@@ -2,7 +2,7 @@
 
 import type { Filter } from "@isp-map/core";
 import type { CellAnswer } from "@isp-map/validation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMediaQuery, WIDE } from "../_lib/use-media-query";
 import type { Selection, useSelection } from "../_lib/use-selection";
 import { CellPanel } from "./cell-panel";
@@ -30,6 +30,21 @@ function useShown(picked: Picked): Shown | null {
     setLast({ selection, answer: cell.data });
   }
   return selection ? { selection, answer: cell.data } : last;
+}
+
+/**
+ * Whether what's closing is still on screen: until its exit, `ms` long,
+ * has played. Opening shows it at once.
+ */
+function useLeaving(open: boolean, ms: number): boolean {
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+  useEffect(() => {
+    if (open) return;
+    const timer = setTimeout(() => setPresent(false), ms);
+    return () => clearTimeout(timer);
+  }, [open, ms]);
+  return present;
 }
 
 function labelOf(shown: Shown | null): string {
@@ -83,6 +98,7 @@ export function SelectionPanel(props: PanelProps) {
   const wide = useMediaQuery(WIDE);
   const shown = useShown(props.picked);
   const open = props.picked.selection !== null;
+  const present = useLeaving(open, 150);
   const body = shown && <SelectionBody {...props} shown={shown} />;
   if (!wide) {
     return (
@@ -95,12 +111,17 @@ export function SelectionPanel(props: PanelProps) {
       </SelectionSheet>
     );
   }
-  if (!open) return null;
+  if (!present) return null;
   return (
-    // It eases in when it opens; picking something else only changes what it
-    // holds. It stops short of the map's controls in the corner below it:
-    // 0.75rem above, their 2.75rem, and the 2rem they stand off the foot.
-    <MapCard className="top-3 right-3 z-20 flex max-h-[calc(100%-6.25rem)] w-96 flex-col transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-safe:starting:translate-y-2">
+    // It eases in when it opens, and out, faster and by less, as it closes;
+    // picking something else only changes what it holds. It stops short of
+    // the map's controls in the corner below it: 0.75rem above, their
+    // 2.75rem, and the 2rem they stand off the foot.
+    <MapCard
+      data-open={open}
+      inert={!open}
+      className="top-3 right-3 z-20 flex max-h-[calc(100%-6.25rem)] w-96 flex-col transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 data-[open=false]:opacity-0 data-[open=false]:duration-150 motion-safe:starting:translate-y-2 motion-safe:data-[open=false]:translate-y-1"
+    >
       {body}
     </MapCard>
   );

@@ -189,13 +189,16 @@ export function CoverageMap({
       )}
       {colors && selectedCell && (
         <SelectedCell
+          key={selectedCell[0]?.join()}
           boundary={selectedCell}
           color={colors.hover}
           beforeId={beforeIds.line}
         />
       )}
       {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
-      {you && <YouMarker lng={you.lng} lat={you.lat} />}
+      {you && (
+        <YouMarker key={`${you.lng},${you.lat}`} lng={you.lng} lat={you.lat} />
+      )}
       {marker && <PlaceMarker lng={marker.lng} lat={marker.lat} />}
     </MapGL>
   );

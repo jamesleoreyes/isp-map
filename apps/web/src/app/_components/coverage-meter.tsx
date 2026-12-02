@@ -1,12 +1,19 @@
 import { cn } from "@isp-map/ui/lib/utils";
 import type { ReactNode } from "react";
 
-/** One part of a bar, as wide as its share of the homes, kept to a sliver at least so the smallest shows. */
+/**
+ * One part of a bar, as wide as its share of the homes, kept to a sliver at
+ * least so the smallest shows. When a filter moves homes between parts,
+ * the bar slides to its new split over 300ms rather than jumping.
+ */
 function Part({ homes, className }: { homes: number; className: string }) {
   if (homes <= 0) return null;
   return (
     <span
-      className={cn("min-w-1 basis-0 rounded-full", className)}
+      className={cn(
+        "min-w-1 basis-0 rounded-full transition-[flex-grow] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+        className,
+      )}
       style={{ flexGrow: homes }}
     />
   );
@@ -57,7 +64,10 @@ function KeyItem({
   );
 }
 
-/** What the bars' two colors stand for. */
+/**
+ * What the bars' two colors stand for, on one line beside the sort, which
+ * leaves it no room for more: the headline's ⓘ says what a bar is.
+ */
 export function MeterKey() {
   return (
     <p className="flex items-center gap-3 text-muted-foreground text-xs">

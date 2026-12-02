@@ -10,6 +10,7 @@ import { useSatelliteOpen } from "../_lib/use-remembered-open";
 import { MeterKey } from "./coverage-meter";
 import { EaseHeight } from "./ease-height";
 import { CELL_NOTE } from "./filter-notes";
+import { Fresh } from "./fresh";
 import { InfoTip } from "./info-tip";
 import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, SatelliteList } from "./provider-lists";
@@ -26,11 +27,12 @@ function Headline({
   filter: Filter;
   ispNames: readonly string[];
 }) {
+  const share = shortPercent(cell.matched, cell.homes);
   return (
     <p className="flex items-baseline gap-2">
-      <span className="font-semibold text-2xl tracking-tight">
-        {shortPercent(cell.matched, cell.homes)}
-      </span>
+      <Fresh value={share} className="font-semibold text-2xl tracking-tight">
+        {share}
+      </Fresh>
       <span className="text-muted-foreground text-sm">
         of these homes {panelPhrase(filter, ispNames)}
         <span className="ms-1 inline-block align-middle">
