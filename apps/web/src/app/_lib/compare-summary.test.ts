@@ -65,6 +65,65 @@ describe("placeSummary", () => {
     assert.equal(summary.fastest, summary.providers[0]?.speed);
   });
 
+  it("counts only the providers the filter names", () => {
+    // Fibre Co is fast enough but not named; Slow DSL is named but too slow.
+    const slowOnly = { ...DEFAULT_FILTER, isps: ["slow dsl"] };
+    assert.deepEqual(placeSummary(answer, slowOnly).reach, {
+      by: "address",
+      meets: false,
+    });
+    const fibreOnly = { ...DEFAULT_FILTER, isps: ["fibre co"] };
+    assert.deepEqual(placeSummary(answer, fibreOnly).reach, {
+      by: "address",
+      meets: true,
+    });
+  });
+
+  it("answers an address on no block with homes from its hexagon's providers", () => {
+    const area: LookupAnswer = {
+      place: { kind: "cell", homes: 40, block: null, h3: "88", state: "NC" },
+      offers: [],
+      nearby: [
+        {
+          isp: isp(3, "Wisp"),
+          homes: 20,
+          offers: [
+            {
+              group: "fixedWireless",
+              lowLatency: true,
+              down: 2,
+              up: 2,
+              homes: 20,
+            },
+          ],
+        },
+        {
+          isp: isp(4, "Area Fiber"),
+          homes: 40,
+          offers: [
+            { group: "fiber", lowLatency: true, down: 6, up: 5, homes: 40 },
+          ],
+        },
+      ],
+      satellite: [],
+    };
+    const summary = placeSummary(area, { ...DEFAULT_FILTER });
+    assert.deepEqual(summary.reach, { by: "address", meets: true });
+    assert.deepEqual(
+      summary.providers.map((p) => [p.name, p.meets]),
+      [
+        ["Area Fiber", true],
+        ["Wisp", false],
+      ],
+    );
+    assert.equal(summary.fastest, summary.providers[0]?.speed);
+    const wispOnly = { ...DEFAULT_FILTER, isps: ["wisp"] };
+    assert.deepEqual(placeSummary(area, wispOnly).reach, {
+      by: "address",
+      meets: false,
+    });
+  });
+
   it("says no provider meets the filter where none does", () => {
     const slow = { ...answer, offers: answer.offers.slice(1, 2) };
     assert.deepEqual(placeSummary(slow, { ...DEFAULT_FILTER }).reach, {

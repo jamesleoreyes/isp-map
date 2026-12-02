@@ -24,30 +24,12 @@ export type Summary = {
   providers: Provider[];
 };
 
-/** An address's offers, one line to each provider, at its fastest; it meets the filter if any of its offers does. */
-export function placeSummary(answer: LookupAnswer, filter: Filter): Summary {
-  const providers = new Map<number, Provider>();
-  // The offers come the fastest first.
-  for (const offer of answer.offers) {
-    const meets = offerMeets(offer, filter);
-    const known = providers.get(offer.isp.id);
-    if (known) {
-      known.meets ||= meets;
-      continue;
-    }
-    providers.set(offer.isp.id, {
-      name: offer.isp.name,
-      speed: offerSpeed(offer.maxDown, offer.maxUp),
-      meets,
-    });
-  }
-  const list = [...providers.values()];
-  return {
-    homes: answer.place.homes,
-    reach: { by: "address", meets: list.some((p) => p.meets) },
-    fastest: list[0]?.speed ?? null,
-    providers: list,
-  };
+/**
+ * Whether the filter counts a provider: every one, unless it names some,
+ * as the map and a hexagon's share count them.
+ */
+function counted(filter: Filter, slug: string): boolean {
+  return filter.isps.length === 0 || filter.isps.includes(slug);
 }
 
 /** A provider's best tiers in a hexagon: the fastest download any of its offers reaches, then upload. */
@@ -61,16 +43,60 @@ function bestTiers(isp: CellIsp): { down: number; up: number } {
   return best;
 }
 
+/** A hexagon's ground providers, the fastest first, each meeting the filter if it's one the filter counts. */
+function cellProviders(isps: readonly CellIsp[], filter: Filter): Provider[] {
+  return isps
+    .map((isp) => ({ isp, best: bestTiers(isp) }))
+    .sort((a, b) => b.best.down - a.best.down || b.best.up - a.best.up)
+    .map(({ isp, best }) => ({
+      name: isp.isp.name,
+      speed: tierSpeed(best.down, best.up),
+      meets: cellIspMeets(isp, filter) && counted(filter, isp.isp.slug),
+    }));
+}
+
+/** An address's offers, one line to each provider, at its fastest, each meeting the filter if one of its offers does and it's a provider the filter counts. */
+function offerProviders(answer: LookupAnswer, filter: Filter): Provider[] {
+  const providers = new Map<number, Provider>();
+  // The offers come the fastest first.
+  for (const offer of answer.offers) {
+    const meets = offerMeets(offer, filter) && counted(filter, offer.isp.slug);
+    const known = providers.get(offer.isp.id);
+    if (known) {
+      known.meets ||= meets;
+      continue;
+    }
+    providers.set(offer.isp.id, {
+      name: offer.isp.name,
+      speed: offerSpeed(offer.maxDown, offer.maxUp),
+      meets,
+    });
+  }
+  return [...providers.values()];
+}
+
+/**
+ * An address: whether its homes can get the filter, from any of its
+ * providers that meets it, and its fastest. An address on no block with
+ * homes is answered for its hexagon alone, with that hexagon's providers,
+ * as its panel shows them.
+ */
+export function placeSummary(answer: LookupAnswer, filter: Filter): Summary {
+  const providers =
+    answer.place.kind === "cell"
+      ? cellProviders(answer.nearby, filter)
+      : offerProviders(answer, filter);
+  return {
+    homes: answer.place.homes,
+    reach: { by: "address", meets: providers.some((p) => p.meets) },
+    fastest: providers[0]?.speed ?? null,
+    providers,
+  };
+}
+
 /** A hexagon's ground providers, the fastest first, and the share of its homes that can get the filter. */
 export function cellSummary(answer: CellAnswer, filter: Filter): Summary {
-  const ranked = answer.isps
-    .map((isp) => ({ isp, best: bestTiers(isp) }))
-    .sort((a, b) => b.best.down - a.best.down || b.best.up - a.best.up);
-  const providers = ranked.map(({ isp, best }) => ({
-    name: isp.isp.name,
-    speed: tierSpeed(best.down, best.up),
-    meets: cellIspMeets(isp, filter),
-  }));
+  const providers = cellProviders(answer.isps, filter);
   return {
     homes: answer.cell.homes,
     reach: { by: "share", matched: answer.cell.matched },
