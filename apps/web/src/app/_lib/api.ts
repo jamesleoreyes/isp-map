@@ -18,17 +18,9 @@ import {
 } from "@isp-map/validation";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { z } from "zod/mini";
+import { ApiFailure, mayRecover } from "./api-failure";
 import { API_URL } from "./settings";
 import type { View } from "./view";
-
-/** An answer the API gave instead of the data, such as a 429. */
-export class ApiFailure extends Error {
-  readonly status: number;
-  constructor(status: number, path: string) {
-    super(`The API answered ${status} for ${path}`);
-    this.status = status;
-  }
-}
 
 /** Reads an answer through its schema, so a newer or older API can't break the page. */
 async function read<S extends z.core.$ZodType>(
@@ -43,13 +35,15 @@ async function read<S extends z.core.$ZodType>(
 
 /**
  * The live release. The map can't draw without it, so while the API is
- * out of reach it's asked for again and again, waiting twice as long each
- * time up to half a minute, and the map comes back by itself.
+ * out of reach, the network failing or the API down or busy, it's asked
+ * for again and again, waiting twice as long each time up to half a
+ * minute, and the map comes back by itself. A failure that waiting won't
+ * fix, such as a wrong address for the API, stops at once.
  */
 export const metaQuery = queryOptions<MetaAnswer>({
   queryKey: ["meta"],
   queryFn: () => read("/v1/meta", metaAnswer),
-  retry: true,
+  retry: (_count, error) => mayRecover(error),
   retryDelay: (attempt) => Math.min(30_000, 1000 * 2 ** attempt),
 });
 

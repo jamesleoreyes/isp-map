@@ -70,23 +70,39 @@ function LegendCard({
 }
 
 /**
- * Word that the map's data can't be reached, while it's asked for again:
- * it goes once the API answers, and the map comes in under it.
+ * Word that the map's data can't be reached. While it's asked for again,
+ * it says so, and goes once the API answers, the map coming in under it;
+ * a failure that asking again won't fix leaves only the way to try again.
  */
-function Unreachable({ onRetry }: { onRetry: () => void }) {
+function Unreachable({
+  retrying,
+  busy,
+  onRetry,
+}: {
+  /** Whether it's still being asked for, by itself. */
+  retrying: boolean;
+  /** Whether it's being asked for right now. */
+  busy: boolean;
+  onRetry: () => void;
+}) {
   return (
     <Notice>
       <div role="status" className="flex flex-col items-start gap-3">
         <p>
-          The map&apos;s data isn&apos;t reachable right now. It&apos;ll come
-          back by itself as soon as it can.
+          {retrying
+            ? "The map's data isn't reachable right now. It'll come back by itself as soon as it can."
+            : "The map's data couldn't be loaded."}
         </p>
         <span className="flex items-center gap-3 text-muted-foreground">
           <Button size="sm" variant="outline" onClick={onRetry}>
-            Try again now
+            {retrying ? "Try again now" : "Try again"}
           </Button>
-          <Spinner className="size-4" />
-          Trying again
+          {busy && (
+            <>
+              <Spinner className="size-4" />
+              Trying again
+            </>
+          )}
         </span>
       </div>
     </Notice>
@@ -128,7 +144,11 @@ function MapView({ app }: { app: App }) {
         />
       )}
       {!vintage && app.meta.failureCount > 0 && (
-        <Unreachable onRetry={() => void app.meta.refetch()} />
+        <Unreachable
+          retrying={!app.meta.isError}
+          busy={app.meta.isFetching}
+          onRetry={() => void app.meta.refetch()}
+        />
       )}
     </>
   );
