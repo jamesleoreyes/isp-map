@@ -37,8 +37,9 @@ offers), built in 25 seconds on a laptop:
   offers and 1.8% of DSL offers say they are not low latency (one provider,
   Skyrunner, reports all of its own that way), so DSL and fixed wireless
   have high-latency slots. No fiber, cable or low-orbit offer did.
-- **Sizes, scaled to ~116M locations:** about 4.5M cells, 54M coverage rows
-  and 57M block-offer rows; roughly 12–13 GB per vintage in Postgres, to be
-  measured for real in the first load.
+- **Sizes, measured in the first national load** (June 2026, 117M
+  locations): 5.0M cells, 50M coverage rows, 65M block-offer rows, 64M cell
+  mixes and 14.6M mixes, 18.2 GB per vintage in Postgres with its indexes.
+  The build it loads from is 1.5 GB.
 - **Each location's census block and cell agree across its offers**: no
   location had two.
