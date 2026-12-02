@@ -10,7 +10,7 @@ import { Tip } from "./tip";
 
 /*
  * The way into comparing, and where the next place to compare goes: a
- * dashed "plus" slot, beside the panel on a wide screen and at the top of
+ * dashed "plus" slot, after the panel on a wide screen and at the top of
  * the sheet on a narrow one. Before comparing, it starts it; while there's
  * room, it's where the next place goes, picked from the map or found by
  * searching. Beside the panel it's a slim strip, its label running up it,
@@ -42,7 +42,7 @@ function PlusTile({ small = false }: { small?: boolean }) {
 const focusSearch = () => document.getElementById(SEARCH_ID)?.focus();
 
 /**
- * Beside a wide screen's panel, the slot as a slim strip: before comparing,
+ * After a wide screen's panel, the slot as a slim strip: before comparing,
  * it starts comparing what the panel shows with other places; while there's
  * room for another, it's where that place goes, and takes you to the
  * search, the other way to it than the map.
