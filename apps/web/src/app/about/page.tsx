@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
+import { BrandMark } from "../_components/brand-mark";
 import { BackToMap } from "../_components/map-links";
 
 export const metadata: Metadata = {
@@ -30,9 +31,12 @@ export default function AboutPage() {
         </Suspense>
       </p>
       <header className="flex flex-col gap-3">
-        <h1 className="font-semibold text-3xl tracking-tight">
-          About this map
-        </h1>
+        <div className="flex items-center gap-3">
+          <BrandMark className="size-8 shrink-0 text-info" />
+          <h1 className="font-semibold text-3xl tracking-tight">
+            About this map
+          </h1>
+        </div>
         <p className="text-lg text-muted-foreground leading-relaxed">
           For each place, one number: the share of homes there that can get the
           internet service you filtered for. Search an address to see what each
