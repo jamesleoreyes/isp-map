@@ -17,8 +17,10 @@ pnpm pipeline report                                          # sizes, checks, t
 The FCC's API takes the account in `.env` (`FCC_USERNAME`, and
 `FCC_HASH_VALUE` from "Manage API Access") and about ten requests a minute,
 so the pipeline spaces its requests and retries the ones the FCC turns away.
-A build reads one release only: each zip's name says which, and a zip of
-another stops it. Of a technology's zips, it reads the newest revision
+A build reads one release only: each zip's name says which, and a state
+whose zips are from another release than the build's other states, or from
+two, stops it before that state is built. Give each release a build of its
+own with `--name`. Of a technology's zips, it reads the newest revision
 alone, so a file the FCC has since corrected is never counted beside its
 correction.
 

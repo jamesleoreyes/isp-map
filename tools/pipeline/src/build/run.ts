@@ -4,6 +4,8 @@ import { fetchState, openRelease, type Release } from "../download.ts";
 import { type Duck, openDuck } from "../duck.ts";
 import { buildDir, duckTempDir, stateBuildDir } from "../paths.ts";
 import type { State } from "../states.ts";
+import { releasesOf } from "../vintage.ts";
+import { findZips } from "../zips.ts";
 import { buildNational } from "./national.ts";
 import { buildState, type StateStats } from "./state.ts";
 
@@ -32,10 +34,38 @@ async function builtStates(build: string): Promise<StateStats[]> {
 }
 
 /**
+ * Stops before a state is built when its zips and the build's other states
+ * aren't all from one release. `load` holds a build to one, so a mix would
+ * be found only after the national step, and the state would already have
+ * replaced its build from the build's own release.
+ */
+export async function checkRelease(
+  build: string,
+  state: State,
+  zipsDir: string,
+): Promise<void> {
+  const zips = await findZips(zipsDir, state.fips);
+  const others = (await builtStates(build)).filter(
+    (built) => built.state !== state.usps,
+  );
+  const releases = releasesOf([
+    ...others.flatMap((built) => built.files),
+    ...zips.map((zip) => zip.name),
+  ]);
+  if (releases.length > 1) {
+    throw new Error(
+      `Building ${state.usps} would mix the releases ${releases.join(", ")} ` +
+        `in the build "${build}". Build each under its own --name.`,
+    );
+  }
+}
+
+/**
  * Builds each state in turn. Without a folder of zips, each state's files
  * are fetched from the FCC just before it's built, and deleted once read,
  * so the whole country never sits on disk at once. A release with no
- * files for a state skips it.
+ * files for a state skips it, and one the build's other states aren't
+ * from stops it.
  */
 async function buildStates(duck: Duck, options: BuildOptions): Promise<void> {
   const release: Release | null = options.zips
@@ -47,9 +77,11 @@ async function buildStates(duck: Duck, options: BuildOptions): Promise<void> {
       console.log(`  the ${release.asOf} release has no files for it`);
       continue;
     }
+    const zipsDir = options.zips ?? release?.dir ?? "";
+    await checkRelease(options.name, state, zipsDir);
     const stats = await buildState(duck, state, {
       build: options.name,
-      zipsDir: options.zips ?? release?.dir ?? "",
+      zipsDir,
       ownZips: options.zips === undefined,
       keep: options.keep,
     });

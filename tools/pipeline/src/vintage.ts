@@ -16,14 +16,18 @@ const MONTHS: Record<string, { month: string; day: string }> = {
   D: { month: "12", day: "31" },
 };
 
+/** The releases files are from, by the as-of code their names carry, like J25. */
+export function releasesOf(files: readonly string[]): string[] {
+  const codes = files.map((name) => parseZipName(name)?.asOf ?? "unknown");
+  return [...new Set(codes)].sort();
+}
+
 /** The vintage of a build's files. They must all be from one release. */
 export function vintageOfFiles(files: readonly string[]): BuildVintage {
-  const codes = new Set(
-    files.map((name) => parseZipName(name)?.asOf ?? "unknown"),
-  );
-  if (codes.size !== 1) {
+  const codes = releasesOf(files);
+  if (codes.length !== 1) {
     throw new Error(
-      `A build must come from one release, not ${[...codes].join(", ")}`,
+      `A build must come from one release, not ${codes.join(", ")}`,
     );
   }
   const [code = ""] = codes;
