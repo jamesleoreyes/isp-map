@@ -45,10 +45,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   COSS's tokens) and COSS UI's components, copied in with the shadcn CLI as
   its `README.md` says.
 - `packages/tsconfig`: compiler settings for the packages.
-- `tools/pipeline`: the command line that turns the FCC's files into the
-  tables the API reads, with DuckDB, and loads them. Its SQL is in
-  `tools/pipeline/sql`, its data (the FCC's zips and every build) in
-  `tools/pipeline/data`, which git leaves out.
+- `tools/pipeline`: the command line that fetches the FCC's files from its
+  public data API, turns them into the tables the API reads, with DuckDB,
+  and loads them. Its SQL is in `tools/pipeline/sql`, its data (the FCC's
+  zips and every build) in `tools/pipeline/data`, which git leaves out.
 
 ## How the data works
 
@@ -190,6 +190,8 @@ Run these from the root.
 | `pnpm test`                                       | Run every package's tests                      |
 | `pnpm dev`                                        | Start the API (4000) and the site (3000)       |
 | `pnpm db:migrate`                                 | Bring `public` in `.env`'s database up to date |
+| `pnpm pipeline releases`                          | List the FCC's releases, the newest first      |
+| `pnpm pipeline build --states RI,NC`              | Fetch states from the FCC and build them       |
 | `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk         |
 | `pnpm pipeline report`                            | Print a build's sizes and checks               |
 | `pnpm pipeline load`                              | Load a build into its vintage's schema         |

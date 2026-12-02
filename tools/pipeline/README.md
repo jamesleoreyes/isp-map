@@ -1,15 +1,26 @@
 # Pipeline
 
 Turns the FCC's availability zips into the tables the API loads, with
-DuckDB. One state at a time: unzip one file, keep its residential offers as
-Parquet, delete the CSV, build the state's partials, delete its scratch
-files. Then every state built so far is added together and rolled up from
-H3 resolution 8 to 3.
+DuckDB. One state at a time: fetch its zips from the FCC, unzip one file,
+keep its residential offers as Parquet, delete the CSV, build the state's
+partials, delete its scratch files and zips. Then every state built so far
+is added together and rolled up from H3 resolution 8 to 3.
 
 ```bash
+pnpm pipeline releases                                        # the FCC's releases, the newest first
+pnpm pipeline build --states all --release 2026-06            # fetches each state just before it's built
+pnpm pipeline download --states RI --release 2026-06          # fetch only, into data/downloads/<release>
 pnpm pipeline build --states RI,NC,SC --zips ~/path/to/zips   # zips there are never deleted
 pnpm pipeline report                                          # sizes, checks, the largest ISPs
 ```
+
+The FCC's API takes the account in `.env` (`FCC_USERNAME`, and
+`FCC_HASH_VALUE` from "Manage API Access") and about ten requests a minute,
+so the pipeline spaces its requests and retries the ones the FCC turns away.
+A build reads one release only: each zip's name says which, and a zip of
+another stops it. Of a technology's zips, it reads the newest revision
+alone, so a file the FCC has since corrected is never counted beside its
+correction.
 
 Everything it writes goes under `data/` (or `PIPELINE_DATA_DIR`), which git
 leaves out: `data/builds/<name>/states/<USPS>/` holds a state's partials and

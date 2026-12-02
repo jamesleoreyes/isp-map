@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { runBuild } from "./build/run.ts";
+import { fetchState, listReleases, openRelease } from "./download.ts";
 import { runActivate, runLoad } from "./load.ts";
 import { printReport } from "./report.ts";
 import { parseStates } from "./states.ts";
@@ -7,9 +8,15 @@ import { parseStates } from "./states.ts";
 const USAGE = `Usage: pnpm pipeline <command> [options]
 
 Commands
+  releases  List the FCC's releases of availability data, the newest first
+  download  Fetch states' zips from the FCC into data/downloads/<release>
+            --states RI,NC   which states, by USPS code, or "all"
+            --release <day>  like 2025-12 or 2025-12-31 (default: the newest)
   build     Turn the FCC's availability zips into the tables the API loads
             --states RI,NC   which states, by USPS code, or "all"
-            --zips <dir>     read zips from here (never deleted) instead of data/downloads
+            --zips <dir>     read zips from here (never deleted) instead of
+                             fetching each state's from the FCC just before it's built
+            --release <day>  without --zips, which release (default: the newest)
             --name <name>    the build's folder under data/builds (default: dev)
             --keep           keep each state's Parquet, and the pipeline's own zips
   report    Print a build's sizes and checks
@@ -20,44 +27,65 @@ Commands
             --vintage <id>   like 2025-06
 `;
 
-async function main(argv: string[]): Promise<void> {
-  const [command, ...rest] = argv;
-  const { values } = parseArgs({
-    args: rest,
-    options: {
-      states: { type: "string" },
-      zips: { type: "string" },
-      name: { type: "string", default: "dev" },
-      keep: { type: "boolean", default: false },
-      vintage: { type: "string" },
-    },
-  });
-  const name = values.name ?? "dev";
-  if (command === "build") {
-    if (!values.states)
-      throw new Error("build needs --states, like --states RI,NC");
-    await runBuild({
-      states: parseStates(values.states),
+const OPTIONS = {
+  states: { type: "string" },
+  zips: { type: "string" },
+  release: { type: "string" },
+  name: { type: "string", default: "dev" },
+  keep: { type: "boolean", default: false },
+  vintage: { type: "string" },
+} as const;
+
+type Values = ReturnType<
+  typeof parseArgs<{ options: typeof OPTIONS }>
+>["values"];
+
+/** The states an option names, or a stop that says how to name them. */
+function statesOf(values: Values, command: string) {
+  if (!values.states) {
+    throw new Error(`${command} needs --states, like --states RI,NC`);
+  }
+  return parseStates(values.states);
+}
+
+async function download(values: Values): Promise<void> {
+  const states = statesOf(values, "download");
+  const release = await openRelease(values.release);
+  for (const state of states) {
+    const count = await fetchState(release, state);
+    console.log(`${state.usps}: ${count} files in ${release.dir}`);
+  }
+}
+
+/** Each command, by the word that runs it. */
+const COMMANDS: Record<string, (values: Values) => Promise<void>> = {
+  releases: async () => {
+    for (const day of await listReleases()) console.log(day);
+  },
+  download,
+  build: (values) =>
+    runBuild({
+      states: statesOf(values, "build"),
       zips: values.zips,
-      name,
+      release: values.release,
+      name: values.name ?? "dev",
       keep: values.keep ?? false,
-    });
-    return;
-  }
-  if (command === "report") {
-    await printReport(name);
-    return;
-  }
-  if (command === "load") {
-    await runLoad(name);
-    return;
-  }
-  if (command === "activate") {
-    if (!values.vintage)
+    }),
+  report: (values) => printReport(values.name ?? "dev"),
+  load: (values) => runLoad(values.name ?? "dev"),
+  activate: (values) => {
+    if (!values.vintage) {
       throw new Error("activate needs --vintage, like 2025-06");
-    await runActivate(values.vintage);
-    return;
-  }
+    }
+    return runActivate(values.vintage);
+  },
+};
+
+async function main(argv: string[]): Promise<void> {
+  const [command = "", ...rest] = argv;
+  const { values } = parseArgs({ args: rest, options: OPTIONS });
+  const run = COMMANDS[command];
+  if (run) return run(values);
   console.log(USAGE);
   if (command && command !== "help") process.exitCode = 1;
 }
