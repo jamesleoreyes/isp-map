@@ -2,17 +2,21 @@
 
 import { Separator } from "@isp-map/ui/components/separator";
 import { MapIcon, MinusIcon, PlusIcon } from "lucide-react";
-import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  memo,
+  type RefObject,
+} from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import {
   type ByHand,
   type Cover,
   panelCover,
   showCountry,
-  ZOOM_LIMITS,
   zoomStep,
 } from "../_lib/camera";
-import { useCameraState } from "../_lib/use-camera-state";
+import { type CameraState, useCameraState } from "../_lib/use-camera-state";
 import type { FindMe } from "../_lib/use-locate";
 import { LocateTool, ShareTool, type Side, Tool } from "./toolbar-tools";
 
@@ -46,9 +50,14 @@ type Act = (move: Move) => (event: MouseEvent) => void;
  * Zoom out and in, as − and + read left to right, + nearest the corner.
  * Each holds at its end of the map's range. A phone pinches instead.
  */
-function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
-  const out = zoom <= ZOOM_LIMITS.min;
-  const most = zoom >= ZOOM_LIMITS.max;
+function ZoomTools({
+  camera,
+  act,
+}: {
+  camera: Pick<CameraState, "atMin" | "atMax">;
+  act: Act;
+}) {
+  const { atMin: out, atMax: most } = camera;
   return (
     <>
       <Separator
@@ -135,7 +144,7 @@ function Compass({
  * whole country; share this view; and zoom out and in. Each names itself in a tooltip,
  * over the row on a wide screen and beside the column on a narrow one.
  */
-export function MapToolbar({
+export const MapToolbar = memo(function MapToolbar({
   mapRef,
   ready,
   wide,
@@ -176,7 +185,7 @@ export function MapToolbar({
         <MapIcon />
       </Tool>
       <ShareTool side={side} wide={wide} />
-      <ZoomTools zoom={camera.zoom} act={act} />
+      <ZoomTools camera={camera} act={act} />
     </div>
   );
-}
+});

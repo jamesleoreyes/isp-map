@@ -4,7 +4,7 @@ import type { Filter } from "@isp-map/core";
 import { Button } from "@isp-map/ui/components/button";
 import { Spinner } from "@isp-map/ui/components/spinner";
 import dynamic from "next/dynamic";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, memo, type ReactNode, useMemo } from "react";
 import { tileUrl } from "../_lib/api";
 import { describeBest, describeFilter, panelPhrase } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
@@ -28,6 +28,16 @@ const CoverageMap = dynamic(
   () => import("./coverage-map").then((module) => module.CoverageMap),
   { ssr: false },
 );
+
+// The map's code loads with the page, while the live release it waits for
+// is asked for, rather than once the release is in.
+if (typeof window !== "undefined") void import("./coverage-map");
+
+type FilterProps = ComponentProps<typeof SearchCard>["filters"];
+
+// Nothing in yet: the same each time, so the cards keep still.
+const NO_ISPS: FilterProps["isps"] = [];
+const NO_AREA: FilterProps["area"] = [];
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -53,7 +63,7 @@ function MissingToken() {
  * The legend, titled with the filter: across the foot of a narrow screen,
  * at the corner of a wide one. A touch screen aims above it (use-cell-aim.ts).
  */
-function LegendCard({
+const LegendCard = memo(function LegendCard({
   filter,
   ispNames,
   ...props
@@ -73,7 +83,7 @@ function LegendCard({
       <Legend title={title} phrase={panelPhrase(filter, ispNames)} {...props} />
     </MapCard>
   );
-}
+});
 
 /**
  * Word that the map's data can't be reached. While it's asked for again,
@@ -120,9 +130,15 @@ function Unreachable({
  * it loads; or word that its data can't be reached.
  */
 function MapView({ app }: { app: App }) {
-  const { vintage, picked } = app;
+  const { vintage, picked, compare, compared, wide, panelOpen } = app;
   const busy = useMapBusy(app.mapRef, app.view !== null);
-  const marks = pickedMarks(picked, app.compare);
+  const marks = pickedMarks(picked, compare);
+  const room = useMemo(() => ({ wide, panelOpen }), [wide, panelOpen]);
+  const lettered = useMemo(
+    () =>
+      compare.active ? { marks: compared, lit: compare.lit } : NOT_COMPARING,
+    [compare.active, compared, compare.lit],
+  );
   return (
     <>
       <LoadingLine busy={busy} />
@@ -131,23 +147,19 @@ function MapView({ app }: { app: App }) {
           mapRef={app.mapRef}
           tiles={tileUrl(vintage.id, app.filter)}
           coloring={app.coloring}
-          onHover={app.setHovered}
+          onHover={app.hover.set}
           onCellClick={picked.pickCell}
           onHomeClick={app.pickHome}
           onDoubleClick={app.zoomIn}
           selectedCell={marks.cell}
           marker={marks.marker}
           you={app.findMe.you}
-          compared={
-            app.compare.active
-              ? { marks: app.compared, lit: app.compare.lit }
-              : NOT_COMPARING
-          }
+          compared={lettered}
           initial={app.initial}
           onMoveEnd={app.onMoveEnd}
           onInView={app.setInView}
           focus={app.focus}
-          room={{ wide: app.wide, panelOpen: app.panelOpen }}
+          room={room}
         />
       )}
       {!vintage && app.meta.failureCount > 0 && (
@@ -182,27 +194,47 @@ function Panel({ app }: { app: App }) {
   );
 }
 
+/**
+ * What the search card is given, the same from one drawing of the page to
+ * the next until something in it changes, so the card, with its picker of
+ * every provider, draws again only then.
+ */
+function useSearchCard(app: App): ComponentProps<typeof SearchCard> {
+  const { search, filter, setFilter, ispNames, colorBy, setColorBy, reset } =
+    app;
+  const { locate } = app.findMe;
+  const isps = app.isps.data ?? NO_ISPS;
+  const area = app.area.data ?? NO_AREA;
+  const finding = useMemo(
+    () => ({ ...search, onLocate: locate }),
+    [search, locate],
+  );
+  const filters = useMemo(
+    () => ({
+      filter,
+      onChange: setFilter,
+      isps,
+      area,
+      ispNames,
+      colorBy,
+      onColorBy: setColorBy,
+      reset,
+    }),
+    [filter, setFilter, isps, area, ispNames, colorBy, setColorBy, reset],
+  );
+  return { search: finding, filters };
+}
+
 /** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
 export function MapApp() {
   const app = useMapApp();
+  const card = useSearchCard(app);
   const { filter, vintage, ispNames } = app;
   if (!MAPBOX_TOKEN) return <MissingToken />;
   return (
     <>
       <MapView app={app} />
-      <SearchCard
-        search={{ ...app.search, onLocate: app.findMe.locate }}
-        filters={{
-          filter,
-          onChange: app.setFilter,
-          isps: app.isps.data ?? [],
-          area: app.area.data ?? [],
-          ispNames,
-          colorBy: app.colorBy,
-          onColorBy: app.setColorBy,
-          reset: app.reset,
-        }}
-      />
+      <SearchCard {...card} />
       <MapToolbar
         mapRef={app.mapRef}
         ready={app.view !== null}
@@ -215,12 +247,12 @@ export function MapApp() {
         ispNames={ispNames}
         coloring={app.coloring}
         asOf={vintage?.asOf}
-        hovered={app.hovered}
+        hover={app.hover}
         streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
         inView={app.inView}
         focus={app.focus}
         onFocus={app.setFocus}
-        onShortcuts={() => app.keys.setHelpOpen(true)}
+        onShortcuts={app.keys.openHelp}
         onReset={app.reset.changed ? app.reset.onReset : undefined}
       />
       <Panel app={app} />

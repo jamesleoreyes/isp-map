@@ -28,6 +28,18 @@ export const NOTHING_IN_VIEW: InView = {
   same: { share: null, best: null },
 };
 
+/** Whether two readings of the view say the same, so the page needn't hear it again. */
+export function sameInView(a: InView, b: InView): boolean {
+  return (
+    a.matches === b.matches &&
+    a.homes === b.homes &&
+    a.matched === b.matched &&
+    a.cells === b.cells &&
+    a.same.share === b.same.share &&
+    a.same.best === b.same.best
+  );
+}
+
 /** What every cell so far has, from what this one has: undefined before the first, null once two differ. */
 function sameSoFar(
   so: number | null | undefined,

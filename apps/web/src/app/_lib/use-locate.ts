@@ -5,6 +5,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -137,7 +138,11 @@ export function useFindMe(
     },
     [mapRef, wide, panelOpen],
   );
-  return { you, ...useLocate(found, tellWhy) };
+  const { state, failure, locate } = useLocate(found, tellWhy);
+  return useMemo(
+    () => ({ you, state, failure, locate }),
+    [you, state, failure, locate],
+  );
 }
 
 /** Finding the visitor, as the toolbar and the search use it. */

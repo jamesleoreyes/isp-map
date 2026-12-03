@@ -1,6 +1,12 @@
 "use client";
 
-import { type RefObject, useCallback, useLayoutEffect, useState } from "react";
+import {
+  memo,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useState,
+} from "react";
 import MapGL, {
   type MapRef,
   type ViewStateChangeEvent,
@@ -30,6 +36,7 @@ import { useMapPointer } from "../_lib/use-map-pointer";
 import { useMatchesInView } from "../_lib/use-matches-in-view";
 import { useTheme } from "../_lib/use-theme";
 import { CellAim } from "./cell-aim";
+import { CellMarks, UNDER_MARKS } from "./cell-marks";
 import { CompareMarks } from "./compare-marks";
 import { type BeforeIds, CoverageLayers } from "./coverage-layers";
 import {
@@ -145,8 +152,12 @@ type CoverageMapProps = {
   room: Room;
 };
 
-/** The map: Mapbox's light or dark style, in the page's scheme, with the coverage cells under its water, roads and names. */
-export function CoverageMap({
+/**
+ * The map: Mapbox's light or dark style, in the page's scheme, with the
+ * coverage cells under its water, roads and names. It draws again only
+ * when what it's given changes, never for the page's other state.
+ */
+export const CoverageMap = memo(function CoverageMap({
   mapRef,
   tiles,
   coloring,
@@ -167,14 +178,14 @@ export function CoverageMap({
   const { style, colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef);
   const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
   const front = copyIds(buffer.front);
-  const pointer = useMapPointer(mapRef, colors !== null, front.source, {
+  const pointer = useMapPointer(mapRef, colors !== null, front, {
     onHover,
     onCellClick,
     onHomeClick,
     onDoubleClick,
   });
   const aim = pointer.aimAt && { mapRef, front, room, aimAt: pointer.aimAt };
-  useMatchesInView(mapRef, front.fill, colors !== null, onInView);
+  useMatchesInView(mapRef, front, colors !== null, onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
   const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
   return (
@@ -194,11 +205,13 @@ export function CoverageMap({
       onMoveEnd={onMoved}
       {...pointer.handlers}
     >
+      {/* The marks come before the cells, which go under them. */}
+      {colors && <CellMarks colors={colors} beforeIds={beforeIds} />}
       {colors && (
         <CoverageLayers
           buffer={buffer}
           colors={colors}
-          beforeIds={beforeIds}
+          beforeIds={UNDER_MARKS}
           focus={focus}
         />
       )}
@@ -225,4 +238,4 @@ export function CoverageMap({
       {aim && <CellAim {...aim} />}
     </MapGL>
   );
-}
+});

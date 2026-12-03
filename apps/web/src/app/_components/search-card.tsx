@@ -1,7 +1,7 @@
 "use client";
 
 import { Separator } from "@isp-map/ui/components/separator";
-import type { ComponentProps } from "react";
+import { type ComponentProps, memo } from "react";
 import { AddressSearch } from "./address-search";
 import { FadingScroll } from "./fading-scroll";
 import { FilterBar } from "./filter-bar";
@@ -15,7 +15,7 @@ import { ThemeSwitch } from "./theme-switch";
  * heading that counts what's changed and keeps Reset beside it; on a
  * narrow one a line that opens it in a sheet, which has its own Reset.
  */
-export function SearchCard({
+export const SearchCard = memo(function SearchCard({
   search,
   filters,
 }: {
@@ -45,4 +45,4 @@ export function SearchCard({
       </div>
     </MapCard>
   );
-}
+});

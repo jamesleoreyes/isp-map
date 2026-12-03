@@ -6,6 +6,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,11 +16,11 @@ import { panelCover } from "./camera";
 import { type Compare, useCompare } from "./compare";
 import { type Focus, sameFocus } from "./focus";
 import type { Suggestion } from "./geocode";
-import { type InView, NOTHING_IN_VIEW } from "./in-view";
+import { createHoverStore } from "./hover-store";
+import { type InView, NOTHING_IN_VIEW, sameInView } from "./in-view";
 import type { Coloring } from "./map-colors";
 import { pinOf } from "./pins";
 import { asDrawn, reveal, revealWhole } from "./reveal";
-import type { HoveredCell } from "./use-cell-hover";
 import { useColorBy } from "./use-color-by";
 import { type Compared, useCompared } from "./use-compared";
 import { useDoubleZoom } from "./use-double-zoom";
@@ -40,8 +41,14 @@ function useRelease(filter: Filter) {
     ...ispsQuery(vintage?.id ?? ""),
     enabled: !!vintage,
   });
-  const bySlug = new Map(isps.data?.map((isp) => [isp.slug, isp.name]));
-  const ispNames = filter.isps.flatMap((slug) => bySlug.get(slug) ?? []);
+  const bySlug = useMemo(
+    () => new Map(isps.data?.map((isp) => [isp.slug, isp.name])),
+    [isps.data],
+  );
+  const ispNames = useMemo(
+    () => filter.isps.flatMap((slug) => bySlug.get(slug) ?? []),
+    [filter.isps, bySlug],
+  );
   return { meta, vintage, isps, ispNames };
 }
 
@@ -65,7 +72,10 @@ function useSearch(
     },
     [selection, close],
   );
-  return { near, onPick: pickPlace, onClear };
+  return useMemo(
+    () => ({ near, onPick: pickPlace, onClear }),
+    [near, pickPlace, onClear],
+  );
 }
 
 /** The outline of the hexagon a panel is open for, once its own answer is in. */
@@ -99,20 +109,26 @@ export function pickedMarks(
 }
 
 /**
- * What the map reads out as it's used: the cell under the pointer, what's
- * in view, and the part of the legend's scale the map picks out, where a
- * move within the same part changes nothing.
+ * What the map reads out as it's used: the cell under the pointer, in a
+ * store of its own, so a move of the pointer never draws the page again
+ * (hover-store.ts); what's in view; and the part of the legend's scale the
+ * map picks out. A reading that says what the last said changes nothing.
  */
 function useReadout() {
-  const [hovered, setHovered] = useState<HoveredCell | null>(null);
-  const [inView, setInView] = useState<InView>(NOTHING_IN_VIEW);
+  const [hover] = useState(createHoverStore);
+  const [inView, keepInView] = useState<InView>(NOTHING_IN_VIEW);
+  const setInView = useCallback(
+    (next: InView) =>
+      keepInView((current) => (sameInView(current, next) ? current : next)),
+    [],
+  );
   const [focus, pickFocus] = useState<Focus | null>(null);
   const setFocus = useCallback(
     (next: Focus | null) =>
       pickFocus((current) => (sameFocus(current, next) ? current : next)),
     [],
   );
-  return { hovered, setHovered, inView, setInView, focus, setFocus };
+  return { hover, inView, setInView, focus, setFocus };
 }
 
 // How long the panel takes to widen as comparing starts, and a little more.
@@ -215,10 +231,22 @@ function useShowCompared(
   );
 }
 
-/** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
-export function useMapApp() {
+/** The filter, what the cells' colors stand for, and the way back to the filter the site first shows. */
+function useFiltering() {
   const [filter, setFilter] = useFilter();
   const [colorBy, setColorBy] = useColorBy();
+  const coloring: Coloring = useMemo(
+    () => ({ by: colorBy, minDown: filter.down }),
+    [colorBy, filter.down],
+  );
+  const reset = useResetFilters({ filter, setFilter, colorBy, setColorBy });
+  return { filter, setFilter, colorBy, setColorBy, coloring, reset };
+}
+
+/** Everything the page holds: the filter and its coloring, the release, what's hovered and picked, and the map's view. */
+export function useMapApp() {
+  const filtering = useFiltering();
+  const { filter } = filtering;
   const readout = useReadout();
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
@@ -240,18 +268,12 @@ export function useMapApp() {
   const pickHome = usePickHome(picked);
   const zoomIn = useDoubleZoom(mapRef, wide);
   const search = useSearch(mapRef, picked);
-  const reset = useResetFilters({ filter, setFilter, colorBy, setColorBy });
   const mapView = useMapView(mapRef);
   const area = useQuery(areaIspsQuery(release.vintage?.id ?? "", mapView.view));
-  const coloring: Coloring = { by: colorBy, minDown: filter.down };
   return {
     ...release,
     ...mapView,
-    filter,
-    setFilter,
-    colorBy,
-    setColorBy,
-    coloring,
+    ...filtering,
     ...readout,
     findMe,
     keys,
@@ -265,7 +287,6 @@ export function useMapApp() {
     pickHome,
     zoomIn,
     search,
-    reset,
     area,
     wide,
   };

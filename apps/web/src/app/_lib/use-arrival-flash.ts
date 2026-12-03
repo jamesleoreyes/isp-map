@@ -2,15 +2,17 @@
 
 import { type RefObject, useEffect, useEffectEvent } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { CELLS_LAYER } from "./coverage-buffer";
+import { clearCell, FLASH_MARK, MARKED_ID, showCell } from "./cell-marks";
 import { FLASH_MS, flashAt } from "./flash";
 import { HOME_ZOOM } from "./homes";
-import { cellOf } from "./use-cell-hover";
 
 type MapInstance = ReturnType<MapRef["getMap"]>;
 type Point = { lng: number; lat: number };
 
 const NOTHING = () => {};
+
+// The flash's one hexagon (cell-marks.ts).
+const TARGET = { source: FLASH_MARK.source, id: MARKED_ID };
 
 /**
  * Flashes the hexagon under a place the map has just been sent to, as soon
@@ -23,10 +25,11 @@ export function useArrivalFlash(
   mapRef: RefObject<MapRef | null>,
   ready: boolean,
   place: Point | null,
-  front: { source: string; fill: string },
+  front: { fill: string },
 ) {
-  // Starts the flash on the copy of the cells on show, and returns what
-  // stops it, or null while the place's hexagon isn't drawn yet.
+  // Takes the place's hexagon from the copy of the cells on show into the
+  // flash's own source, starts the flash, and returns what stops it, or
+  // null while the hexagon isn't drawn yet.
   const start = useEffectEvent((map: MapInstance, at: Point) => {
     if (map.getZoom() >= HOME_ZOOM) return NOTHING;
     if (!map.getLayer(front.fill)) return null;
@@ -34,25 +37,20 @@ export function useArrivalFlash(
     const [feature] = map.queryRenderedFeatures(point, {
       layers: [front.fill],
     });
-    // The cells' ids are their h3 indexes (coverage-layers.tsx).
-    const cell = cellOf(feature);
-    if (!cell) return null;
-    const target = {
-      source: front.source,
-      sourceLayer: CELLS_LAYER,
-      id: cell.h3,
-    };
+    if (!showCell(map, FLASH_MARK.source, feature)) return null;
     const begun = performance.now();
     let frame = 0;
     const step = (now: number) => {
       const ms = now - begun;
-      map.setFeatureState(target, { flash: flashAt(ms) });
+      map.setFeatureState(TARGET, { flash: flashAt(ms) });
       frame = ms < FLASH_MS ? requestAnimationFrame(step) : 0;
     };
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
-      if (map.getSource(front.source)) map.removeFeatureState(target, "flash");
+      if (!map.getSource(FLASH_MARK.source)) return;
+      map.removeFeatureState(TARGET, "flash");
+      clearCell(map, FLASH_MARK.source);
     };
   });
   useEffect(() => {

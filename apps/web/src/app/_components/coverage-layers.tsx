@@ -16,21 +16,18 @@ import {
 import { type Focus, outsideOf } from "../_lib/focus";
 import { fillColor, type MapColors } from "../_lib/map-colors";
 
-const IS_HOVERED = ["boolean", ["feature-state", "hover"], false];
-
-// A cell is outlined from a town's zoom, and strongly under the pointer.
-// Zoom may only be the input of a top-level interpolate, so the hover test
-// goes inside each stop.
+// Every cell is outlined from a town's zoom, faintly, the same for all of
+// them, so the outline needs no paint of its own per cell. The one under
+// the pointer is outlined over them (cell-marks.tsx).
+const OUTLINE_FROM = 10;
 const OUTLINE_WIDTH = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  8,
-  ["case", IS_HOVERED, 2, 0],
-  10,
-  ["case", IS_HOVERED, 2.2, 0],
+  OUTLINE_FROM,
+  0,
   12,
-  ["case", IS_HOVERED, 2.5, 0.5],
+  0.5,
 ];
 
 const AT_ONCE = { duration: 0, delay: 0 };
@@ -42,57 +39,6 @@ const AT_ONCE = { duration: 0, delay: 0 };
  */
 function fillOpacity(state: CopyState): unknown {
   return state === "front" || state === "leaving" ? FILL_OPACITY : 0;
-}
-
-// How lit a cell is, from 0 to 1: nothing but the one the camera has just
-// landed on, for a moment (use-arrival-flash.ts).
-const FLASH = ["number", ["feature-state", "flash"], 0];
-
-/**
- * A copy's light for the cell an address is in: a wash over the cell and a
- * strong outline, both as bright as the cell's flash. Each layer covers
- * every cell, and draws nothing until one has a flash.
- */
-function FlashLayers({
-  ids,
-  layout,
-  colors,
-  beforeIds,
-}: {
-  ids: ReturnType<typeof copyIds>;
-  layout: { visibility: "visible" | "none" };
-  colors: MapColors;
-  beforeIds: BeforeIds;
-}) {
-  return (
-    <>
-      <Layer
-        id={ids.flash}
-        type="fill"
-        source={ids.source}
-        source-layer={CELLS_LAYER}
-        beforeId={beforeIds.fill}
-        layout={layout}
-        paint={{
-          "fill-color": colors.flash,
-          "fill-opacity": FLASH as never,
-        }}
-      />
-      <Layer
-        id={ids.flashOutline}
-        type="line"
-        source={ids.source}
-        source-layer={CELLS_LAYER}
-        beforeId={beforeIds.line}
-        layout={layout}
-        paint={{
-          "line-color": colors.hover,
-          "line-width": ["*", FLASH, 3] as never,
-          "line-opacity": FLASH as never,
-        }}
-      />
-    </>
-  );
 }
 
 /** The layers the cells go under, and their outlines: see coverage-map.tsx. */
@@ -131,8 +77,8 @@ function FocusWash({
 }
 
 /**
- * One copy of the coverage cells: filled by share, outlined at street
- * zooms, and outlined strongly under the pointer. The fill isn't smoothed
+ * One copy of the coverage cells: filled by share, and outlined from a
+ * town's zoom, where Mapbox draws no outline at all. The fill isn't smoothed
  * at its edges, so neighbors meet without a pale seam, and nothing marks
  * where one cell ends until the map is close enough to pick one. A copy
  * loading out of sight is drawn fully transparent, which still has Mapbox
@@ -159,7 +105,6 @@ function CoverageCopy({
   const ids = copyIds(copy);
   const shown = state === "front" || state === "entering";
   const layout = { visibility: state === "idle" ? "none" : "visible" } as const;
-  const flash = { ids, layout, colors, beforeIds };
   return (
     <>
       <Source
@@ -188,21 +133,16 @@ function CoverageCopy({
           type="line"
           source-layer={CELLS_LAYER}
           beforeId={beforeIds.line}
+          minzoom={OUTLINE_FROM}
           layout={layout}
           paint={{
-            "line-color": [
-              "case",
-              IS_HOVERED,
-              colors.hover,
-              colors.outline,
-            ] as never,
+            "line-color": colors.outline,
             "line-width": OUTLINE_WIDTH as never,
             "line-opacity": shown ? 1 : 0,
             "line-opacity-transition": AT_ONCE,
           }}
         />
       </Source>
-      <FlashLayers {...flash} />
       <FocusWash
         ids={ids}
         focus={state === "front" ? focus : null}
