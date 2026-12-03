@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { inViewOf, NOTHING_IN_VIEW } from "./in-view.ts";
+import { inViewOf, NOTHING_IN_VIEW, sameInView } from "./in-view.ts";
 import type { HoveredCell } from "./use-cell-hover.ts";
 
 const cell = (
@@ -65,5 +65,36 @@ describe("inViewOf", () => {
     assert.equal(inView.same.share, null);
     assert.equal(inViewOf([cell("a", 1000, 1)]).same.share, 0);
     assert.equal(inViewOf([cell("a", 100, 0)]).same.share, null);
+  });
+});
+
+describe("sameInView", () => {
+  const view = inViewOf([cell("a", 100, 40), cell("b", 50, 10)]);
+
+  it("says two readings of the same view are the same", () => {
+    assert.equal(
+      sameInView(view, inViewOf([cell("b", 50, 10), cell("a", 100, 40)])),
+      true,
+    );
+    assert.equal(sameInView(NOTHING_IN_VIEW, inViewOf([])), true);
+  });
+
+  it("tells them apart by anything the legend says", () => {
+    assert.equal(sameInView(view, inViewOf([cell("a", 100, 40)])), false);
+    assert.equal(
+      sameInView(view, inViewOf([cell("a", 100, 41), cell("b", 50, 10)])),
+      false,
+    );
+    assert.equal(
+      sameInView(view, inViewOf([cell("a", 100, 40), cell("c", 50, 10)])),
+      true,
+    );
+    assert.equal(sameInView(view, NOTHING_IN_VIEW), false);
+  });
+
+  it("tells them apart by what every hexagon shows alike", () => {
+    const alike = inViewOf([cell("a", 100, 40, 4), cell("b", 50, 20, 4)]);
+    const best = inViewOf([cell("a", 100, 40, 4), cell("b", 50, 20, 3)]);
+    assert.equal(sameInView(alike, best), false);
   });
 });

@@ -1,8 +1,15 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { panelCover, zoomStep } from "./camera";
+import { zoomStep } from "./camera";
+import { panelCover } from "./cover";
 
 /** The id of the search box, which "/" puts the cursor in. */
 export const SEARCH_ID = "place-search";
@@ -103,6 +110,7 @@ export function usePageKeys({
   locate: () => void;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
   const actions = useRef<Actions | null>(null);
   actions.current = {
     zoom: (step, event) => {
@@ -112,7 +120,7 @@ export function usePageKeys({
       zoomStep(map, cover, step, { originalEvent: event });
     },
     locate,
-    help: () => setHelpOpen(true),
+    help: openHelp,
   };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -125,5 +133,5 @@ export function usePageKeys({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  return { helpOpen, setHelpOpen };
+  return { helpOpen, setHelpOpen, openHelp };
 }

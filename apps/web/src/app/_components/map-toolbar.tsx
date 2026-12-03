@@ -2,25 +2,25 @@
 
 import { Separator } from "@isp-map/ui/components/separator";
 import { MapIcon, MinusIcon, PlusIcon } from "lucide-react";
-import type { KeyboardEvent, MouseEvent, RefObject } from "react";
-import type { MapRef } from "react-map-gl/mapbox";
 import {
-  type ByHand,
-  type Cover,
-  panelCover,
-  showCountry,
-  ZOOM_LIMITS,
-  zoomStep,
-} from "../_lib/camera";
-import { useCameraState } from "../_lib/use-camera-state";
+  type KeyboardEvent,
+  type MouseEvent,
+  memo,
+  type RefObject,
+} from "react";
+import type { MapRef } from "react-map-gl/mapbox";
+import { type ByHand, showCountry, zoomStep } from "../_lib/camera";
+import { type Cover, panelCover } from "../_lib/cover";
+import { type CameraState, useCameraState } from "../_lib/use-camera-state";
 import type { FindMe } from "../_lib/use-locate";
 import { LocateTool, ShareTool, type Side, Tool } from "./toolbar-tools";
 
 // One frosted pill, as the cards are, with its buttons' corners nested in
 // its own, faded in once the map is there. On a wide screen it's a row in
-// the bottom right corner, on the legend's line, and it never moves: an
-// open panel stops short of it (selection-panel.tsx). On a narrow one it's
-// a column at the top right, under the search.
+// the map's bottom right corner, on the legend's line, and it rides the
+// edge of the panel beside the map as the panel slides in and out
+// (dock.ts). On a narrow one it's a column at the top right, under the
+// search.
 const BAR =
   "absolute top-36 right-3 z-10 flex flex-col gap-0.5 rounded-[calc(var(--radius-lg)+--spacing(1))] bg-background/90 p-1 shadow-(--shadow-panel) backdrop-blur-xl backdrop-saturate-150 transition-opacity duration-300 ease-out starting:opacity-0 dark:bg-background/85 lg:top-auto lg:bottom-8 lg:flex-row";
 
@@ -46,9 +46,14 @@ type Act = (move: Move) => (event: MouseEvent) => void;
  * Zoom out and in, as − and + read left to right, + nearest the corner.
  * Each holds at its end of the map's range. A phone pinches instead.
  */
-function ZoomTools({ zoom, act }: { zoom: number; act: Act }) {
-  const out = zoom <= ZOOM_LIMITS.min;
-  const most = zoom >= ZOOM_LIMITS.max;
+function ZoomTools({
+  camera,
+  act,
+}: {
+  camera: Pick<CameraState, "atMin" | "atMax">;
+  act: Act;
+}) {
+  const { atMin: out, atMax: most } = camera;
   return (
     <>
       <Separator
@@ -135,18 +140,20 @@ function Compass({
  * whole country; share this view; and zoom out and in. Each names itself in a tooltip,
  * over the row on a wide screen and beside the column on a narrow one.
  */
-export function MapToolbar({
+export const MapToolbar = memo(function MapToolbar({
   mapRef,
   ready,
   wide,
   panelOpen,
   find,
+  shareUrl,
 }: {
   mapRef: RefObject<MapRef | null>;
   ready: boolean;
   wide: boolean;
   panelOpen: boolean;
   find: FindMe;
+  shareUrl: (href: string) => string;
 }) {
   const camera = useCameraState(mapRef, ready);
   const act: Act = (move) => (event) => {
@@ -160,6 +167,7 @@ export function MapToolbar({
   const turned = camera.bearing !== 0 || camera.pitch !== 0;
   return (
     <div
+      data-slot="map-toolbar"
       role="toolbar"
       aria-label="Map controls"
       aria-orientation={wide ? "horizontal" : "vertical"}
@@ -175,8 +183,8 @@ export function MapToolbar({
       >
         <MapIcon />
       </Tool>
-      <ShareTool side={side} wide={wide} />
-      <ZoomTools zoom={camera.zoom} act={act} />
+      <ShareTool side={side} wide={wide} shareUrl={shareUrl} />
+      <ZoomTools camera={camera} act={act} />
     </div>
   );
-}
+});

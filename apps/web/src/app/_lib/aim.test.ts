@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { aimSpot, sameCell, sameSpot, withLegend } from "./aim.ts";
-import type { Cover } from "./camera.ts";
+import type { Cover } from "./cover.ts";
 import type { HoveredCell } from "./use-cell-hover.ts";
 
 const OPEN: Cover = { top: 0, right: 0, bottom: 0, left: 0 };

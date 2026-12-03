@@ -105,9 +105,17 @@ export function LocateTool({ find, side }: { find: FindMe; side: Side }) {
  * never an address searched: a phone's own share sheet, or a copied link,
  * which a toast confirms.
  */
-export function ShareTool({ side, wide }: { side: Side; wide: boolean }) {
+export function ShareTool({
+  side,
+  wide,
+  shareUrl,
+}: {
+  side: Side;
+  wide: boolean;
+  shareUrl: (href: string) => string;
+}) {
   const share = async () => {
-    const done = await shareView();
+    const done = await shareView(shareUrl(window.location.href));
     if (done === "copied") {
       toastManager.add({
         type: "success",

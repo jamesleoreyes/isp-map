@@ -1,6 +1,10 @@
 import { cn } from "@isp-map/ui/lib/utils";
 import { createContext, useContext } from "react";
 
+/** A letter's chip, the same on a place's panel and on its mark on the map, which sizes it. */
+export const LETTER_CHIP =
+  "grid shrink-0 place-items-center rounded-full bg-foreground font-semibold text-background";
+
 /**
  * The letter a place compared goes by, on its panel and on its mark on the
  * map; dashed for the next place to come.
@@ -16,10 +20,10 @@ export function Letter({
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-full font-semibold text-[0.6875rem]",
+        "size-5 text-[0.6875rem]",
         next
-          ? "border border-muted-foreground/50 border-dashed text-muted-foreground"
-          : "bg-foreground text-background",
+          ? "grid shrink-0 place-items-center rounded-full border border-muted-foreground/50 border-dashed font-semibold text-muted-foreground"
+          : LETTER_CHIP,
       )}
     >
       {letter}

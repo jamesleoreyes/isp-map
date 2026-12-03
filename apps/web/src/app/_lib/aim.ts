@@ -1,4 +1,5 @@
-import { type Cover, middleOfView } from "./camera.ts";
+import { middleOfView } from "./camera.ts";
+import type { Cover } from "./cover.ts";
 import type { HoveredCell } from "./use-cell-hover";
 
 /*

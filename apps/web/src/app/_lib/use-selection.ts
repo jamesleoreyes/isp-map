@@ -2,26 +2,14 @@
 
 import type { Filter } from "@isp-map/core";
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useCallback, useEffect, useState } from "react";
-import type { MapRef } from "react-map-gl/mapbox";
+import { useCallback, useEffect, useState } from "react";
 import { cellQuery } from "./api";
-import {
-  type Bounds,
-  centerCell,
-  middleOf,
-  panelCover,
-  showPlace,
-} from "./camera";
+import { type Bounds, showPlace } from "./camera";
+import { clearPlace } from "./clear-pan";
+import { panelCover, roomsOver } from "./cover";
 import type { Suggestion } from "./geocode";
+import type { Move } from "./held-move";
 import { pendingLookup } from "./pending-lookup";
-import { asDrawn, reveal } from "./reveal";
-
-/**
- * How places compared are laid out, which the camera keeps picks clear of:
- * side by side in columns, which grow the panel as each joins, or in tabs,
- * in a panel as wide as one; null while nothing is compared.
- */
-export type Comparing = "columns" | "tabs" | null;
 
 /** What a panel is open for: an address someone picked, or a hexagon they clicked. */
 export type Selection =
@@ -35,31 +23,54 @@ export type Selection =
  */
 type Picked = { selection: Selection; fromCell: boolean };
 
+const EMPTY_PICK: Picked = { selection: null, fromCell: false };
+
 type Point = { lng: number; lat: number };
 
 /** What's picked once a cell is clicked, or the map away from any, which closes a cell's panel. */
 function pickedCell(current: Picked, h3: string | null): Picked {
   const wasCell = current.selection?.kind === "cell";
   if (h3) return { selection: { kind: "cell", h3 }, fromCell: wasCell };
-  return wasCell ? { selection: null, fromCell: false } : current;
+  return wasCell ? EMPTY_PICK : current;
+}
+
+/** A box's corners, as [longitude, latitude]. */
+function cornersOf([[west, south], [east, north]]: Bounds): [number, number][] {
+  return [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+  ];
 }
 
 /**
- * Moves a clicked hexagon to the middle of what the cards leave in view, at
- * the same zoom; while places are compared, only its middle, where its
- * letter goes, out from under the panel as it's drawn, so a place picked
- * beside or below it, and the places picked before, stay where they are.
+ * How the camera takes a pick: whether the screen is wide, whether places
+ * are being compared, which a pick joins, and how to hold a move until the
+ * panel the pick opens is drawn, so it can be measured (held-move.ts).
  */
-function glideTo(
-  map: MapRef,
-  at: Point,
-  cover: ReturnType<typeof panelCover>,
-  bounds: Bounds | null,
-  comparing: Comparing,
+type Camera = {
+  wide: boolean;
+  comparing: boolean;
+  hold: (move: Move | null) => void;
+};
+
+/**
+ * A hexagon's own answer, while its panel is open. From a cell's panel,
+ * the last cell's answer stays on screen while the next one loads.
+ */
+function useCellAnswer(
+  vintage: string | undefined,
+  filter: Filter,
+  { selection, fromCell }: Picked,
 ) {
-  if (!comparing) return centerCell(map, at, cover, bounds);
-  const [lng, lat] = bounds ? middleOf(bounds) : [at.lng, at.lat];
-  reveal(map, { lng, lat }, asDrawn(map, cover, comparing === "columns"));
+  const h3 = selection?.kind === "cell" ? selection.h3 : "";
+  return useQuery({
+    ...cellQuery(vintage ?? "", h3, filter),
+    enabled: !!vintage && h3 !== "",
+    placeholderData: (previous, query) =>
+      fromCell || query?.queryKey[2] === h3 ? previous : undefined,
+  });
 }
 
 /** While a panel is open, Escape closes it, unless something inside already took the key. */
@@ -78,67 +89,63 @@ function useEscapeCloses(open: boolean, close: () => void) {
  * The open panel's subject, and the cell's answer when it is a cell. The
  * last answer stays on screen while a changed filter or another cell loads,
  * but a panel opening anew starts from its loading state. What's picked is
- * kept clear of the panel, and Escape closes it. A pick still waiting on a
- * lookup, such as a clicked house number's address, is called off by any
- * pick or close made before its answer comes.
+ * kept clear of the panel, once it's drawn, and Escape closes it. A pick
+ * still waiting on a lookup, such as a clicked house number's address, is
+ * called off by any pick or close made before its answer comes.
  */
 export function useSelection(
-  mapRef: RefObject<MapRef | null>,
   vintage: string | undefined,
   filter: Filter,
-  wide: boolean,
-  /** Whether places are being compared, when a picked hexagon moves the map only to clear it of the panel. */
-  comparing: Comparing = null,
+  { wide, comparing, hold }: Camera,
 ) {
-  const [{ selection, fromCell }, setPicked] = useState<Picked>({
-    selection: null,
-    fromCell: false,
-  });
+  const [picked, setPicked] = useState(EMPTY_PICK);
+  const { selection } = picked;
   const [lookup] = useState(pendingLookup);
-  const h3 = selection?.kind === "cell" ? selection.h3 : "";
-  const cell = useQuery({
-    ...cellQuery(vintage ?? "", h3, filter),
-    enabled: !!vintage && h3 !== "",
-    placeholderData: (previous, query) =>
-      fromCell || query?.queryKey[2] === h3 ? previous : undefined,
-  });
+  const cancelPending = useCallback(() => {
+    lookup.callOff();
+    hold(null);
+  }, [lookup, hold]);
+  const cell = useCellAnswer(vintage, filter, picked);
 
-  // A home picked on the map is already in view, so the camera only clears
-  // it of the panel; a searched place is flown to.
+  // A searched place is flown to, and a home picked on the map, already in
+  // view, only kept clear of the panel. While places are compared, an
+  // address joins them, and they're kept in view together
+  // (use-fit-compared.ts).
   const pickPlace = useCallback(
     (place: Suggestion, { fly = true }: { fly?: boolean } = {}) => {
-      lookup.callOff();
-      const map = mapRef.current;
-      const cover = map ? panelCover(map, wide) : null;
-      if (map && cover && fly) showPlace(map, place, cover);
-      else if (map && cover) {
-        const shown = comparing
-          ? asDrawn(map, cover, comparing === "columns")
-          : cover;
-        reveal(map, place, shown);
+      cancelPending();
+      const point: [number, number] = [place.lng, place.lat];
+      if (fly && !(comparing && place.kind === "address")) {
+        hold((map) => showPlace(map, place, panelCover(map, wide)));
+      } else if (!comparing) {
+        hold((map) => clearPlace(map, [point], roomsOver(map, wide)));
       }
       setPicked({
         selection: place.kind === "address" ? { kind: "place", place } : null,
         fromCell: false,
       });
     },
-    [mapRef, wide, lookup, comparing],
+    [wide, cancelPending, comparing, hold],
   );
+  // A clicked hexagon moves the map only if the panel or the cards would
+  // hide it, and then by the least that shows it.
   const pickCell = useCallback(
     (picked: string | null, at?: Point, bounds: Bounds | null = null) => {
-      lookup.callOff();
-      const map = mapRef.current;
-      if (picked && at && map) {
-        glideTo(map, at, panelCover(map, wide), bounds, comparing);
+      cancelPending();
+      if (picked && at && !comparing) {
+        const corners: [number, number][] = bounds
+          ? cornersOf(bounds)
+          : [[at.lng, at.lat]];
+        hold((map) => clearPlace(map, corners, roomsOver(map, wide)));
       }
       setPicked((current) => pickedCell(current, picked));
     },
-    [mapRef, wide, lookup, comparing],
+    [wide, cancelPending, comparing, hold],
   );
   const close = useCallback(() => {
-    lookup.callOff();
-    setPicked({ selection: null, fromCell: false });
-  }, [lookup]);
+    cancelPending();
+    setPicked(EMPTY_PICK);
+  }, [cancelPending]);
   useEscapeCloses(selection !== null, close);
 
   return {

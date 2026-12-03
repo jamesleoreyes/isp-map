@@ -7,7 +7,8 @@ import {
 import { cn } from "@isp-map/ui/lib/utils";
 import { useEffect, useState } from "react";
 import { summaryWords } from "../_lib/compare-summary";
-import { type Compared, LETTERS } from "../_lib/use-compared";
+import { nextLetter } from "../_lib/pins";
+import type { Compared } from "../_lib/use-compared";
 import { type PanelData, PinPanel } from "./compare-pin";
 import { AddBar, EmptyCompare } from "./compare-start";
 import { Letter, type SharedOrder } from "./letter";
@@ -28,14 +29,19 @@ type Props = {
   onShow?: (key: string) => void;
 };
 
-/** Which place's panel is open: the one picked from the tabs, or the newest, which opens as it joins. */
+/**
+ * Which place's panel is open: the one picked from the tabs, or the
+ * newest, which opens as it joins. The places keep their letters' order,
+ * so the newest is the one not there before, wherever its letter puts it.
+ */
 function useOpenTab(compared: readonly Compared[]) {
-  const newest = compared.at(-1)?.pin.key ?? null;
-  const [open, setOpen] = useState(newest);
-  const [joined, setJoined] = useState(newest);
-  if (newest !== joined) {
-    setJoined(newest);
-    setOpen(newest);
+  const keys = compared.map((c) => c.pin.key);
+  const [open, setOpen] = useState(keys.at(-1) ?? null);
+  const [seen, setSeen] = useState<readonly string[]>(keys);
+  if (keys.join("\n") !== seen.join("\n")) {
+    const joined = keys.find((key) => !seen.includes(key));
+    setSeen(keys);
+    if (joined) setOpen(joined);
   }
   const shown =
     compared.find((c) => c.pin.key === open) ?? compared.at(-1) ?? null;
@@ -98,7 +104,7 @@ export function CompareTabs({
   onShow,
 }: Props) {
   const [shown, setOpen] = useOpenTab(compared);
-  const next = LETTERS[compared.length] ?? null;
+  const next = nextLetter(compared.map((c) => c.pin));
   // The open place is the one picked out on the map.
   const open = shown?.pin.key ?? null;
   useEffect(() => onLight(open), [open, onLight]);

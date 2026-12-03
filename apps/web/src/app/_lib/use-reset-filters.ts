@@ -6,7 +6,7 @@ import {
   type Filter,
 } from "@isp-map/core";
 import { toastManager } from "@isp-map/ui/components/toast";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ColorBy } from "./map-colors";
 import { DEFAULT_COLOR_BY } from "./use-color-by";
 import { useMaxPrice } from "./use-max-price";
@@ -86,5 +86,8 @@ export function useResetFilters({
     setColorBy,
     offerUndo,
   ]);
-  return { changed: count > 0, count, onReset };
+  return useMemo(
+    () => ({ changed: count > 0, count, onReset }),
+    [count, onReset],
+  );
 }

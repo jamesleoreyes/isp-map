@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { PINS_MAX } from "../_lib/pins";
 import type { CompareTable } from "../_lib/use-compare-table";
-import { type Compared, LETTERS } from "../_lib/use-compared";
+import type { Compared } from "../_lib/use-compared";
 import { CompareGrid } from "./compare-grid";
 import type { PanelData } from "./compare-pin";
 import { CompareSlot, EmptyCompare } from "./compare-start";
@@ -48,10 +49,11 @@ function useJoinedInView(keys: readonly string[]) {
  * The places compared side by side, in their letters' order: A first,
  * then B and C, each provider on one row across them, then the slot for
  * the next while there's room, as slim as it was before comparing. The
- * panel stays where it is on screen, at the map's right, and grows to the
- * left as places join. Wider than the room beside the filters, they
- * scroll sideways, and a place that joins, or is swapped in, scrolls into
- * view. A place's column under the pointer picks its place out on the map.
+ * panel beside the map grows to the left as places join, the map making
+ * room for it (dock.ts). Wider than the room the map leaves, the columns
+ * narrow, then scroll sideways, and a place that joins, or is swapped in,
+ * scrolls into view. A place's column under the pointer picks its place
+ * out on the map.
  */
 export function CompareColumns({
   compared,
@@ -62,11 +64,11 @@ export function CompareColumns({
   onLight,
 }: Props) {
   const headOf = useJoinedInView(compared.map((c) => c.pin.key));
-  const room = compared.length < LETTERS.length;
+  const room = compared.length < PINS_MAX;
   if (compared.length === 0) {
     return (
-      // As wide as a panel's insides, where the first place's panel will go.
-      <div className="flex min-h-0 w-[22.25rem] flex-1">
+      // As wide as the panel, which is as wide as it'll be with a place in it.
+      <div className="flex min-h-0 flex-1">
         <EmptyCompare tall />
       </div>
     );

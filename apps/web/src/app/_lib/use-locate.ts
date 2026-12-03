@@ -5,11 +5,13 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { panelCover, showPoint } from "./camera";
+import { showPoint } from "./camera";
+import { panelCover } from "./cover";
 
 /** A place on the map, as [longitude, latitude] in degrees. */
 export type Point = { lng: number; lat: number };
@@ -137,7 +139,11 @@ export function useFindMe(
     },
     [mapRef, wide, panelOpen],
   );
-  return { you, ...useLocate(found, tellWhy) };
+  const { state, failure, locate } = useLocate(found, tellWhy);
+  return useMemo(
+    () => ({ you, state, failure, locate }),
+    [you, state, failure, locate],
+  );
 }
 
 /** Finding the visitor, as the toolbar and the search use it. */

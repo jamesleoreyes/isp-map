@@ -16,16 +16,25 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   map's view and what its colors stand for live in the page's address
   (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
   open in a modal drawer and what's picked in a sheet that leaves the map
-  usable. Dark mode is the visitor's choice of light, dark or the
+  usable. From `lg` up, what's picked opens in a sidebar beside the map,
+  as wide as what it holds (`_lib/side-width.ts`). It slides in over the
+  map, and the map then narrows to make room, keeping what's on it where
+  it was (`_lib/dock.ts`), however wide the sidebar grows: the map keeps
+  40rem. Dark mode is the visitor's choice of light, dark or the
   system's, kept in their browser and set before the first paint, and the
   basemap follows it. The basemap is Mapbox's light or dark style,
   restyled as it loads (`_lib/basemap.ts`). A change of scheme recolors it
   in place with the other style's colors (`_lib/basemap-scheme.ts`), so
   the map changes in the same frame as the page. The cells sit under its
   water, roads, borders and names, which are drawn to read on any of their
-  colors, and highways carry their numbers. Providers' logos are in
-  `public/providers`, each from the provider's own site, as `SOURCES.md`
-  there says. The site's own mark is drawn in `brand/`, and its icons are
+  colors, and highways carry their numbers. The hexagon under the pointer
+  is kept outside React's state (`_lib/hover-store.ts`), so a hover draws
+  only the legend's line again. It and the arrival flash are each drawn
+  from a source of one hexagon (`_lib/cell-marks.ts`), not from state on
+  every cell, which Mapbox would carry into every cell's vertices.
+  Providers' logos are in `public/providers`, each from the provider's own
+  site, as `SOURCES.md` there says. The site's own mark is drawn in
+  `brand/`, and its icons are
   made from it. Search engines are let in on the production deploy alone
   (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them to stay out.
   The site installs as an app. Its service worker, `public/sw.js`, is

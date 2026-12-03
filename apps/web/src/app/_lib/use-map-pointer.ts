@@ -41,12 +41,12 @@ type Handlers = ClickHandlers & {
 export function useMapPointer(
   mapRef: RefObject<MapRef | null>,
   ready: boolean,
-  source: string,
+  front: { source: string; fill: string },
   { onHover, ...clicks }: Handlers,
 ) {
   const street = useStreetZoom(mapRef, ready);
   const aiming = useMediaQuery(COARSE);
-  const cells = useCellHover(mapRef, source, onHover);
+  const cells = useCellHover(mapRef, ready, front, onHover);
   const homes = useHomeHover(mapRef);
   const { onMouseMove: overCell, onMouseLeave: offCells } = cells;
   const { onMouseMove: overHome, onMouseLeave: offHomes } = homes;
@@ -61,11 +61,12 @@ export function useMapPointer(
     if (!aiming) offCells();
     offHomes();
   }, [aiming, offCells, offHomes]);
-  const onClick = useMapClick(mapRef, source, clicks);
+  const onClick = useMapClick(mapRef, front.source, clicks);
   return {
     street,
     home: homes.home,
     aimAt: aiming && ready ? cells.aimAt : null,
-    handlers: { onMouseMove, onMouseLeave, onClick },
+    // mouseout fires on canvas exit even when the pointer was over an empty tile.
+    handlers: { onMouseMove, onMouseOut: onMouseLeave, onClick },
   };
 }
