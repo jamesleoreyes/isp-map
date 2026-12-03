@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { PINS_MAX } from "../_lib/pins";
 import type { CompareTable } from "../_lib/use-compare-table";
-import { type Compared, LETTERS } from "../_lib/use-compared";
+import type { Compared } from "../_lib/use-compared";
 import { CompareGrid } from "./compare-grid";
 import type { PanelData } from "./compare-pin";
 import { CompareSlot, EmptyCompare } from "./compare-start";
@@ -62,11 +63,11 @@ export function CompareColumns({
   onLight,
 }: Props) {
   const headOf = useJoinedInView(compared.map((c) => c.pin.key));
-  const room = compared.length < LETTERS.length;
+  const room = compared.length < PINS_MAX;
   if (compared.length === 0) {
     return (
-      // As wide as a panel's insides, where the first place's panel will go.
-      <div className="flex min-h-0 w-[22.25rem] flex-1">
+      // As wide as the panel, which is as wide as it'll be with a place in it.
+      <div className="flex min-h-0 flex-1">
         <EmptyCompare tall />
       </div>
     );

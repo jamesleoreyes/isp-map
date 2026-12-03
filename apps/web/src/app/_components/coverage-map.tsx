@@ -228,11 +228,7 @@ export const CoverageMap = memo(function CoverageMap({
       )}
       {colors && <HoveredHome home={pointer.home} color={colors.hover} />}
       {colors && compared.marks.length > 0 && (
-        <CompareMarks
-          {...compared}
-          color={colors.hover}
-          beforeId={beforeIds.line}
-        />
+        <CompareMarks {...compared} colors={colors} beforeId={beforeIds.line} />
       )}
       {you && (
         <YouMarker key={`${you.lng},${you.lat}`} lng={you.lng} lat={you.lat} />
