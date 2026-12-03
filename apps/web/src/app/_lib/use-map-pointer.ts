@@ -66,6 +66,7 @@ export function useMapPointer(
     street,
     home: homes.home,
     aimAt: aiming && ready ? cells.aimAt : null,
-    handlers: { onMouseMove, onMouseLeave, onClick },
+    // mouseout fires on canvas exit even when the pointer was over an empty tile.
+    handlers: { onMouseMove, onMouseOut: onMouseLeave, onClick },
   };
 }

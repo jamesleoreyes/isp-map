@@ -123,6 +123,9 @@ export function useCellHover(
     },
     [mark],
   );
-  const onMouseLeave = useCallback(() => mark(null), [mark]);
+  const onMouseLeave = useCallback(() => {
+    pointer.current = null;
+    mark(null);
+  }, [mark]);
   return { onMouseMove, onMouseLeave, aimAt: mark };
 }
