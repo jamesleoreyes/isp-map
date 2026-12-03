@@ -62,7 +62,7 @@ const SETTINGS = {
  * cells as it loads, before it's drawn, and recolored for each scheme
  * after (use-basemap-scheme.ts), in the same commit as the cells' colors.
  */
-function useStyleInfo(mapRef: RefObject<MapRef | null>) {
+function useStyleInfo(mapRef: RefObject<MapRef | null>, onReady: () => void) {
   const { scheme } = useTheme();
   const [first] = useState(scheme);
   const [loaded, setLoaded] = useState(false);
@@ -83,7 +83,8 @@ function useStyleInfo(mapRef: RefObject<MapRef | null>) {
       line: map.getStyle()?.layers.find((layer) => layer.type === "symbol")?.id,
     });
     setLoaded(true);
-  }, [mapRef, restyle]);
+    onReady();
+  }, [mapRef, restyle, onReady]);
   useBasemapScheme(mapRef, { loaded, scheme, first });
   useLayoutEffect(() => {
     if (loaded && scheme) setColors(readMapColors());
@@ -116,6 +117,7 @@ type CoverageMapProps = {
   compared: { marks: readonly Compared[]; lit: string | null };
   /** Where the map opens. */
   initial: { lat: number; lng: number; zoom: number };
+  onReady: () => void;
   onMoveStart: () => void;
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
   onMoveEnd?: (byHand: boolean) => void;
@@ -147,6 +149,7 @@ export const CoverageMap = memo(function CoverageMap({
   you,
   compared,
   initial,
+  onReady,
   onMoveStart,
   onMoveEnd,
   onInView,
@@ -155,7 +158,10 @@ export const CoverageMap = memo(function CoverageMap({
   onDoubleClick,
   room,
 }: CoverageMapProps) {
-  const { style, colors, beforeIds, onLoad, restyle } = useStyleInfo(mapRef);
+  const { style, colors, beforeIds, onLoad, restyle } = useStyleInfo(
+    mapRef,
+    onReady,
+  );
   const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
   const front = copyIds(buffer.front);
   const pointer = useMapPointer(mapRef, colors !== null, front, {

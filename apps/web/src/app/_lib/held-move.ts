@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
+import { type RefObject, useCallback, useLayoutEffect } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 
 /** A camera move, made once it's given the map. */
@@ -11,12 +11,19 @@ export type Move = (map: MapRef) => void;
  * it, such as the panel a pick opens, which the move measures to keep the
  * pick clear of. Only the last move held is made.
  */
-export function useHeldMove() {
-  const held = useRef<Move | null>(null);
-  const hold = useCallback((move: Move) => {
-    held.current = move;
-  }, []);
-  return { held, hold };
+export function createHeldMove() {
+  let pending: Move | null = null;
+  return {
+    hold(move: Move | null) {
+      pending = move;
+    },
+    run(map: MapRef | null) {
+      if (!map || !pending) return;
+      const move = pending;
+      pending = null;
+      move(map);
+    },
+  };
 }
 
 /**
@@ -26,12 +33,10 @@ export function useHeldMove() {
  */
 export function useHeldMoves(
   mapRef: RefObject<MapRef | null>,
-  held: RefObject<Move | null>,
+  held: ReturnType<typeof createHeldMove>,
 ) {
-  useLayoutEffect(() => {
-    const move = held.current;
-    held.current = null;
-    const map = mapRef.current;
-    if (move && map) move(map);
-  });
+  const run = useCallback(() => held.run(mapRef.current), [held, mapRef]);
+  useLayoutEffect(run);
+  // The map can mount after the layout that opened the panel.
+  return run;
 }

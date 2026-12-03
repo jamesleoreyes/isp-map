@@ -23,13 +23,15 @@ export type Selection =
  */
 type Picked = { selection: Selection; fromCell: boolean };
 
+const EMPTY_PICK: Picked = { selection: null, fromCell: false };
+
 type Point = { lng: number; lat: number };
 
 /** What's picked once a cell is clicked, or the map away from any, which closes a cell's panel. */
 function pickedCell(current: Picked, h3: string | null): Picked {
   const wasCell = current.selection?.kind === "cell";
   if (h3) return { selection: { kind: "cell", h3 }, fromCell: wasCell };
-  return wasCell ? { selection: null, fromCell: false } : current;
+  return wasCell ? EMPTY_PICK : current;
 }
 
 /** A box's corners, as [longitude, latitude]. */
@@ -47,7 +49,11 @@ function cornersOf([[west, south], [east, north]]: Bounds): [number, number][] {
  * are being compared, which a pick joins, and how to hold a move until the
  * panel the pick opens is drawn, so it can be measured (held-move.ts).
  */
-type Camera = { wide: boolean; comparing: boolean; hold: (move: Move) => void };
+type Camera = {
+  wide: boolean;
+  comparing: boolean;
+  hold: (move: Move | null) => void;
+};
 
 /**
  * A hexagon's own answer, while its panel is open. From a cell's panel,
@@ -92,12 +98,13 @@ export function useSelection(
   filter: Filter,
   { wide, comparing, hold }: Camera,
 ) {
-  const [picked, setPicked] = useState<Picked>({
-    selection: null,
-    fromCell: false,
-  });
+  const [picked, setPicked] = useState(EMPTY_PICK);
   const { selection } = picked;
   const [lookup] = useState(pendingLookup);
+  const cancelPending = useCallback(() => {
+    lookup.callOff();
+    hold(null);
+  }, [lookup, hold]);
   const cell = useCellAnswer(vintage, filter, picked);
 
   // A searched place is flown to, and a home picked on the map, already in
@@ -106,7 +113,7 @@ export function useSelection(
   // (use-fit-compared.ts).
   const pickPlace = useCallback(
     (place: Suggestion, { fly = true }: { fly?: boolean } = {}) => {
-      lookup.callOff();
+      cancelPending();
       const point: [number, number] = [place.lng, place.lat];
       if (fly && !(comparing && place.kind === "address")) {
         hold((map) => showPlace(map, place, panelCover(map, wide)));
@@ -118,13 +125,13 @@ export function useSelection(
         fromCell: false,
       });
     },
-    [wide, lookup, comparing, hold],
+    [wide, cancelPending, comparing, hold],
   );
   // A clicked hexagon moves the map only if the panel or the cards would
   // hide it, and then by the least that shows it.
   const pickCell = useCallback(
     (picked: string | null, at?: Point, bounds: Bounds | null = null) => {
-      lookup.callOff();
+      cancelPending();
       if (picked && at && !comparing) {
         const corners: [number, number][] = bounds
           ? cornersOf(bounds)
@@ -133,12 +140,12 @@ export function useSelection(
       }
       setPicked((current) => pickedCell(current, picked));
     },
-    [wide, lookup, comparing, hold],
+    [wide, cancelPending, comparing, hold],
   );
   const close = useCallback(() => {
-    lookup.callOff();
-    setPicked({ selection: null, fromCell: false });
-  }, [lookup]);
+    cancelPending();
+    setPicked(EMPTY_PICK);
+  }, [cancelPending]);
   useEscapeCloses(selection !== null, close);
 
   return {

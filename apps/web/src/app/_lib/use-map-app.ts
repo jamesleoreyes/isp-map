@@ -8,7 +8,7 @@ import { areaIspsQuery, ispsQuery, metaQuery } from "./api";
 import { type Compare, useCompare } from "./compare";
 import { type Focus, sameFocus } from "./focus";
 import type { Suggestion } from "./geocode";
-import { useHeldMove, useHeldMoves } from "./held-move";
+import { createHeldMove, useHeldMoves } from "./held-move";
 import { createHoverStore } from "./hover-store";
 import { type InView, NOTHING_IN_VIEW, sameInView } from "./in-view";
 import type { Coloring } from "./map-colors";
@@ -135,11 +135,11 @@ function useReadout() {
 function usePicks(vintage: string | undefined, filter: Filter, wide: boolean) {
   const roomy = useMediaQuery(ROOMY);
   const comparing = useState(false);
-  const { held, hold } = useHeldMove();
+  const [held] = useState(createHeldMove);
   const picked = useSelection(vintage, filter, {
     wide,
     comparing: comparing[0],
-    hold,
+    hold: held.hold,
   });
   const compare = useCompare(picked.selection, comparing);
   const { compared, waiting } = useCompared(
@@ -187,7 +187,7 @@ export function useMapApp() {
   // view, and makes the move a pick held.
   const places = waiting ? [...compared, waiting] : compared;
   const show = useFitCompared(mapRef, wide, compare.active, places);
-  useHeldMoves(mapRef, held);
+  const onMapReady = useHeldMoves(mapRef, held);
   // Where the visitor is, only ever in memory: it moves and marks the map.
   const findMe = useFindMe(mapRef, wide, panelOpen);
   const keys = usePageKeys({
@@ -204,6 +204,7 @@ export function useMapApp() {
   return {
     ...release,
     ...mapView,
+    onMapReady,
     ...filtering,
     ...readout,
     findMe,

@@ -163,6 +163,7 @@ function MapView({ app }: { app: App }) {
           you={app.findMe.you}
           compared={lettered}
           initial={app.initial}
+          onReady={app.onMapReady}
           onMoveStart={app.onMoveStart}
           onMoveEnd={app.onMoveEnd}
           onInView={app.setInView}
