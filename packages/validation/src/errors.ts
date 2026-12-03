@@ -16,6 +16,11 @@ export const API_ERRORS = {
     error: "UNREADABLE",
     message: "The request's body couldn't be read.",
   },
+  forbidden: {
+    code: 403,
+    error: "FORBIDDEN",
+    message: "The API answers only at api.ispmapus.com.",
+  },
   notFound: {
     code: 404,
     error: "NOT_FOUND",
@@ -50,6 +55,11 @@ export const API_ERRORS = {
     code: 503,
     error: "NO_DATA",
     message: "No data release is live yet.",
+  },
+  busy: {
+    code: 503,
+    error: "BUSY",
+    message: "The map is busy. Try again in a moment.",
   },
 } as const;
 

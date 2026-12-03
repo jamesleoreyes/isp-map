@@ -13,7 +13,7 @@ import { isps, meta } from "../handlers/meta.ts";
 import { prices } from "../handlers/prices.ts";
 import { tile } from "../handlers/tile.ts";
 import { validate } from "../middleware/validate.ts";
-import { cacheControl, send } from "./send.ts";
+import { cacheControl, note, send } from "./send.ts";
 
 /** A tile's bytes, gzipped for a browser that takes gzip (every browser does). */
 function sendTile(c: Context<AppEnv>, gzipped: Uint8Array): Response {
@@ -46,6 +46,7 @@ export function mapRoutes(deps: Deps) {
             deps,
             c.req.valid("param").vintage,
             c.req.valid("query"),
+            c.req.raw.signal,
           ),
         ),
     )
@@ -58,9 +59,10 @@ export function mapRoutes(deps: Deps) {
           deps,
           c.req.valid("param"),
           c.req.valid("query"),
+          c.req.raw.signal,
         );
         if (!("kind" in answer)) return send(c, answer);
-        c.set("outcome", answer.cached ? "cached" : "built");
+        note(c, answer.outcome, answer.timing);
         return sendTile(c, answer.gzipped);
       },
     );

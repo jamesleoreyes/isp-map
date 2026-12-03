@@ -83,6 +83,29 @@ test("each cell's matching homes are summed from its profiles", async () => {
   });
 });
 
+test("a long list of cells, some named twice, counts each cell once", async () => {
+  const query = {
+    ispId: 0,
+    mask: TERRESTRIAL_SLOT_MASK,
+    minDown: 3,
+    minUp: 3,
+  };
+  const short = await cellShares(db, schema, {
+    ...query,
+    cells: [FIBER_CELL, RURAL_CELL],
+  });
+  const empty = Array.from({ length: 4000 }, (_, i) => BigInt(i + 1));
+  const aliases = [FIBER_CELL, `0${FIBER_CELL}`, `+${FIBER_CELL}`];
+  const long = await cellShares(db, schema, {
+    ...query,
+    cells: [...empty, ...aliases, RURAL_CELL, String(RURAL_CELL)],
+  });
+  assert.deepEqual(byCell(long), byCell(short));
+  assert.deepEqual(await ispHomesIn(db, schema, [...empty, ...aliases]), [
+    { ispId: 777, homes: 6 },
+  ]);
+});
+
 test("any speed on DSL counts the DSL homes", async () => {
   const [row] = await cellShares(db, schema, {
     cells: [FIBER_CELL],
@@ -175,6 +198,12 @@ test("several ISPs count a home they share once", async () => {
     matched: 9,
     best: 5,
   });
+  const twice = await cellSharesAnyOf(db, overlap, {
+    ...query,
+    cells: [FIBER_CELL, `0${FIBER_CELL}`],
+    ispIds: [777, 888],
+  });
+  assert.deepEqual(twice, [both], "a cell named twice counts once");
   const [one] = await cellSharesAnyOf(db, overlap, { ...query, ispIds: [888] });
   const [alone] = await cellShares(db, overlap, { ...query, ispId: 888 });
   assert.deepEqual(one, alone, "one ISP's set is its own count");

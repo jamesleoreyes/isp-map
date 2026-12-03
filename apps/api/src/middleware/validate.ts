@@ -1,11 +1,12 @@
 // A schema from @isp-map/validation, checked where a route is declared, so
 // the handler is given data that is already valid.
 
-import { apiError } from "@isp-map/validation";
 import type { MiddlewareHandler, ValidationTargets } from "hono";
 import { validator } from "hono/validator";
 import { z } from "zod/mini";
+import { refusal } from "../answer.ts";
 import type { AppEnv } from "../context.ts";
+import { send } from "../routes/send.ts";
 
 export function validate<
   Target extends keyof ValidationTargets,
@@ -24,12 +25,11 @@ export function validate<
   return validator(target, (value, c) => {
     const checked = z.safeParse(schema, value);
     if (checked.success) return checked.data;
-    c.set("outcome", "invalidRequest");
-    return c.json(
-      apiError("invalidRequest", {
+    return send(
+      c,
+      refusal("invalidRequest", {
         fields: checked.error.issues.map((issue) => issue.path.join(".")),
       }),
-      400,
     );
   }) as MiddlewareHandler<AppEnv>;
 }

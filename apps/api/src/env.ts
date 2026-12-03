@@ -22,6 +22,14 @@ const optionalText = z
   .optional()
   .transform((value) => value?.trim() || undefined);
 
+// Sentry accepts a word-character key, an optional path, and a numeric project ID.
+// Validate here because its parser logs the raw setting on malformed input.
+const sentryDsn = z
+  .url({ protocol: /^https$/ })
+  .regex(
+    /^https:\/\/\w+(?::\w*)?@(?:[\w.-]+|\[[\da-fA-F:.]+\])(?::\d+)?(?:\/[^/?#\\\s]+)*\/\d+$/,
+  );
+
 /** On a developer's machine, the database the README sets up. Anywhere real, it has to be set. */
 const LOCAL_DATABASE = "postgres://localhost:5432/isp_map";
 
@@ -54,6 +62,20 @@ const settings = z
      */
     HTTPS_CERT: optionalText,
     HTTPS_KEY: optionalText,
+    /**
+     * In production, the secret Cloudflare adds to each request it passes
+     * on, as X-Origin-Auth. Set, the API refuses any request without it but
+     * /healthz, so nobody reaches Render around Cloudflare. Long enough not
+     * to be guessed: `openssl rand -hex 32` makes one. Left out locally.
+     */
+    ORIGIN_SECRET: optionalText.pipe(z.string().min(32).optional()),
+    /**
+     * In production, where Better Stack takes the API's errors, as the
+     * address it gives for Sentry's SDKs. Set, each unexpected error is sent
+     * there with its stack and route, and nothing of the request. Left out
+     * locally, so nothing is sent.
+     */
+    SENTRY_DSN: optionalText.pipe(sentryDsn.optional()),
   })
   .superRefine(({ HTTPS_CERT, HTTPS_KEY }, context) => {
     // A certificate is no use without its key, nor a key without its certificate.
