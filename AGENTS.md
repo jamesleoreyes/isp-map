@@ -16,34 +16,50 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   map's view and what its colors stand for live in the page's address
   (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
   open in a modal drawer and what's picked in a sheet that leaves the map
-  usable. Dark mode is the visitor's choice of light, dark or the
+  usable. From `lg` up, what's picked opens in a sidebar beside the map,
+  as wide as what it holds (`_lib/side-width.ts`). It slides in over the
+  map, and the map then narrows to make room, keeping what's on it where
+  it was (`_lib/dock.ts`), however wide the sidebar grows: the map keeps
+  40rem. Dark mode is the visitor's choice of light, dark or the
   system's, kept in their browser and set before the first paint, and the
   basemap follows it. The basemap is Mapbox's light or dark style,
   restyled as it loads (`_lib/basemap.ts`). A change of scheme recolors it
   in place with the other style's colors (`_lib/basemap-scheme.ts`), so
   the map changes in the same frame as the page. The cells sit under its
   water, roads, borders and names, which are drawn to read on any of their
-  colors, and highways carry their numbers. Providers' logos are in
-  `public/providers`, each from the provider's own site, as `SOURCES.md`
-  there says, and `_lib/provider-marks.ts` lists them by provider id. A
-  provider with none is marked with its initials, on one of eight tints
-  picked by its id. The site's own mark is drawn in `brand/`, and its
-  icons are made from it. Search engines are let in on the production
-  deploy alone (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them
-  to stay out. The site installs as an app. Its service worker,
-  `public/sw.js`, is plain JavaScript with no build step, registered by
-  production builds alone, and `/offline` is what it shows when a page
-  can't load. Bump `VERSION` in `sw.js` when `/offline` or what the worker
-  keeps changes. Vercel Web Analytics counts visits
-  (`_components/count-visits.tsx`); on the dev server its script only logs
-  to the console.
+  colors, and highways carry their numbers. The hexagon under the pointer
+  is kept outside React's state (`_lib/hover-store.ts`), so a hover draws
+  only the legend's line again. It and the arrival flash are each drawn
+  from a source of one hexagon (`_lib/cell-marks.ts`), not from state on
+  every cell, which Mapbox would carry into every cell's vertices.
+  Providers' logos are in `public/providers`, each from the provider's own
+  site, as `SOURCES.md` there says. `_lib/provider-marks.ts` lists them by
+  provider id. A provider with none is marked with its initials, on one of
+  eight tints picked by its id. The site's own mark is drawn in
+  `brand/`, and its icons are
+  made from it. Search engines are let in on the production deploy alone
+  (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them to stay out.
+  The site installs as an app. Its service worker, `public/sw.js`, is
+  plain JavaScript with no build step, registered by production builds
+  alone, and `/offline` is what it shows when a page can't load. Bump
+  `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
+  Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
+  the dev server its script only logs to the console.
 - `apps/api`: the API (Hono on Node). Each route is declared in
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
   and kept in memory by their address; the ISPs in a view sum the same
-  cells. A lookup places its point in a 2020 census block through the
-  Census Bureau's geocoder (`src/lib/census.ts`) and answers for the finest
-  unit with homes there.
+  cells, and are kept the same way. Requests for one tile or view at once
+  share its build, six builds run at a time, and a build whose callers
+  have all gone is never started (`src/lib/builds.ts`). A request that
+  finds the queue full, or waits 15 seconds, is answered 503 `BUSY` with
+  `Retry-After`, which nothing keeps. A lookup places its point in a 2020
+  census block through the Census Bureau's geocoder (`src/lib/census.ts`)
+  and answers for the finest unit with homes there. With `SENTRY_DSN` set,
+  an error answered 500 goes to Better Stack (`src/lib/reporter.ts`) with
+  its stack, its route's pattern and the request's id, and nothing else of
+  the request; any URL's query and any number precise enough to be a point
+  are cut from its message.
 - `packages/core`: what the data means, for every other part. The FCC's
   technology codes and the groups they fall into, the speed tiers, the
   profile code and the SQL written from it, the filter and its address
@@ -125,19 +141,36 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 
 - **Next.js is a frontend only.** No server actions and no route handlers:
   the browser calls the API, at `NEXT_PUBLIC_API_URL`.
-- **A GET answers any site; a lookup answers ours.** Cloudflare keeps the
-  API's GET answers for as long as their `Cache-Control` says (an answer
-  addressed by its vintage for good, others briefly, an error never), and
-  it ignores `Vary: Origin`. So every GET answer is the same for every
-  site and says `Access-Control-Allow-Origin: *`. A lookup is a `POST`,
-  which no cache keeps, and it answers only the sites `WEB_ORIGINS` names;
-  a `*` there stands for this project's Vercel previews.
+- **Only the site's pages call the API, through Cloudflare.** Cloudflare
+  adds `X-Origin-Auth` to each request it passes to Render, and with
+  `ORIGIN_SECRET` set the API refuses any request without it but
+  `/healthz`, with 403 `FORBIDDEN`, so nothing reaches Render around
+  Cloudflare's cache and limits. A WAF rule blocks a request under `/v1/`
+  whose `Origin` is neither the site nor one of its Vercel previews. A
+  script can send any `Origin`, so this keeps out other sites' pages, not
+  everyone; the allowances below bound what anyone costs.
+- **A GET answers every page alike; a lookup answers ours.** Cloudflare
+  keeps the API's GET answers for as long as their `Cache-Control` says
+  (an answer addressed by its vintage for good, others briefly, an error
+  never), and it ignores `Vary: Origin`. So every GET answer is the same
+  for every page and says `Access-Control-Allow-Origin: *`. A lookup is a
+  `POST`, which no cache keeps, and it answers only the sites
+  `WEB_ORIGINS` names; a `*` there stands for this project's Vercel
+  previews.
+- **Every caller has allowances.** Per address (Cloudflare's
+  `CF-Connecting-IP`), a minute: 900 tiles, 20 lookups and 300 other
+  reads, each counted apart (`ALLOWANCES` in `apps/api/src/app.ts`). Past
+  one, the API answers 429 `RATE_LIMITED` with `Retry-After`. Only
+  Cloudflare's misses reach the API, so these bound what a caller costs
+  the database. Cloudflare's own rule blocks an address that sends 600
+  requests in 10 seconds, cached or not. `/healthz` has no limit.
 - **Every answer takes one of three shapes.** A success is the data itself,
   or `{ data, meta }` when it says more about the data. An error is
   `{ status: "error", code, error, message, details? }`: the HTTP status
   again, a name in capitals from `API_ERRORS` in `packages/validation`, a
-  sentence, and anything more. A success with nothing to say answers 204
-  with no body.
+  sentence, and anything more, and it says `Cache-Control: no-store`, so
+  no cache keeps it. A success with nothing to say answers 204 with no
+  body.
 - **The API only adds to its answers.** The site and the API deploy
   separately, so a field is never renamed or removed, and the site reads
   every answer through its schema instead of trusting its shape.
@@ -151,7 +184,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `pnpm db:generate --name <what-changed>`, and commit the SQL. Never edit a
   migration that has been applied. A vintage's tables come from the template
   in `packages/db/src/vintage/tables.ts`, not from migrations. Providers'
-  names are their own text, so they go in as parameters.
+  names are their own text, so they go in as parameters. A query of many
+  cells joins them as rows (`idRows` in `packages/db/src/rows.ts`), each one
+  lookup in the table's key: given `h3 = ANY(array)` with a long list,
+  Postgres reads the whole table instead.
 - **An address never leaves the browser.** What someone types goes to Mapbox
   only, as do the point of a house number clicked at street zoom, which
   Mapbox names the address of, and a clicked hexagon's middle, which it
@@ -221,15 +257,20 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   Postgres, the whole country loaded into it. A vintage reaches Neon by
   running the pipeline's `load` and `activate` against it.
 - **Each setting lives with what reads it.** Render keeps the API's
-  (`DATABASE_URL`, `WEB_ORIGINS`), Vercel the site's (`NEXT_PUBLIC_*`), and
-  the GitHub environment `production` the deploy's: the secrets
-  `DATABASE_URL_UNPOOLED`, `RENDER_API_KEY`, `RENDER_DEPLOY_HOOK_URL` and
-  `VERCEL_TOKEN`, and the variables `API_URL`, `WEB_URL`,
-  `RENDER_SERVICE_ID`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+  (`DATABASE_URL`, `WEB_ORIGINS`, `ORIGIN_SECRET`, `SENTRY_DSN`), Vercel the
+  site's (`NEXT_PUBLIC_*`), and the GitHub environment `production` the
+  deploy's: the secrets `DATABASE_URL_UNPOOLED`, `RENDER_API_KEY`,
+  `RENDER_DEPLOY_HOOK_URL` and `VERCEL_TOKEN`, and the variables `API_URL`,
+  `WEB_URL`, `RENDER_SERVICE_ID`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
 - **Cloudflare holds the domain.** `ispmapus.com` and `www` point at Vercel
   unproxied, and Vercel sends `www` to the bare domain. `api` is proxied to
   Render, and a cache rule keeps its GET answers under `/v1/` for as long
-  as each one says.
+  as each one says. On `api`, a transform rule adds `X-Origin-Auth` with
+  the secret Render knows as `ORIGIN_SECRET`, a WAF rule lets only the
+  site's pages call `/v1/`, and a rate limiting rule blocks an address for
+  10 seconds once it sends 600 requests in 10. Smart Tiered Cache sends
+  each data center's misses through one near Render, so Render is asked
+  once for an answer, not once per data center.
 
 ## Commands
 

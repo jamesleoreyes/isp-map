@@ -10,9 +10,6 @@ import { cellSummary, placeSummary, type Summary } from "./compare-summary";
 import type { Pin } from "./pins";
 import { cellAreaQuery, middleOf } from "./use-cell-satellite";
 
-/** The letters the places compared go by, in the panel and on the map. */
-export const LETTERS = ["A", "B", "C"] as const;
-
 /** What's shown of a place's answer: its own, or a hexagon's last while its own is on its way, and why there's none, if it failed. */
 type Shown = { answer: Answer | null; stale: boolean; error: Error | null };
 
@@ -134,7 +131,7 @@ export function useCompared(
   };
 }
 
-/** Each pin with what it offers and where it is, lettered in order. */
+/** Each pin with what it offers and where it is, by the letter it goes by. */
 function useEachPin(
   pins: readonly Pin[],
   vintage: string,
@@ -156,7 +153,7 @@ function useEachPin(
     }),
   });
   return pins.map((pin, i) => {
-    const letter = LETTERS[i] ?? "";
+    const { letter } = pin;
     const one = shown[i] ?? { answer: null, stale: false, error: null };
     if (pin.kind === "place") return placeCompared(pin, letter, one, filter);
     const names = around[i]?.data ?? null;

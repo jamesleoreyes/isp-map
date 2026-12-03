@@ -2,11 +2,11 @@ import { Button } from "@isp-map/ui/components/button";
 import { FunnelXIcon } from "lucide-react";
 import { asOfDate } from "../_lib/describe";
 import type { Focus } from "../_lib/focus";
+import { type HoverStore, useHovered } from "../_lib/hover-store";
 import type { InView } from "../_lib/in-view";
 import { hoveredText, sameText } from "../_lib/legend-text";
 import type { Coloring } from "../_lib/map-colors";
 import { shortPercent } from "../_lib/offers";
-import type { HoveredCell } from "../_lib/use-cell-hover";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { ShareScale, SpeedScale } from "./legend-scales";
 import { AboutLink } from "./map-links";
@@ -37,17 +37,19 @@ function ViewHeadline({ inView, phrase }: { inView: InView; phrase: string }) {
 /**
  * The cell under the pointer, or on a touch screen the one the map aims at,
  * or what a click shows: a hexagon's homes, or at street zoom, a house's
- * providers.
+ * providers. It alone draws again as the pointer moves, with the scale's
+ * marker.
  */
 function HoverLine({
-  hovered,
+  hover,
   coloring,
   streetZoom,
 }: {
-  hovered: HoveredCell | null;
+  hover: HoverStore;
   coloring: Coloring;
   streetZoom: boolean;
 }) {
+  const hovered = useHovered(hover);
   return (
     <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
       {hovered ? (
@@ -72,6 +74,35 @@ function HoverLine({
         </>
       )}
     </p>
+  );
+}
+
+/** The scale for what the cells' colors stand for, marked where the hexagon under the pointer is on it. */
+function Scale({
+  hover,
+  coloring,
+  focus,
+  onFocus,
+}: {
+  hover: HoverStore;
+  coloring: Coloring;
+  focus: Focus | null;
+  onFocus?: (focus: Focus | null) => void;
+}) {
+  const hovered = useHovered(hover);
+  return coloring.by === "best" ? (
+    <SpeedScale
+      minDown={coloring.minDown}
+      best={hovered?.best ?? null}
+      focus={focus}
+      onFocus={onFocus}
+    />
+  ) : (
+    <ShareScale
+      share={hovered?.share ?? null}
+      focus={focus}
+      onFocus={onFocus}
+    />
   );
 }
 
@@ -131,7 +162,7 @@ export function Legend({
   phrase,
   coloring,
   asOf,
-  hovered,
+  hover,
   inView,
   focus,
   onFocus,
@@ -144,7 +175,8 @@ export function Legend({
   phrase: string;
   coloring: Coloring;
   asOf?: string;
-  hovered: HoveredCell | null;
+  /** The hexagon under the pointer, which the scale marks and a line names. */
+  hover: HoverStore;
   /** What's in view: when not one home there matches, the map is all grey. */
   inView: InView;
   /** The part of the scale the map picks out, and how to change it. */
@@ -167,22 +199,14 @@ export function Legend({
       ) : (
         <>
           <ViewHeadline inView={inView} phrase={phrase} />
-          {coloring.by === "best" ? (
-            <SpeedScale
-              minDown={coloring.minDown}
-              best={hovered?.best ?? null}
-              focus={focus}
-              onFocus={onFocus}
-            />
-          ) : (
-            <ShareScale
-              share={hovered?.share ?? null}
-              focus={focus}
-              onFocus={onFocus}
-            />
-          )}
+          <Scale
+            hover={hover}
+            coloring={coloring}
+            focus={focus}
+            onFocus={onFocus}
+          />
           <HoverLine
-            hovered={hovered}
+            hover={hover}
             coloring={coloring}
             streetZoom={streetZoom}
           />

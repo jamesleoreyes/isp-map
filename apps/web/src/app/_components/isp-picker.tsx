@@ -7,42 +7,28 @@ import {
   ComboboxChips,
   ComboboxChipsInput,
   ComboboxClear,
-  ComboboxCollection,
   ComboboxEmpty,
-  ComboboxGroup,
-  ComboboxGroupLabel,
-  ComboboxItem,
-  ComboboxList,
   ComboboxPopup,
-  ComboboxSeparator,
+  type ComboboxPrimitive,
   ComboboxValue,
 } from "@isp-map/ui/components/combobox";
 import type { AreaIspsAnswer, IspsAnswer } from "@isp-map/validation";
 import { XIcon } from "lucide-react";
-import { Fragment, useMemo } from "react";
-import { type IspGroup, type IspItem, pickerGroups } from "../_lib/isp-groups";
+import { useCallback, useMemo, useRef } from "react";
+import { type IspItem, pickerGroups } from "../_lib/isp-groups";
 import { pricedGroups } from "../_lib/isp-prices";
+import { matchesName } from "../_lib/isp-search";
 import { useMaxPrice } from "../_lib/use-max-price";
 import { usePrices } from "../_lib/use-prices";
+import { IspList, type ScrollToIsp } from "./isp-list";
 import { ProviderMark } from "./provider-mark";
 
-function IspRow({ item }: { item: IspItem }) {
-  return (
-    <ComboboxItem value={item} disabled={item.satellite}>
-      <span className="flex min-w-0 items-center gap-2">
-        <ProviderMark isp={item} />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate">{item.name}</span>
-          {item.detail && (
-            <span className="truncate text-muted-foreground text-xs">
-              {item.detail}
-            </span>
-          )}
-        </span>
-      </span>
-    </ComboboxItem>
-  );
-}
+// The same from one drawing to the next, since the combobox filters every
+// provider again whenever its filter or labels change.
+const nameOf = (item: IspItem) => item.name;
+const sameIsp = (a: IspItem, b: IspItem) => a.slug === b.slug;
+const matchesIsp = (item: IspItem, query: string) =>
+  matchesName(item.name, query);
 
 /** The picked providers as chips, then the field that searches for more. */
 function PickedChips({ labelId }: { labelId: string }) {
@@ -81,10 +67,32 @@ function PickedChips({ labelId }: { labelId: string }) {
 }
 
 /**
+ * The list's scroll, kept up with the highlight: a provider the keyboard
+ * or a search highlights may lie past the rows drawn, so the list brings
+ * it in, once the combobox has drawn what it leaves. One under the
+ * pointer is in view already.
+ */
+function useFollowHighlight() {
+  const scrollTo = useRef<ScrollToIsp | null>(null);
+  const onItemHighlighted = useCallback(
+    (
+      item: IspItem | undefined,
+      { reason, index }: ComboboxPrimitive.Root.HighlightEventDetails,
+    ) => {
+      if (!item || reason === "pointer") return;
+      queueMicrotask(() => scrollTo.current?.(index));
+    },
+    [],
+  );
+  return { scrollTo, onItemHighlighted };
+}
+
+/**
  * Providers picked as chips, searched by name, as many as a filter names;
  * none picked is any provider. Who serves the map's view comes first.
  * Satellite providers are listed but can't be picked, since they report
- * nearly everywhere and have no layer of their own.
+ * nearly everywhere and have no layer of their own. The list draws only
+ * the rows in its window (isp-list.tsx).
  */
 export function IspPicker({
   labelId,
@@ -114,37 +122,27 @@ export function IspPicker({
     const bySlug = new Map(items.map((item) => [item.slug, item]));
     return value.flatMap((slug) => bySlug.get(slug) ?? []);
   }, [every, value]);
+  const { scrollTo, onItemHighlighted } = useFollowHighlight();
   return (
     <Combobox
       multiple
       // While searching, the first match is highlighted, so Enter picks it.
       autoHighlight
+      virtualized
       items={groups}
       value={picked}
       onValueChange={(next: IspItem[]) =>
         onChange(next.slice(0, MAX_FILTER_ISPS).map((item) => item.slug))
       }
-      itemToStringLabel={(item: IspItem) => item.name}
-      isItemEqualToValue={(a: IspItem, b: IspItem) => a.slug === b.slug}
+      itemToStringLabel={nameOf}
+      isItemEqualToValue={sameIsp}
+      filter={matchesIsp}
+      onItemHighlighted={onItemHighlighted}
     >
       <PickedChips labelId={labelId} />
       <ComboboxPopup>
         <ComboboxEmpty>No provider by that name.</ComboboxEmpty>
-        <ComboboxList>
-          {(group: IspGroup, index: number) => (
-            <Fragment key={group.value}>
-              <ComboboxGroup items={group.items}>
-                {group.label && (
-                  <ComboboxGroupLabel>{group.label}</ComboboxGroupLabel>
-                )}
-                <ComboboxCollection>
-                  {(item: IspItem) => <IspRow key={item.slug} item={item} />}
-                </ComboboxCollection>
-              </ComboboxGroup>
-              {index < groups.length - 1 && <ComboboxSeparator />}
-            </Fragment>
-          )}
-        </ComboboxList>
+        <IspList scrollTo={scrollTo} />
       </ComboboxPopup>
     </Combobox>
   );

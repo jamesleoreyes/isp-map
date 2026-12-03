@@ -6,8 +6,7 @@ export type Shared = "shared" | "copied" | "cancelled" | "failed";
  * it, and the filters, never an address searched. A touch screen opens its
  * own share sheet, where there is one; anything else copies the link.
  */
-export async function shareView(): Promise<Shared> {
-  const url = window.location.href;
+export async function shareView(url: string): Promise<Shared> {
   const touch = window.matchMedia("(pointer: coarse)").matches;
   if (touch && typeof navigator.share === "function") {
     try {

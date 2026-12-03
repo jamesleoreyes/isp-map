@@ -3,9 +3,8 @@
 import { type RefObject, useEffect, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { aimSpot, LINGER_MS, type Spot, sameSpot, withLegend } from "./aim";
-import { panelCover } from "./camera";
+import { panelCover } from "./cover";
 import { HOME_ZOOM } from "./homes";
-import { cellOf, type HoveredCell } from "./use-cell-hover";
 
 type MapInstance = ReturnType<MapRef["getMap"]>;
 
@@ -46,17 +45,13 @@ function spotOf(map: MapRef, { wide, panelOpen }: Room): Spot | null {
   );
 }
 
-/** The hexagon drawn at a spot, in the copy of the cells on show. */
-function cellAt(
-  map: MapInstance,
-  fill: string,
-  spot: Spot | null,
-): HoveredCell | null {
+/** The hexagon drawn at a spot, in the copy of the cells on show, as its tile has it. */
+function featureAt(map: MapInstance, fill: string, spot: Spot | null) {
   if (!spot) return null;
   const [feature] = map.queryRenderedFeatures([spot.x, spot.y], {
     layers: [fill],
   });
-  return cellOf(feature);
+  return feature ?? null;
 }
 
 /** Whether the map is moving, or stopped less than LINGER_MS ago: while the crosshair shows. */
@@ -89,8 +84,8 @@ export type Aim = {
   /** The cells' fill and source in the copy on show. */
   front: { fill: string; source: string };
   room: Room;
-  /** Outlines the hexagon aimed at and names it in the legend, or lets go (use-cell-hover.ts). */
-  aimAt: (cell: HoveredCell | null) => void;
+  /** Outlines the hexagon of the tile feature aimed at and names it in the legend, or lets go (use-cell-hover.ts). */
+  aimAt: (feature: unknown) => void;
 };
 
 /**
@@ -121,7 +116,7 @@ export function useCellAim(
       if (!map.getLayer(fill)) return;
       const next = spotOf(ref, { wide, panelOpen });
       setSpot((current) => (sameSpot(current, next) ? current : next));
-      aimAt(cellAt(map, fill, next));
+      aimAt(featureAt(map, fill, next));
     };
     // At most once a frame, however many moves and tiles come in it.
     const soon = () => {

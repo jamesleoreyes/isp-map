@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../client.ts";
-import { bigintArray, queryRows, schemaId } from "../rows.ts";
+import { idRows, queryRows, schemaId } from "../rows.ts";
 
 export type Isp = {
   /** The FCC's provider id. */
@@ -81,11 +81,12 @@ export async function ispHomesIn(
   const rows = await queryRows<{ isp_id: number; homes: number }>(
     db,
     sql`
-      SELECT isp_id, sum(homes)::integer AS homes
-      FROM ${s}.coverage
-      WHERE h3 = ANY(${bigintArray(cells)}::bigint[]) AND isp_id <> 0
-      GROUP BY isp_id
-      ORDER BY homes DESC, isp_id
+      SELECT v.isp_id, sum(v.homes)::integer AS homes
+      FROM ${idRows(cells)} AS t(h3)
+      JOIN ${s}.coverage AS v ON v.h3 = t.h3
+      WHERE v.isp_id <> 0
+      GROUP BY v.isp_id
+      ORDER BY homes DESC, v.isp_id
       LIMIT ${limit}
     `,
   );

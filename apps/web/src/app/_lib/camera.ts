@@ -1,18 +1,6 @@
 import type { MapRef } from "react-map-gl/mapbox";
+import type { Cover } from "./cover.ts";
 import type { Suggestion } from "./geocode";
-
-/** How much of the map's edges the cards over it cover, in pixels. */
-export type Cover = {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-  /**
-   * How far down the card on the right reaches, in pixels from the top,
-   * where it's known to stop short of the foot; otherwise the whole way.
-   */
-  rightReach?: number;
-};
 
 /** How far up a narrow screen's sheet comes: about half the screen, or nearly all of it. */
 export const SHEET_SNAP_POINTS = [0.45, 0.92];
@@ -23,55 +11,6 @@ export const SHEET_SNAP_POINTS = [0.45, 0.92];
  * a home. Out there it draws the coarsest cells, as it does at zoom 3.
  */
 export const ZOOM_LIMITS = { min: 2, max: 18 } as const;
-
-// On a wide screen the side card is w-96 at right-3, and the search card,
-// filters and all, w-[30rem] at left-3, each with as much again to spare.
-// On a narrow screen the search card covers the top, and the sheet, which
-// opens at its first snap point, the foot.
-const SIDE_CARD = 384 + 24;
-const SEARCH_SIDE = 480 + 24;
-const SEARCH_CARD = 132;
-const SHEET_SHARE = SHEET_SNAP_POINTS[0] ?? 0.45;
-
-/**
- * How much of the map's side the side panel covers: as wide as it's drawn,
- * which comparing places makes wider, with as much again to spare; before
- * it's drawn, as wide as it opens.
- */
-function sideCard(map: MapRef): number {
-  const panel = sidePanel(map);
-  return panel ? panel.offsetWidth + 24 : SIDE_CARD;
-}
-
-/** The side panel, once it's drawn. */
-export function sidePanel(map: MapRef) {
-  return map
-    .getContainer()
-    .ownerDocument?.querySelector<HTMLElement>("[data-slot=side-panel]");
-}
-
-/**
- * What the cards cover: on a wide screen the search card's side, and with a
- * panel open the other; on a narrow one the top, and with a panel open the
- * sheet at the foot.
- */
-export function panelCover(map: MapRef, wide: boolean, open = true): Cover {
-  if (wide) {
-    return {
-      top: 0,
-      right: open ? sideCard(map) : 0,
-      bottom: 0,
-      left: SEARCH_SIDE,
-    };
-  }
-  const height = map.getContainer().clientHeight;
-  return {
-    top: SEARCH_CARD,
-    right: 0,
-    bottom: open ? Math.round(height * SHEET_SHARE) : 0,
-    left: 0,
-  };
-}
 
 /**
  * Where the middle of the part left in view sits, from the map's own middle.
@@ -85,11 +24,8 @@ export function offsetFor(cover: Cover): [number, number] {
 /** A box on the map, its south-west corner then its north-east, as [longitude, latitude]. */
 export type Bounds = [[number, number], [number, number]];
 
-const CENTER_MS = 400;
-// A hexagon already this close to the middle, in pixels, stays where it is.
-const NEAR_MIDDLE = 24;
-
-const easeInOut = (t: number) =>
+/** Slow at each end of a move, and quick in its middle. */
+export const easeInOut = (t: number) =>
   t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 
 /** The middle of what the cards leave in view, in pixels from the map's top left. */
@@ -110,33 +46,6 @@ export function middleOf([[west, south], [east, north]]: Bounds): [
   number,
 ] {
   return [(west + east) / 2, (south + north) / 2];
-}
-
-/**
- * Glides a picked hexagon to the middle of what the cards leave in view,
- * at the zoom the map is at: a click moves the map, never zooms it. One
- * already in the middle stays put. Without its bounds, the click's point
- * is centered instead.
- */
-export function centerCell(
-  map: MapRef,
-  point: { lng: number; lat: number },
-  cover: Cover,
-  bounds: Bounds | null,
-): void {
-  const target: [number, number] = bounds
-    ? middleOf(bounds)
-    : [point.lng, point.lat];
-  const { clientWidth, clientHeight } = map.getContainer();
-  const middle = middleOfView(clientWidth, clientHeight, cover);
-  const at = map.project(target);
-  if (Math.hypot(at.x - middle.x, at.y - middle.y) < NEAR_MIDDLE) return;
-  map.easeTo({
-    center: target,
-    offset: offsetFor(cover),
-    duration: CENTER_MS,
-    easing: easeInOut,
-  });
 }
 
 const ZOOM_MS = 600;
