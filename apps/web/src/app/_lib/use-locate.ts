@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { panelCover, showPoint } from "./camera";
+import { showPoint } from "./camera";
+import { panelCover } from "./cover";
 
 /** A place on the map, as [longitude, latitude] in degrees. */
 export type Point = { lng: number; lat: number };

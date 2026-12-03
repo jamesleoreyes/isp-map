@@ -3,7 +3,7 @@
 import { type RefObject, useEffect, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { aimSpot, LINGER_MS, type Spot, sameSpot, withLegend } from "./aim";
-import { panelCover } from "./camera";
+import { panelCover } from "./cover";
 import { HOME_ZOOM } from "./homes";
 
 type MapInstance = ReturnType<MapRef["getMap"]>;

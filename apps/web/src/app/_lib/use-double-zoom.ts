@@ -2,7 +2,8 @@
 
 import { type RefObject, useCallback } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { type Bounds, type ByHand, panelCover, zoomAt } from "./camera";
+import { type Bounds, type ByHand, zoomAt } from "./camera";
+import { panelCover } from "./cover";
 
 /**
  * What a double click or tap does: zooms in on the hexagon it's on, clear

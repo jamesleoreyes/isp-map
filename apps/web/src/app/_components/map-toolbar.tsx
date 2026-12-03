@@ -9,13 +9,8 @@ import {
   type RefObject,
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import {
-  type ByHand,
-  type Cover,
-  panelCover,
-  showCountry,
-  zoomStep,
-} from "../_lib/camera";
+import { type ByHand, showCountry, zoomStep } from "../_lib/camera";
+import { type Cover, panelCover } from "../_lib/cover";
 import { type CameraState, useCameraState } from "../_lib/use-camera-state";
 import type { FindMe } from "../_lib/use-locate";
 import { LocateTool, ShareTool, type Side, Tool } from "./toolbar-tools";

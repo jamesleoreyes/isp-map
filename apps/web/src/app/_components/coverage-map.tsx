@@ -7,10 +7,7 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import MapGL, {
-  type MapRef,
-  type ViewStateChangeEvent,
-} from "react-map-gl/mapbox";
+import MapGL, { type MapRef } from "react-map-gl/mapbox";
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { restyleOnce, styleUrl } from "../_lib/basemap-scheme";
 import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
@@ -34,6 +31,7 @@ import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
 import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
 import { useMatchesInView } from "../_lib/use-matches-in-view";
+import { useMoves } from "../_lib/use-moves";
 import { useTheme } from "../_lib/use-theme";
 import { CellAim } from "./cell-aim";
 import { CellMarks, UNDER_MARKS } from "./cell-marks";
@@ -91,26 +89,6 @@ function useStyleInfo(mapRef: RefObject<MapRef | null>) {
     if (loaded && scheme) setColors(readMapColors());
   }, [loaded, scheme]);
   return { style: styleUrl(first), colors, beforeIds, onLoad, restyle };
-}
-
-/**
- * The map's load and its moves' ends, as the page takes them: whether each
- * move was by hand. Mapbox gives a move made by hand or wheel its
- * originalEvent; the site's own camera moves have none.
- */
-function useMoves(onLoad: () => void, onMoveEnd?: (byHand: boolean) => void) {
-  const onLoaded = useCallback(() => {
-    onLoad();
-    onMoveEnd?.(false);
-  }, [onLoad, onMoveEnd]);
-  const onMoved = useCallback(
-    (event: ViewStateChangeEvent) =>
-      onMoveEnd?.(
-        "originalEvent" in event && event.originalEvent !== undefined,
-      ),
-    [onMoveEnd],
-  );
-  return { onLoaded, onMoved };
 }
 
 type CoverageMapProps = {
@@ -189,7 +167,7 @@ export const CoverageMap = memo(function CoverageMap({
   const aim = pointer.aimAt && { mapRef, front, room, aimAt: pointer.aimAt };
   useMatchesInView(mapRef, front, colors !== null, onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
-  const { onLoaded, onMoved } = useMoves(onLoad, onMoveEnd);
+  const moves = useMoves(onLoad, onMoveStart, onMoveEnd);
   return (
     <MapGL
       ref={mapRef}
@@ -202,10 +180,11 @@ export const CoverageMap = memo(function CoverageMap({
       {...SETTINGS}
       mapStyle={style}
       interactiveLayerIds={colors && !pointer.street ? [front.fill] : []}
-      onLoad={onLoaded}
+      onLoad={moves.onLoaded}
       onStyleData={restyle}
-      onMoveStart={onMoveStart}
-      onMoveEnd={onMoved}
+      onWheel={moves.onWheel}
+      onMoveStart={moves.onMoveStart}
+      onMoveEnd={moves.onMoved}
       {...pointer.handlers}
     >
       {/* The marks come before the cells, which go under them. */}

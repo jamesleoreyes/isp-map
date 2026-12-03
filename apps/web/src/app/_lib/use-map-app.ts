@@ -2,36 +2,29 @@
 
 import type { Filter } from "@isp-map/core";
 import { useQuery } from "@tanstack/react-query";
-import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import { areaIspsQuery, ispsQuery, metaQuery } from "./api";
-import { panelCover } from "./camera";
 import { type Compare, useCompare } from "./compare";
 import { type Focus, sameFocus } from "./focus";
 import type { Suggestion } from "./geocode";
+import { useHeldMove, useHeldMoves } from "./held-move";
 import { createHoverStore } from "./hover-store";
 import { type InView, NOTHING_IN_VIEW, sameInView } from "./in-view";
 import type { Coloring } from "./map-colors";
 import { pinOf } from "./pins";
-import { asDrawn, reveal, revealWhole } from "./reveal";
 import { useColorBy } from "./use-color-by";
-import { type Compared, useCompared } from "./use-compared";
+import { useCompared } from "./use-compared";
 import { useDoubleZoom } from "./use-double-zoom";
 import { useFilter } from "./use-filter";
+import { useFitCompared } from "./use-fit-compared";
 import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
-import { ROOMY, useMediaQuery, WIDE } from "./use-media-query";
+import { useMediaQuery, WIDE } from "./use-media-query";
 import { usePageKeys } from "./use-page-keys";
 import { usePickHome } from "./use-pick-home";
 import { useResetFilters } from "./use-reset-filters";
-import { type Comparing, useSelection } from "./use-selection";
+import { useSelection } from "./use-selection";
 
 /** The live release, its ISPs, and the names of those the filter picks. */
 function useRelease(filter: Filter) {
@@ -131,60 +124,20 @@ function useReadout() {
   return { hover, inView, setInView, focus, setFocus };
 }
 
-// How long the panel takes to widen as comparing starts, and a little more.
-const WIDEN_MS = 250;
-
-/**
- * Comparing widens the panel, which can come over the place it starts
- * from; once it has, that place is moved out from under it, so its letter
- * shows on the map. Side by side, the panel grows as places join, so the
- * place goes clear of all it may grow to, below it.
- */
-function useStartInView(
-  mapRef: RefObject<MapRef | null>,
-  wide: boolean,
-  comparing: Comparing,
-  first: Compared | undefined,
-) {
-  const point = useRef(first?.point ?? null);
-  useEffect(() => {
-    point.current = first?.point ?? null;
-  });
-  useEffect(() => {
-    if (!comparing || !wide) return;
-    const timer = setTimeout(() => {
-      const map = mapRef.current;
-      if (!map || !point.current) return;
-      const cover = asDrawn(
-        map,
-        panelCover(map, wide),
-        comparing === "columns",
-      );
-      reveal(map, point.current, cover);
-    }, WIDEN_MS);
-    return () => clearTimeout(timer);
-  }, [comparing, wide, mapRef]);
-}
-
 /**
  * What's picked, and the places compared, only ever in memory: while
  * places are compared, a pick joins them, or once they're full, waits to
- * be swapped in, and the map holds still for it.
+ * be swapped in. A pick's camera move is held until the page has drawn the
+ * panel it opens (held-move.ts).
  */
-function usePicks(
-  mapRef: RefObject<MapRef | null>,
-  vintage: string | undefined,
-  filter: Filter,
-  wide: boolean,
-) {
+function usePicks(vintage: string | undefined, filter: Filter, wide: boolean) {
   const comparing = useState(false);
-  const roomy = useMediaQuery(ROOMY);
-  const layout: Comparing = comparing[0]
-    ? wide && roomy
-      ? "columns"
-      : "tabs"
-    : null;
-  const picked = useSelection(mapRef, vintage, filter, wide, layout);
+  const { held, hold } = useHeldMove();
+  const picked = useSelection(vintage, filter, {
+    wide,
+    comparing: comparing[0],
+    hold,
+  });
   const compare = useCompare(picked.selection, comparing);
   const { compared, waiting } = useCompared(
     compare.pins,
@@ -192,43 +145,10 @@ function usePicks(
     vintage ?? "",
     filter,
   );
-  useStartInView(mapRef, wide, layout, compared[0]);
-  const show = useShowCompared(mapRef, wide, layout, compared);
   // The panel is open while something's picked, or places are compared,
   // even none yet: what the camera keeps clear of.
   const panelOpen = picked.selection !== null || compare.active;
-  return { picked, compare, compared, waiting, show, panelOpen };
-}
-
-/**
- * Brings a place compared wholly into view, clear of the cards, if any of
- * it is hidden or off the screen: as its tab opens, so the place picked
- * out on the map is in sight.
- */
-function useShowCompared(
-  mapRef: RefObject<MapRef | null>,
-  wide: boolean,
-  comparing: Comparing,
-  compared: readonly Compared[],
-) {
-  const places = useRef(compared);
-  useEffect(() => {
-    places.current = compared;
-  });
-  return useCallback(
-    (key: string) => {
-      const map = mapRef.current;
-      const place = places.current.find((c) => c.pin.key === key);
-      if (!map || !place?.point) return;
-      const cover = panelCover(map, wide);
-      revealWhole(
-        map,
-        { point: place.point, boundary: place.boundary },
-        asDrawn(map, cover, comparing === "columns"),
-      );
-    },
-    [mapRef, wide, comparing],
-  );
+  return { picked, compare, compared, waiting, panelOpen, held };
 }
 
 /** The filter, what the cells' colors stand for, and the way back to the filter the site first shows. */
@@ -251,12 +171,16 @@ export function useMapApp() {
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
-  const { picked, compare, compared, waiting, show, panelOpen } = usePicks(
-    mapRef,
+  const { picked, compare, compared, waiting, panelOpen, held } = usePicks(
     release.vintage?.id,
     filter,
     wide,
   );
+  // Once the page has drawn what a change opened, the camera keeps the
+  // places compared in view, and makes the move a pick held.
+  const places = waiting ? [...compared, waiting] : compared;
+  const show = useFitCompared(mapRef, wide, compare.active, places);
+  useHeldMoves(mapRef, held);
   // Where the visitor is, only ever in memory: it moves and marks the map.
   const findMe = useFindMe(mapRef, wide, panelOpen);
   const keys = usePageKeys({

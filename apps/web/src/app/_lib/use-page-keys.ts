@@ -8,7 +8,8 @@ import {
   useState,
 } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
-import { panelCover, zoomStep } from "./camera";
+import { zoomStep } from "./camera";
+import { panelCover } from "./cover";
 
 /** The id of the search box, which "/" puts the cursor in. */
 export const SEARCH_ID = "place-search";

@@ -30,7 +30,10 @@ export const SearchCard = memo(function SearchCard({
   const wide = useMediaQuery(WIDE);
   const narrow = useMediaQuery(NARROW);
   return (
-    <MapCard className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3 lg:max-h-[calc(100dvh-16rem)]">
+    <MapCard
+      data-slot="search-card"
+      className="top-3 left-3 flex w-[min(30rem,calc(100%-1.5rem))] flex-col gap-3 lg:max-h-[calc(100dvh-16rem)]"
+    >
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
           <AddressSearch {...search} />
