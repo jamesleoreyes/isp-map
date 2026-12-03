@@ -13,6 +13,7 @@ import { createHoverStore } from "./hover-store";
 import { type InView, NOTHING_IN_VIEW, sameInView } from "./in-view";
 import type { Coloring } from "./map-colors";
 import { pinOf } from "./pins";
+import { sideWidth } from "./side-width";
 import { useColorBy } from "./use-color-by";
 import { useCompared } from "./use-compared";
 import { useDoubleZoom } from "./use-double-zoom";
@@ -20,7 +21,7 @@ import { useFilter } from "./use-filter";
 import { useFitCompared } from "./use-fit-compared";
 import { useFindMe } from "./use-locate";
 import { useMapView } from "./use-map-view";
-import { useMediaQuery, WIDE } from "./use-media-query";
+import { ROOMY, useMediaQuery, WIDE } from "./use-media-query";
 import { usePageKeys } from "./use-page-keys";
 import { usePickHome } from "./use-pick-home";
 import { useResetFilters } from "./use-reset-filters";
@@ -128,9 +129,11 @@ function useReadout() {
  * What's picked, and the places compared, only ever in memory: while
  * places are compared, a pick joins them, or once they're full, waits to
  * be swapped in. A pick's camera move is held until the page has drawn the
- * panel it opens (held-move.ts).
+ * panel it opens (held-move.ts). On a wide screen that panel is beside the
+ * map, as wide as what it holds (side-width.ts).
  */
 function usePicks(vintage: string | undefined, filter: Filter, wide: boolean) {
+  const roomy = useMediaQuery(ROOMY);
   const comparing = useState(false);
   const { held, hold } = useHeldMove();
   const picked = useSelection(vintage, filter, {
@@ -148,7 +151,13 @@ function usePicks(vintage: string | undefined, filter: Filter, wide: boolean) {
   // The panel is open while something's picked, or places are compared,
   // even none yet: what the camera keeps clear of.
   const panelOpen = picked.selection !== null || compare.active;
-  return { picked, compare, compared, waiting, panelOpen, held };
+  const side = sideWidth({
+    open: wide && panelOpen,
+    comparing: compare.active,
+    count: compare.pins.length,
+    roomy,
+  });
+  return { picked, compare, compared, waiting, panelOpen, held, side };
 }
 
 /** The filter, what the cells' colors stand for, and the way back to the filter the site first shows. */
@@ -171,13 +180,11 @@ export function useMapApp() {
   const mapRef = useRef<MapRef>(null);
   const release = useRelease(filter);
   const wide = useMediaQuery(WIDE);
-  const { picked, compare, compared, waiting, panelOpen, held } = usePicks(
-    release.vintage?.id,
-    filter,
-    wide,
-  );
-  // Once the page has drawn what a change opened, the camera keeps the
-  // places compared in view, and makes the move a pick held.
+  const { picked, compare, compared, waiting, panelOpen, held, side } =
+    usePicks(release.vintage?.id, filter, wide);
+  // Once the page has drawn what a change opened, and the dock has laid
+  // out the panel (map-app.tsx), the camera keeps the places compared in
+  // view, and makes the move a pick held.
   const places = waiting ? [...compared, waiting] : compared;
   const show = useFitCompared(mapRef, wide, compare.active, places);
   useHeldMoves(mapRef, held);
@@ -206,6 +213,7 @@ export function useMapApp() {
     waiting,
     showCompared: show,
     panelOpen,
+    side,
     mapRef,
     picked,
     pickHome,

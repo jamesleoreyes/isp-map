@@ -4,12 +4,19 @@ import type { Filter } from "@isp-map/core";
 import { Button } from "@isp-map/ui/components/button";
 import { Spinner } from "@isp-map/ui/components/spinner";
 import dynamic from "next/dynamic";
-import { type ComponentProps, memo, type ReactNode, useMemo } from "react";
+import {
+  type ComponentProps,
+  memo,
+  type ReactNode,
+  useMemo,
+  useRef,
+} from "react";
 import { tileUrl } from "../_lib/api";
 import { describeBest, describeFilter, panelPhrase } from "../_lib/describe";
 import { HOME_ZOOM } from "../_lib/homes";
 import { MAPBOX_TOKEN } from "../_lib/settings";
 import type { Compared } from "../_lib/use-compared";
+import { useDock } from "../_lib/use-dock";
 import { type App, pickedMarks, useMapApp } from "../_lib/use-map-app";
 import { useMapBusy } from "../_lib/use-map-busy";
 import { Legend } from "./legend";
@@ -226,42 +233,63 @@ function useSearchCard(app: App): ComponentProps<typeof SearchCard> {
   return { search: finding, filters };
 }
 
+/**
+ * Lays out the panel beside the map, and the map beside it (use-dock.ts).
+ * It comes first in the page, so it does so before what the panel holds
+ * measures itself, and before the camera keeps clear of the panel.
+ */
+function Dock(props: Parameters<typeof useDock>[0]) {
+  useDock(props);
+  return null;
+}
+
 /** The page: the map, the search, its filters, its legend, and the panel for what's picked. */
 export function MapApp() {
   const app = useMapApp();
   const card = useSearchCard(app);
+  const rootRef = useRef<HTMLDivElement>(null);
   const { filter, vintage, ispNames } = app;
   if (!MAPBOX_TOKEN) return <MissingToken />;
   return (
-    <>
-      <MapView app={app} />
-      <SearchCard {...card} />
-      <MapToolbar
-        mapRef={app.mapRef}
-        ready={app.view !== null}
-        wide={app.wide}
-        panelOpen={app.panelOpen}
-        find={app.findMe}
-        shareUrl={app.shareUrl}
-      />
-      <LegendCard
-        filter={filter}
-        ispNames={ispNames}
-        coloring={app.coloring}
-        asOf={vintage?.asOf}
-        hover={app.hover}
-        streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
-        inView={app.inView}
-        focus={app.focus}
-        onFocus={app.setFocus}
-        onShortcuts={app.keys.openHelp}
-        onReset={app.reset.changed ? app.reset.onReset : undefined}
-      />
+    // The map, with its cards over it, and on a wide screen the panel
+    // beside it, which the map makes room for, keeping 40rem however wide
+    // the panel grows. Nothing here scrolls as the panel slides past the
+    // edge.
+    <div
+      ref={rootRef}
+      className="absolute inset-0 overflow-clip [--dock:0rem] [--side:0rem]"
+    >
+      <Dock rootRef={rootRef} mapRef={app.mapRef} width={app.side} />
+      <div className="absolute inset-y-0 right-0 left-0 isolate lg:right-[min(var(--dock),calc(100%-40rem))]">
+        <MapView app={app} />
+        <SearchCard {...card} />
+        <MapToolbar
+          mapRef={app.mapRef}
+          ready={app.view !== null}
+          wide={app.wide}
+          panelOpen={app.panelOpen}
+          find={app.findMe}
+          shareUrl={app.shareUrl}
+        />
+        <LegendCard
+          filter={filter}
+          ispNames={ispNames}
+          coloring={app.coloring}
+          asOf={vintage?.asOf}
+          hover={app.hover}
+          streetZoom={(app.view?.zoom ?? 0) >= HOME_ZOOM}
+          inView={app.inView}
+          focus={app.focus}
+          onFocus={app.setFocus}
+          onShortcuts={app.keys.openHelp}
+          onReset={app.reset.changed ? app.reset.onReset : undefined}
+        />
+      </div>
       <Panel app={app} />
       <ShortcutsDialog
         open={app.keys.helpOpen}
         onOpenChange={app.keys.setHelpOpen}
       />
-    </>
+    </div>
   );
 }

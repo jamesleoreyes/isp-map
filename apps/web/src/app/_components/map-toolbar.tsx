@@ -17,9 +17,10 @@ import { LocateTool, ShareTool, type Side, Tool } from "./toolbar-tools";
 
 // One frosted pill, as the cards are, with its buttons' corners nested in
 // its own, faded in once the map is there. On a wide screen it's a row in
-// the bottom right corner, on the legend's line, and it never moves: an
-// open panel stops short of it (selection-panel.tsx). On a narrow one it's
-// a column at the top right, under the search.
+// the map's bottom right corner, on the legend's line, and it rides the
+// edge of the panel beside the map as the panel slides in and out
+// (dock.ts). On a narrow one it's a column at the top right, under the
+// search.
 const BAR =
   "absolute top-36 right-3 z-10 flex flex-col gap-0.5 rounded-[calc(var(--radius-lg)+--spacing(1))] bg-background/90 p-1 shadow-(--shadow-panel) backdrop-blur-xl backdrop-saturate-150 transition-opacity duration-300 ease-out starting:opacity-0 dark:bg-background/85 lg:top-auto lg:bottom-8 lg:flex-row";
 
@@ -166,6 +167,7 @@ export const MapToolbar = memo(function MapToolbar({
   const turned = camera.bearing !== 0 || camera.pitch !== 0;
   return (
     <div
+      data-slot="map-toolbar"
       role="toolbar"
       aria-label="Map controls"
       aria-orientation={wide ? "horizontal" : "vertical"}

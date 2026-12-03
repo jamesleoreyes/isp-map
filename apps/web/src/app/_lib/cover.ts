@@ -44,14 +44,26 @@ function laidOut(element: HTMLElement): Box {
   };
 }
 
+const areaOf = (box: Box) => (box.right - box.left) * (box.bottom - box.top);
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
  * The cards over a wide screen's map, as boxes on it with a gap around
  * each: the search card, the legend, and while it's open, the side panel.
- * A card beside the map, rather than over it, covers none of it.
+ * A card beside the map, as the panel is once the map has made room for
+ * it (dock.ts), covers none of it.
  */
 function cardsOver(map: MapRef, open: boolean): Box[] {
   const container = map.getContainer();
   const origin = laidOut(container);
+  const whole = {
+    left: 0,
+    top: 0,
+    right: origin.right - origin.left,
+    bottom: origin.bottom - origin.top,
+  };
   const slots = ["search-card", "legend-card", ...(open ? ["side-panel"] : [])];
   return slots.flatMap((slot) => {
     const card = container.ownerDocument?.querySelector<HTMLElement>(
@@ -59,12 +71,19 @@ function cardsOver(map: MapRef, open: boolean): Box[] {
     );
     if (!card?.offsetWidth) return [];
     const box = laidOut(card);
+    const over = {
+      left: box.left - origin.left,
+      top: box.top - origin.top,
+      right: box.right - origin.left,
+      bottom: box.bottom - origin.top,
+    };
+    if (!overlaps(over, whole)) return [];
     return [
       {
-        left: box.left - origin.left - GAP,
-        top: box.top - origin.top - GAP,
-        right: box.right - origin.left + GAP,
-        bottom: box.bottom - origin.top + GAP,
+        left: over.left - GAP,
+        top: over.top - GAP,
+        right: over.right + GAP,
+        bottom: over.bottom + GAP,
       },
     ];
   });
@@ -88,11 +107,6 @@ function spansOf(edges: readonly number[]): [number, number][] {
     edges.slice(i + 1).map((to): [number, number] => [from, to]),
   );
 }
-
-const areaOf = (box: Box) => (box.right - box.left) * (box.bottom - box.top);
-
-const overlaps = (a: Box, b: Box) =>
-  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /**
  * The boxes of the map that none of the cards covers: beside them, between

@@ -16,7 +16,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   map's view and what its colors stand for live in the page's address
   (nuqs), inside a Suspense boundary. Below Tailwind's `lg`, the filters
   open in a modal drawer and what's picked in a sheet that leaves the map
-  usable. Dark mode is the visitor's choice of light, dark or the
+  usable. From `lg` up, what's picked opens in a sidebar beside the map,
+  as wide as what it holds (`_lib/side-width.ts`). It slides in over the
+  map, and the map then narrows to make room, keeping what's on it where
+  it was (`_lib/dock.ts`), however wide the sidebar grows: the map keeps
+  40rem. Dark mode is the visitor's choice of light, dark or the
   system's, kept in their browser and set before the first paint, and the
   basemap follows it. The basemap is Mapbox's light or dark style,
   restyled as it loads (`_lib/basemap.ts`). A change of scheme recolors it

@@ -49,10 +49,11 @@ function useJoinedInView(keys: readonly string[]) {
  * The places compared side by side, in their letters' order: A first,
  * then B and C, each provider on one row across them, then the slot for
  * the next while there's room, as slim as it was before comparing. The
- * panel stays where it is on screen, at the map's right, and grows to the
- * left as places join. Wider than the room beside the filters, they
- * scroll sideways, and a place that joins, or is swapped in, scrolls into
- * view. A place's column under the pointer picks its place out on the map.
+ * panel beside the map grows to the left as places join, the map making
+ * room for it (dock.ts). Wider than the room the map leaves, the columns
+ * narrow, then scroll sideways, and a place that joins, or is swapped in,
+ * scrolls into view. A place's column under the pointer picks its place
+ * out on the map.
  */
 export function CompareColumns({
   compared,
