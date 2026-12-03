@@ -156,6 +156,7 @@ function MapView({ app }: { app: App }) {
           you={app.findMe.you}
           compared={lettered}
           initial={app.initial}
+          onMoveStart={app.onMoveStart}
           onMoveEnd={app.onMoveEnd}
           onInView={app.setInView}
           focus={app.focus}
@@ -241,6 +242,7 @@ export function MapApp() {
         wide={app.wide}
         panelOpen={app.panelOpen}
         find={app.findMe}
+        shareUrl={app.shareUrl}
       />
       <LegendCard
         filter={filter}

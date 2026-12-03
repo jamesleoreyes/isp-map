@@ -150,12 +150,14 @@ export const MapToolbar = memo(function MapToolbar({
   wide,
   panelOpen,
   find,
+  shareUrl,
 }: {
   mapRef: RefObject<MapRef | null>;
   ready: boolean;
   wide: boolean;
   panelOpen: boolean;
   find: FindMe;
+  shareUrl: (href: string) => string;
 }) {
   const camera = useCameraState(mapRef, ready);
   const act: Act = (move) => (event) => {
@@ -184,7 +186,7 @@ export const MapToolbar = memo(function MapToolbar({
       >
         <MapIcon />
       </Tool>
-      <ShareTool side={side} wide={wide} />
+      <ShareTool side={side} wide={wide} shareUrl={shareUrl} />
       <ZoomTools camera={camera} act={act} />
     </div>
   );

@@ -138,6 +138,7 @@ type CoverageMapProps = {
   compared: { marks: readonly Compared[]; lit: string | null };
   /** Where the map opens. */
   initial: { lat: number; lng: number; zoom: number };
+  onMoveStart: () => void;
   /** Once the map has loaded, and whenever it stops moving: by hand, or by the site's own camera. */
   onMoveEnd?: (byHand: boolean) => void;
   /** Whenever the map settles: what's in view, and whether any of it matches the filter. */
@@ -168,6 +169,7 @@ export const CoverageMap = memo(function CoverageMap({
   you,
   compared,
   initial,
+  onMoveStart,
   onMoveEnd,
   onInView,
   focus,
@@ -202,6 +204,7 @@ export const CoverageMap = memo(function CoverageMap({
       interactiveLayerIds={colors && !pointer.street ? [front.fill] : []}
       onLoad={onLoaded}
       onStyleData={restyle}
+      onMoveStart={onMoveStart}
       onMoveEnd={onMoved}
       {...pointer.handlers}
     >
