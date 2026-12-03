@@ -5,6 +5,9 @@ import { useCallback, useSyncExternalStore } from "react";
 /** Tailwind's lg: wide enough for the filters and a panel beside the map. */
 export const WIDE = "(min-width: 64rem)";
 
+/** Narrower than that, where the filters open in a sheet. */
+export const NARROW = "not all and (min-width: 64rem)";
+
 /**
  * Wide enough to set places compared side by side, each in a panel as wide
  * as it is on its own, between the filters and the screen's edge: two of
