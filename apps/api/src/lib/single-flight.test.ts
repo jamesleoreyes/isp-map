@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { buildOnce } from "./builds.ts";
+import { createGate, Refused } from "./gate.ts";
 import { createSingleFlight } from "./single-flight.ts";
 
 function deferred<T>() {
@@ -35,7 +37,7 @@ test("callers asking for one key at once share one run", async () => {
   assert.equal(await later.result, "again");
 });
 
-test("a run's signal aborts once every caller has gone", async () => {
+test("a waiting run's signal aborts once every caller has gone", async () => {
   const flights = createSingleFlight();
   const hold = deferred<void>();
   const one = new AbortController();
@@ -69,4 +71,36 @@ test("a failed run fails each caller, and the next caller starts over", async ()
   await assert.rejects(first.result, /no database/);
   await assert.rejects(second.result, /no database/);
   assert.equal(await flights.join("tile", async () => "ok").result, "ok");
+});
+
+test("a returning caller shares a running build and can replace a cancelled wait", async () => {
+  const builds = {
+    flights: createSingleFlight(),
+    gate: createGate({ open: 1, queue: 1, waitMs: 1000 }),
+  };
+  const hold = deferred<void>();
+  let runs = 0;
+  const make = async () => {
+    runs += 1;
+    await hold.promise;
+    return { value: runs, dbMs: 0, buildMs: 0 };
+  };
+  const first = new AbortController();
+  const running = buildOnce(builds, "tile", make, first.signal);
+  first.abort();
+  const returning = buildOnce(builds, "tile", make);
+  const waiting = new AbortController();
+  const cancelled = buildOnce(builds, "view", make, waiting.signal);
+  waiting.abort();
+  const replacement = buildOnce(builds, "view", make);
+
+  hold.resolve();
+  await assert.rejects(
+    cancelled,
+    (e) => e instanceof Refused && e.why === "gone",
+  );
+  assert.equal((await running).value, 1);
+  assert.equal((await returning).shared, true);
+  assert.equal((await replacement).value, 2);
+  assert.equal(runs, 2);
 });
