@@ -23,18 +23,26 @@ const ROOMS = roomsOf(
  * A map whose screen is its coordinates, which records the moves asked of
  * it, and whose fit of any box comes to `fitZoom`.
  */
-function fakeMap(zoom: number, fitZoom: number) {
+function fakeMap(zoom: number, fitZoom: number, pitch = 0) {
   const moves: { kind: string; args: unknown[] }[] = [];
+  const fits: { bearing: number; pitch: number }[] = [];
   const map = {
     getContainer: () => ({ clientWidth: WIDTH, clientHeight: HEIGHT }),
     project: ([x, y]: [number, number]) => ({ x, y }),
     getZoom: () => zoom,
-    getBearing: () => 0,
-    cameraForBounds: () => ({ center: { lng: 700, lat: 300 }, zoom: fitZoom }),
+    getBearing: () => 20,
+    getPitch: () => pitch,
+    cameraForBounds: (
+      _bounds: unknown,
+      options: { bearing: number; pitch: number },
+    ) => {
+      fits.push(options);
+      return { center: { lng: 700, lat: 300 }, zoom: fitZoom };
+    },
     panBy: (...args: unknown[]) => moves.push({ kind: "pan", args }),
     easeTo: (...args: unknown[]) => moves.push({ kind: "ease", args }),
   };
-  return { map: map as unknown as MapRef, moves };
+  return { map: map as unknown as MapRef, moves, fits };
 }
 
 /** An address, a point with no outline. */
@@ -79,6 +87,13 @@ describe("fitPlaces", () => {
       easing: (options as { easing: unknown }).easing,
     });
     assert.equal(eventData, undefined);
+  });
+
+  it("fits the bounds at the tilt and bearing the camera will keep", () => {
+    const { map, fits } = fakeMap(10, 8, 55);
+    fitPlaces(map, [at(100, 550), at(1400, 100)], ROOMS);
+    assert.equal(fits[0]?.pitch, 55);
+    assert.equal(fits[0]?.bearing, 20);
   });
 
   it("never zooms in to fit", () => {

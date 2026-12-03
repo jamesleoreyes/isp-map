@@ -60,6 +60,7 @@ function zoomOutTo(map: MapRef, shapes: readonly Shape[], room: Box): void {
       left: cover.left + pad,
     },
     bearing: map.getBearing(),
+    pitch: map.getPitch(),
   });
   if (!camera?.center || camera.zoom === undefined) return;
   map.easeTo({
