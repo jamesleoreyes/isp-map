@@ -30,9 +30,10 @@ export async function buildOnce<T>(
   if (signal?.aborted) throw new Refused("gone");
   const { result, shared } = builds.flights.join(
     key,
-    (gone) => {
+    (gone, markStarted) => {
       const asked = performance.now();
       return builds.gate.run(async () => {
+        markStarted();
         const queueMs = performance.now() - asked;
         const made = await make();
         return {

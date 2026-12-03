@@ -36,7 +36,7 @@ export function bigintArray(values: readonly (bigint | string)[]): string {
  * which it does for a long list of fine cells.
  */
 export function idRows(values: readonly (bigint | string)[]): SQL {
-  const distinct = [...new Set(values.map(String))];
+  const distinct = [...new Set(values.map((id) => BigInt(id)))];
   return sql`unnest(${bigintArray(distinct)}::bigint[])`;
 }
 

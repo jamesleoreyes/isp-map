@@ -95,15 +95,15 @@ test("a long list of cells, some named twice, counts each cell once", async () =
     cells: [FIBER_CELL, RURAL_CELL],
   });
   const empty = Array.from({ length: 4000 }, (_, i) => BigInt(i + 1));
+  const aliases = [FIBER_CELL, `0${FIBER_CELL}`, `+${FIBER_CELL}`];
   const long = await cellShares(db, schema, {
     ...query,
-    cells: [...empty, FIBER_CELL, RURAL_CELL, FIBER_CELL, String(RURAL_CELL)],
+    cells: [...empty, ...aliases, RURAL_CELL, String(RURAL_CELL)],
   });
   assert.deepEqual(byCell(long), byCell(short));
-  assert.deepEqual(
-    await ispHomesIn(db, schema, [FIBER_CELL, ...empty, FIBER_CELL]),
-    [{ ispId: 777, homes: 6 }],
-  );
+  assert.deepEqual(await ispHomesIn(db, schema, [...empty, ...aliases]), [
+    { ispId: 777, homes: 6 },
+  ]);
 });
 
 test("any speed on DSL counts the DSL homes", async () => {
@@ -198,12 +198,12 @@ test("several ISPs count a home they share once", async () => {
     matched: 9,
     best: 5,
   });
-  const [twice] = await cellSharesAnyOf(db, overlap, {
+  const twice = await cellSharesAnyOf(db, overlap, {
     ...query,
-    cells: [FIBER_CELL, FIBER_CELL],
+    cells: [FIBER_CELL, `0${FIBER_CELL}`],
     ispIds: [777, 888],
   });
-  assert.deepEqual(twice, both, "a cell named twice counts once");
+  assert.deepEqual(twice, [both], "a cell named twice counts once");
   const [one] = await cellSharesAnyOf(db, overlap, { ...query, ispIds: [888] });
   const [alone] = await cellShares(db, overlap, { ...query, ispId: 888 });
   assert.deepEqual(one, alone, "one ISP's set is its own count");
