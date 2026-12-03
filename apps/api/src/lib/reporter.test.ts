@@ -69,6 +69,24 @@ test("an error goes with its stack, the commit, and where in the API it happened
   assert.equal(event.platform, "node");
 });
 
+test("matching errors from separate requests each carry their request ID", async () => {
+  const { sent, fetch } = recorder();
+  const reporter = createReporter({
+    dsn: DSN,
+    environment: "production",
+    fetch,
+  });
+  const ids = ["first", "second"];
+  for (const requestId of ids) {
+    reporter.report(new Error("the pool is closed"), { ...WHERE, requestId });
+  }
+  await reporter.close(1000);
+  assert.deepEqual(
+    sent.map(({ body }) => eventIn(body).tags.requestId).sort(),
+    ids,
+  );
+});
+
 test("a report holds no query and no point, even in an error's cause", async () => {
   const cause = new Error("timed out at 41.8240,-71.4128");
   const error = new Error(

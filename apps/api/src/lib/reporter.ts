@@ -9,7 +9,6 @@ import {
   createStackParser,
   createTransport,
   type DataCollection,
-  dedupeIntegration,
   type ErrorEvent,
   linkedErrorsIntegration,
   type Transport,
@@ -63,7 +62,7 @@ export function createReporter(settings: ReporterSettings): Reporter {
     environment: settings.environment,
     platform: "node",
     runtime: { name: "node", version: process.version },
-    integrations: [dedupeIntegration(), linkedErrorsIntegration()],
+    integrations: [linkedErrorsIntegration()],
     stackParser: createStackParser(nodeStackLineParser()),
     transport: fetchTransport(settings.fetch ?? globalThis.fetch),
     // Errors alone: no spans, no breadcrumbs, no counts of what was dropped.
