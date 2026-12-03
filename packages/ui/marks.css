@@ -1,0 +1,71 @@
+/* ---------------------------------------------------------------------------
+   The marks of the providers the site keeps no logo for: their initials, on
+   one of eight tints picked by the provider's id, so a provider looks the
+   same everywhere and the providers in a list seldom match. Import it after
+   the theme:
+
+     @import "@isp-map/ui/theme.css";
+     @import "@isp-map/ui/marks.css";
+
+   Each tint is a tile and the ink of its letters, in one hue: a pale tile
+   under dark letters, at 6:1 or better, and in dark mode a deep tile under
+   light letters, at 8:1 or better.
+--------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-mark-1: var(--mark-1);
+  --color-mark-1-ink: var(--mark-1-ink);
+  --color-mark-2: var(--mark-2);
+  --color-mark-2-ink: var(--mark-2-ink);
+  --color-mark-3: var(--mark-3);
+  --color-mark-3-ink: var(--mark-3-ink);
+  --color-mark-4: var(--mark-4);
+  --color-mark-4-ink: var(--mark-4-ink);
+  --color-mark-5: var(--mark-5);
+  --color-mark-5-ink: var(--mark-5-ink);
+  --color-mark-6: var(--mark-6);
+  --color-mark-6-ink: var(--mark-6-ink);
+  --color-mark-7: var(--mark-7);
+  --color-mark-7-ink: var(--mark-7-ink);
+  --color-mark-8: var(--mark-8);
+  --color-mark-8-ink: var(--mark-8-ink);
+}
+
+:root {
+  /* Blue, teal, green, olive, amber, coral, rose and violet. */
+  --mark-1: #dfedff;
+  --mark-1-ink: #23538e;
+  --mark-2: #d1f3f2;
+  --mark-2-ink: #045f5f;
+  --mark-3: #dcf2df;
+  --mark-3-ink: #15632f;
+  --mark-4: #eaeed4;
+  --mark-4-ink: #515803;
+  --mark-5: #f9e8d2;
+  --mark-5-ink: #704a02;
+  --mark-6: #fee5de;
+  --mark-6-ink: #843825;
+  --mark-7: #ffe3ec;
+  --mark-7-ink: #7f3556;
+  --mark-8: #eee7ff;
+  --mark-8-ink: #5c4285;
+}
+
+:root[data-theme="dark"] {
+  --mark-1: #213651;
+  --mark-1-ink: #b9d7fe;
+  --mark-2: #033e3e;
+  --mark-2-ink: #98e4e3;
+  --mark-3: #1f3d26;
+  --mark-3-ink: #b2e3bb;
+  --mark-4: #343915;
+  --mark-4-ink: #d2dba2;
+  --mark-5: #463111;
+  --mark-5-ink: #f2ce9d;
+  --mark-6: #4e2a22;
+  --mark-6-ink: #fec5b6;
+  --mark-7: #4b2937;
+  --mark-7-ink: #fdc0d7;
+  --mark-8: #3a2f4d;
+  --mark-8-ink: #dbcafe;
+}

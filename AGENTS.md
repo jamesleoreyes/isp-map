@@ -33,7 +33,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   from a source of one hexagon (`_lib/cell-marks.ts`), not from state on
   every cell, which Mapbox would carry into every cell's vertices.
   Providers' logos are in `public/providers`, each from the provider's own
-  site, as `SOURCES.md` there says. The site's own mark is drawn in
+  site, as `SOURCES.md` there says. `_lib/provider-marks.ts` lists them by
+  provider id. A provider with none is marked with its initials, on one of
+  eight tints picked by its id. The site's own mark is drawn in
   `brand/`, and its icons are
   made from it. Search engines are let in on the production deploy alone
   (`_lib/site.ts`, by `VERCEL_ENV`); previews and dev ask them to stay out.
@@ -70,8 +72,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   every query goes through. Tests run on PGlite.
 - `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
   and its colors for each download tier, the shadows that draw edges, and
-  COSS's tokens) and COSS UI's components, copied in with the shadcn CLI as
-  its `README.md` says.
+  COSS's tokens), `marks.css` (the tints under providers' initials) and
+  COSS UI's components, copied in with the shadcn CLI as its `README.md`
+  says.
 - `packages/tsconfig`: compiler settings for the packages.
 - `tools/pipeline`: the command line that fetches the FCC's files from its
   public data API, turns them into the tables the API reads, with DuckDB,
@@ -113,8 +116,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
 - **An ISP is an FCC provider id**, which stays the same from one release to
   the next (0 stands for every provider together). Its name is the brand it
   reports for the most homes, tidied, unless `PROVIDER_NAMES` in
-  `packages/core/src/providers.ts` gives a better one. An offer shows the
-  brand its provider reports for that technology.
+  `packages/core/src/providers.ts` gives a better one. Its slug is made from
+  its name by the first load that has it, and every later load keeps it
+  (`tools/pipeline/src/names.ts`), so a link that names an ISP still works
+  when its name changes. An offer shows the brand its provider reports for
+  that technology.
 - **Prices are curated, not the FCC's.** `packages/core/src/prices` keeps
   the larger providers' plans as their FCC broadband labels state them,
   each with the label's address and the day it was read. The API serves
