@@ -3,6 +3,7 @@ import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { BrandMark } from "../_components/brand-mark";
 import { BackToMap } from "../_components/map-links";
+import { ERRORS_DSN } from "../_lib/settings";
 
 export const metadata: Metadata = {
   title: "About",
@@ -131,6 +132,14 @@ export default function AboutPage() {
           page&apos;s address cut to its path, without the map&apos;s view or
           your filters.
         </li>
+        {ERRORS_DSN && (
+          <li>
+            When something on a page fails, Better Stack is told what failed and
+            where in the site&apos;s code, with the page&apos;s address cut to
+            its path. Never the map&apos;s view, your filters or what you
+            searched.
+          </li>
+        )}
       </Section>
       <Section title="Credits">
         <li>
