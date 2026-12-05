@@ -1,7 +1,10 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["src/server.ts"],
+  entry: {
+    server: "src/server.ts",
+    "provider-worker": "src/lib/provider-snapshot/worker.ts",
+  },
   format: "esm",
   platform: "node",
   target: "node24",
