@@ -71,9 +71,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   wording. No dependencies.
 - `packages/validation`: the schemas, in Zod Mini, of every request the API
   takes and every answer and error it gives (`API_ERRORS`).
-- `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
-  the template each vintage's own schema is made from, and the repositories
-  every query goes through. Tests run on PGlite.
+- `packages/db`: public vintage and provider snapshot tables (Drizzle, with
+  migrations in `drizzle/`), the template each vintage's own schema is made
+  from, and the repositories every query goes through. Tests run on PGlite.
 - `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
   and its colors for each download tier, the shadows that draw edges, and
   COSS's tokens), `marks.css` (the tints under providers' initials) and

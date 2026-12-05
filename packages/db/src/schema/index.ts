@@ -1,9 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
+  customType,
   date,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
+  serial,
   text,
   timestamp,
   uniqueIndex,
@@ -44,4 +48,40 @@ export const vintages = pgTable(
       .on(table.status)
       .where(sql`${table.status} = 'active'`),
   ],
+);
+
+/** Published together with its chunks, independently of the immutable vintage schema. */
+export const providerSnapshots = pgTable(
+  "provider_snapshots",
+  {
+    id: serial().primaryKey(),
+    vintageId: text()
+      .notNull()
+      .references(() => vintages.id),
+    fingerprint: text().notNull(),
+    version: integer().notNull(),
+    sha256: text().notNull(),
+    rawBytes: integer().notNull(),
+    compressedBytes: integer().notNull(),
+  },
+  (table) => [
+    uniqueIndex("provider_snapshot_identity").on(
+      table.vintageId,
+      table.fingerprint,
+      table.version,
+    ),
+  ],
+);
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+export const providerSnapshotChunks = pgTable(
+  "provider_snapshot_chunks",
+  {
+    snapshotId: integer()
+      .notNull()
+      .references(() => providerSnapshots.id, { onDelete: "cascade" }),
+    part: integer().notNull(),
+    payload: bytes().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.snapshotId, table.part] })],
 );
