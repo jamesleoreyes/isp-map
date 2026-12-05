@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { runBuild } from "./build/run.ts";
 import { fetchState, listReleases, openRelease } from "./download.ts";
-import { runActivate, runLoad } from "./load.ts";
+import { runActivate, runLoad, runSnapshot } from "./load.ts";
 import { printReport } from "./report.ts";
 import { parseStates } from "./states.ts";
 
@@ -23,6 +23,8 @@ Commands
             --name <name>    which build (default: dev)
   load      Load a build into its vintage's own schema in DATABASE_URL
             --name <name>    which build (default: dev)
+  snapshot  Publish a coarse provider snapshot from an already loaded build
+            --name <name>    the matching saved build
   activate  Make a loaded vintage the one the API serves
             --vintage <id>   like 2025-06
 `;
@@ -73,6 +75,7 @@ const COMMANDS: Record<string, (values: Values) => Promise<void>> = {
     }),
   report: (values) => printReport(values.name ?? "dev"),
   load: (values) => runLoad(values.name ?? "dev"),
+  snapshot: (values) => runSnapshot(values.name ?? "dev"),
   activate: (values) => {
     if (!values.vintage) {
       throw new Error("activate needs --vintage, like 2025-06");

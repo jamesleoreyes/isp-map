@@ -43,8 +43,12 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   plain JavaScript with no build step, registered by production builds
   alone, and `/offline` is what it shows when a page can't load. Bump
   `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
-  Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
-  the dev server its script only logs to the console. With
+  The map page preloads the active release. A clicked hexagon can show
+  matching tile counts while its provider list loads. A mouse resting
+  over the map for 250 ms can start one cell request, shared with a click.
+  Vercel Web Analytics counts visits and, in production, how many of these
+  requests start and how many a selection uses. Review the delay if clicks
+  use fewer than half of starts over a representative period. With
   `NEXT_PUBLIC_SENTRY_DSN` set, errors nothing caught go to Better Stack:
   `src/instrumentation-client.ts` keeps the first before the page
   hydrates, and Sentry's SDK loads once the page is idle
@@ -53,8 +57,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
   and kept in memory by their address; the ISPs in a view sum the same
-  cells, and are kept the same way. Requests for one tile or view at once
-  share its build, six builds run at a time, and a build whose callers
+  cells, and are kept the same way. Through zoom 5, tiles for two or more
+  providers share a calculation from the active vintage's provider snapshot
+  (`src/lib/provider-snapshot/`) when it is ready. Requests for one tile or
+  view at once share its build, six builds run at a time, and a build whose callers
   have all gone is never started (`src/lib/builds.ts`). A request that
   finds the queue full, or waits 15 seconds, is answered 503 `BUSY` with
   `Retry-After`, which nothing keeps. A lookup places its point in a 2020
@@ -71,9 +77,9 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   wording. No dependencies.
 - `packages/validation`: the schemas, in Zod Mini, of every request the API
   takes and every answer and error it gives (`API_ERRORS`).
-- `packages/db`: `public.vintages` (Drizzle, with migrations in `drizzle/`),
-  the template each vintage's own schema is made from, and the repositories
-  every query goes through. Tests run on PGlite.
+- `packages/db`: public vintage and provider snapshot tables (Drizzle, with
+  migrations in `drizzle/`), the template each vintage's own schema is made
+  from, and the repositories every query goes through. Tests run on PGlite.
 - `packages/ui`: `theme.css` (the palette in light and dark, the map's ramp
   and its colors for each download tier, the shadows that draw edges, and
   COSS's tokens), `marks.css` (the tints under providers' initials) and
@@ -298,6 +304,7 @@ Run these from the root.
 | `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk         |
 | `pnpm pipeline report`                            | Print a build's sizes and checks               |
 | `pnpm pipeline load`                              | Load a build into its vintage's schema         |
+| `pnpm pipeline snapshot --name us-2026-06`        | Backfill provider data from the matching build |
 | `pnpm pipeline activate --vintage 2025-06`        | Make a loaded vintage the live one             |
 | `node --test "tooling/*.test.mjs"`                | Test the deploy workflow's gates               |
 

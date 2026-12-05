@@ -5,7 +5,7 @@ import type { MapMouseEvent, MapRef } from "react-map-gl/mapbox";
 import type { Bounds, ByHand } from "./camera";
 import { cellBounds } from "./cell-bounds";
 import { HOME_ZOOM, type Home, homeNear, REACH } from "./homes";
-import { cellOf } from "./use-cell-hover";
+import { cellAt, type HoveredCell } from "./use-cell-hover";
 
 // Two clicks or taps this close in time and place make a double, as they
 // do on maps everywhere.
@@ -16,7 +16,11 @@ type Point = { lng: number; lat: number };
 
 export type ClickHandlers = {
   /** A click on a cell, or null for a click anywhere else, where it landed, and the cell's box on the map. */
-  onCellClick: (h3: string | null, at: Point, bounds: Bounds | null) => void;
+  onCellClick: (
+    cell: (HoveredCell & { tiles: string }) | null,
+    at: Point,
+    bounds: Bounds | null,
+  ) => void;
   /** A click on a house number at street zoom. */
   onHomeClick: (home: Home) => void;
   /**
@@ -42,7 +46,7 @@ type First = { time: number; x: number; y: number; bounds: Bounds | null };
  */
 export function useMapClick(
   mapRef: RefObject<MapRef | null>,
-  source: string,
+  { source, fill, tiles }: { source: string; fill: string; tiles: string },
   { onCellClick, onHomeClick, onDoubleClick }: ClickHandlers,
 ) {
   const first = useRef<First | null>(null);
@@ -70,11 +74,12 @@ export function useMapClick(
         if (home) onHomeClick(home);
         return;
       }
-      const h3 = cellOf(event.features?.[0])?.h3 ?? null;
-      const bounds = h3 ? cellBounds(map, source, h3) : null;
+      // react-map-gl can reuse a mousemove's features after the buffers swap.
+      const cell = cellAt(map, fill, event.point);
+      const bounds = cell ? cellBounds(map, source, cell.h3) : null;
       first.current = { time, x, y, bounds };
-      onCellClick(h3, event.lngLat, bounds);
+      onCellClick(cell && { ...cell, tiles }, event.lngLat, bounds);
     },
-    [mapRef, source, onCellClick, onHomeClick, onDoubleClick],
+    [mapRef, tiles, source, fill, onCellClick, onHomeClick, onDoubleClick],
   );
 }

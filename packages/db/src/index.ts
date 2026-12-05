@@ -3,6 +3,7 @@ export { migrationsFolder, runMigrations } from "./migrations.ts";
 export * from "./repositories/isps.ts";
 export * from "./repositories/load.ts";
 export * from "./repositories/places.ts";
+export * from "./repositories/provider-snapshots.ts";
 export * from "./repositories/tiles.ts";
 export * from "./repositories/vintages.ts";
 export { execStatements, queryRows } from "./rows.ts";

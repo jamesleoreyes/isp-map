@@ -1,4 +1,6 @@
+import { track } from "@vercel/analytics";
 import type { BeforeSendEvent } from "@vercel/analytics/next";
+import type { PrefetchEvent } from "./cell-prefetch";
 
 /**
  * An event for Vercel Web Analytics, its URL cut to the page's path. Its
@@ -8,4 +10,9 @@ import type { BeforeSendEvent } from "@vercel/analytics/next";
  */
 export function pathOnly(event: BeforeSendEvent): BeforeSendEvent {
   return { ...event, url: event.url.replace(/[?#].*/, "") };
+}
+
+/** These occurrence counts have no properties. Preview and local builds skip them. */
+export function countPrefetch(event: PrefetchEvent) {
+  if (process.env.NEXT_PUBLIC_VERCEL_ENV === "production") track(event);
 }

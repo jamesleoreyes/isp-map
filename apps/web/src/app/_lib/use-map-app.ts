@@ -40,7 +40,7 @@ function useRelease(filter: Filter) {
     [isps.data],
   );
   const ispNames = useMemo(
-    () => filter.isps.flatMap((slug) => bySlug.get(slug) ?? []),
+    () => filter.isps.map((slug) => bySlug.get(slug) ?? slug),
     [filter.isps, bySlug],
   );
   return { meta, vintage, isps, ispNames };

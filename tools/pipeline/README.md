@@ -28,6 +28,31 @@ Everything it writes goes under `data/` (or `PIPELINE_DATA_DIR`), which git
 leaves out: `data/builds/<name>/states/<USPS>/` holds a state's partials and
 `stats.json`, and `data/builds/<name>/national/` the tables to load.
 
+## Provider tiles
+
+`pnpm pipeline load` publishes an exact provider snapshot for H3 resolutions
+3 and 4 before marking the vintage loaded. To backfill an existing release,
+apply the public database migration and point the pipeline at the matching
+saved build and target database. For the national June 2026 build, run
+`pnpm pipeline snapshot --name us-2026-06`. The command checks the FCC file
+fingerprint and publishes the manifest and compressed chunks in one
+transaction. Repeating it with the same contents is safe.
+
+The API loads the active snapshot in the background at startup and whenever
+it observes a new active vintage. A `provider_snapshot_ready` log records the
+vintage, compressed bytes and load time. On a tile cache miss, a national
+multi-provider calculation serves all tiles at that resolution with the same
+filter. Request logs record `snapshotMs`, `snapshotWaitMs` and any
+`snapshotFallback`. Older vintages and unavailable snapshots use the existing
+SQL query. A tile can wait up to two seconds for a cold snapshot. After a
+failed or missing publication, the next eligible request or active-vintage
+refresh can retry after one minute.
+
+To verify a rollout, select two providers on the live US map and inspect a
+new tile request. The origin logs `dbMs: 0` and `snapshotMs` for a snapshot
+build. A tile already in the API or edge cache needs no calculation. The
+previous API release can still serve the vintage using its SQL queries.
+
 ## What the first build measured
 
 RI, NC and SC from the June 2025 release (6.9M locations, 43M residential

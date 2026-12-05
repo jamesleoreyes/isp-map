@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { JsonLd } from "./_components/json-ld";
 import { MapApp } from "./_components/map-app";
+import { PreloadRelease } from "./_components/preload-release";
 import { SITE } from "./_lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -46,6 +47,7 @@ const ABOUT_SITE = {
 export default function Page() {
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-secondary">
+      <PreloadRelease />
       <JsonLd data={ABOUT_SITE} />
       {/* The map says the rest; these are for screen readers and search engines. */}
       <h1 className="sr-only">{SITE.title}</h1>

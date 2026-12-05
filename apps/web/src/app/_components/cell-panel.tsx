@@ -3,11 +3,14 @@
 import type { Filter } from "@isp-map/core";
 import type { CellAnswer } from "@isp-map/validation";
 import { useState } from "react";
+import { tileUrl } from "../_lib/api";
 import { areaTitle, cellDetail } from "../_lib/area-names";
-import { panelPhrase } from "../_lib/describe";
+import { filterSummary, ispsPhrase, panelPhrase } from "../_lib/describe";
 import { shortPercent } from "../_lib/offers";
+import { isPreset, PRESETS } from "../_lib/presets";
 import { useCellNames, useCellSatellite } from "../_lib/use-cell-satellite";
 import { useSatelliteOpen } from "../_lib/use-remembered-open";
+import type { TileCounts } from "../_lib/use-selection";
 import { MeterKey } from "./coverage-meter";
 import { EaseHeight } from "./ease-height";
 import { CELL_NOTE } from "./filter-notes";
@@ -16,7 +19,7 @@ import { InfoTip } from "./info-tip";
 import { useComparedPanel } from "./letter";
 import { FinePrint, PanelShell, Section } from "./panel-parts";
 import { CellIspList, SatelliteList } from "./provider-lists";
-import { PanelSkeleton, ProviderSkeleton } from "./provider-skeleton";
+import { ProviderSkeleton } from "./provider-skeleton";
 import { SortToggle } from "./sort-toggle";
 
 /** The share of the hexagon's homes the filters reach: what the map's color here stands for. */
@@ -25,7 +28,7 @@ export function Headline({
   filter,
   ispNames,
 }: {
-  cell: CellAnswer["cell"];
+  cell: Pick<TileCounts, "homes" | "matched">;
   filter: Filter;
   ispNames: readonly string[];
 }) {
@@ -45,12 +48,38 @@ export function Headline({
   );
 }
 
-/**
- * A hexagon's homes and providers: the share of its homes the filters
- * reach, its ground providers the fastest first, each with a bar of the
- * homes it reaches, then its state's satellite offers, open until someone
- * closes them.
- */
+/** Use the selected filter's name while its own counts are on their way. */
+export function CoverageHeadline({
+  tile,
+  vintage,
+  filter,
+  ispNames,
+  answer,
+  failed = false,
+}: {
+  tile?: TileCounts;
+  vintage: string;
+  filter: Filter;
+  ispNames: readonly string[];
+  answer?: CellAnswer;
+  failed?: boolean;
+}) {
+  const counts =
+    answer?.cell ??
+    (tile?.tiles === tileUrl(vintage, filter) ? tile : undefined);
+  if (counts)
+    return <Headline cell={counts} filter={filter} ispNames={ispNames} />;
+  if (failed) return null;
+  const preset = PRESETS.find((p) => isPreset(filter, p));
+  const service = preset ? preset.label.toLowerCase() : filterSummary(filter);
+  const providers = ispsPhrase(ispNames);
+  return (
+    <p role="status" className="text-muted-foreground text-sm">
+      Loading {service} coverage{providers && ` from ${providers}`}…
+    </p>
+  );
+}
+
 type Satellite = ReturnType<typeof useCellSatellite>;
 
 /**
@@ -121,12 +150,10 @@ function CellDetails({
   answer,
   satellite,
   filter,
-  ispNames,
 }: {
   answer: CellAnswer;
   satellite: Satellite;
   filter: Filter;
-  ispNames: readonly string[];
 }) {
   const { cell, isps } = answer;
   // Compared, it keeps to the comparison's order, whose key and toggle are the comparison's.
@@ -141,7 +168,6 @@ function CellDetails({
   const satellites = satellite.offers?.length ?? (satellite.loading ? 1 : 0);
   return (
     <>
-      <Headline cell={cell} filter={filter} ispNames={ispNames} />
       {!shared && (
         <SortLine
           count={isps.length + satellites}
@@ -170,7 +196,7 @@ function CellDetails({
 export function CellPanel({
   vintage,
   answer,
-  stale,
+  tile,
   failed,
   filter,
   ispNames,
@@ -179,8 +205,7 @@ export function CellPanel({
 }: {
   vintage: string;
   answer: CellAnswer | undefined;
-  /** Whether the answer is the last one, kept on screen while the new one loads. */
-  stale: boolean;
+  tile?: TileCounts;
   failed: boolean;
   filter: Filter;
   ispNames: readonly string[];
@@ -193,29 +218,27 @@ export function CellPanel({
     <PanelShell
       title={answer ? areaTitle(names, answer.cell.resolution) : "This area"}
       detail={answer ? cellDetail(answer.cell, names) : undefined}
-      busy={stale}
+      busy={!answer && !failed}
       onClose={onClose}
     >
-      {/* Each new answer eases the panel to its height, from the placeholders' or the last answer's. */}
+      <CoverageHeadline
+        {...{ tile, vintage, filter, ispNames, answer, failed }}
+      />
       <EaseHeight swap={answer ?? failed}>
         {answer ? (
-          // A quick answer swaps in place; a slow one fades the last a little first.
-          <div
-            aria-busy={stale || undefined}
-            data-stale={stale || undefined}
-            className="flex flex-col gap-3 transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150"
-          >
+          <div className="flex flex-col gap-3">
             <CellDetails
               answer={answer}
               satellite={satellite}
               filter={filter}
-              ispNames={ispNames}
             />
           </div>
         ) : failed ? (
-          <p className="text-sm">This area couldn't be loaded right now.</p>
+          <p className="text-sm">
+            This area's providers couldn't be loaded right now.
+          </p>
         ) : (
-          <PanelSkeleton label="Loading this area" />
+          <ProviderSkeleton label="Loading providers for this area" />
         )}
       </EaseHeight>
       <FinePrint asOf={asOf} />

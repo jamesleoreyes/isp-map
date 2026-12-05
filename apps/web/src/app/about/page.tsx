@@ -128,9 +128,10 @@ export default function AboutPage() {
           about a kilometer, and never what you searched.
         </li>
         <li>
-          Vercel Web Analytics counts visits to each page. It&apos;s sent the
+          Vercel Web Analytics counts page visits and how often pausing over a
+          hexagon loads provider details that a click then uses. It receives the
           page&apos;s address cut to its path, without the map&apos;s view or
-          your filters.
+          your filters. These counts include no locations or provider names.
         </li>
         {ERRORS_DSN && (
           <li>

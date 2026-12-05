@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "benchmark:map": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/benchmark-map.mjs",
     "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev.ts",
     "build": "next build",
     "start": "next start",
@@ -31,6 +32,7 @@
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "playwright-core": "1.65.2",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3"
   }

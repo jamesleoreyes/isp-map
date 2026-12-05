@@ -3,6 +3,7 @@ export * from "./filter-params.ts";
 export * from "./prices/index.ts";
 export * from "./pricing.ts";
 export * from "./profile.ts";
+export * from "./provider-snapshot.ts";
 export * from "./providers.ts";
 export * from "./speed.ts";
 export * from "./sql.ts";

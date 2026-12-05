@@ -49,6 +49,7 @@ function Body({
           <Cell key={column.place.pin.key} column={column} line={false}>
             <LeadCell
               place={column.place}
+              vintage={data.vintage}
               filter={filter}
               ispNames={ispNames}
             />

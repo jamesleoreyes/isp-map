@@ -21,14 +21,31 @@ export function cellOf(feature: unknown): HoveredCell | null {
   const props = (
     feature as { properties?: Record<string, unknown> | null } | undefined
   )?.properties;
-  if (!props) return null;
+  if (
+    !props ||
+    typeof props.h3 !== "string" ||
+    typeof props.n !== "number" ||
+    typeof props.m !== "number"
+  )
+    return null;
   return {
-    h3: String(props.h3),
+    h3: props.h3,
     share: Number(props.s),
-    homes: Number(props.n),
-    matched: Number(props.m),
+    homes: props.n,
+    matched: props.m,
     best: Number(props.b ?? 0),
   };
+}
+
+/** Hit-test the displayed fill at the point where the input occurred. */
+export function cellAt(
+  map: ReturnType<MapRef["getMap"]>,
+  fill: string,
+  { x, y }: Spot,
+) {
+  if (!map.getLayer(fill)) return null;
+  const [feature] = map.queryRenderedFeatures([x, y], { layers: [fill] });
+  return cellOf(feature);
 }
 
 type Front = { source: string; fill: string };

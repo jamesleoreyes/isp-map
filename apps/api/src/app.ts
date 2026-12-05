@@ -75,7 +75,12 @@ export function createApp(options: AppOptions) {
   const deps: Deps = {
     db: options.db,
     log: options.log ?? (() => {}),
-    vintages: createVintageCache(options.db),
+    snapshots: options.snapshots,
+    vintages:
+      options.vintages ??
+      createVintageCache(options.db, Date.now, (vintage) =>
+        options.snapshots?.activate(vintage),
+      ),
     tiles: createByteCache(options.tileCacheBytes ?? TILE_CACHE_BYTES),
     areas: createLru(AREA_CACHE_ENTRIES),
     builds: {

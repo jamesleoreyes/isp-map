@@ -1,11 +1,7 @@
 "use client";
 
 import type { CellAnswer, SatelliteAnswer } from "@isp-map/validation";
-import {
-  keepPreviousData,
-  queryOptions,
-  useQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { satelliteQuery } from "./api";
 import type { AreaNames } from "./area-names";
 import { areaAt } from "./geocode";
@@ -53,23 +49,18 @@ export function useCellNames(cell: Cell | undefined): AreaNames | null {
 /**
  * The satellite offers of a hexagon's state, and whether they're still on
  * their way. Satellite is reported by state, and the hexagon's comes from
- * the names Mapbox's geocoder gives around its middle. While another
- * hexagon's are asked for, the last offers stay, which most often are the
- * same state's anyway. A place with no state has none.
+ * the names Mapbox's geocoder gives around its middle.
+ * A place with no state has none.
  */
 export function useCellSatellite(
   vintage: string,
   cell: Cell | undefined,
 ): { offers: SatelliteAnswer | undefined; loading: boolean } {
-  const area = useQuery({
-    ...cellAreaQuery(cell?.h3 ?? "", cell?.boundary),
-    placeholderData: keepPreviousData,
-  });
+  const area = useQuery(cellAreaQuery(cell?.h3 ?? "", cell?.boundary));
   const state = area.data?.state ?? null;
   const satellite = useQuery({
     ...satelliteQuery(vintage, state ?? ""),
     enabled: state !== null,
-    placeholderData: keepPreviousData,
   });
   const offers = state === null ? undefined : satellite.data;
   const loading =
