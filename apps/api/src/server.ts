@@ -7,7 +7,9 @@ import { connect } from "@isp-map/db";
 
 import { createApp, type LogEntry } from "./app.ts";
 import { type Env, readEnv } from "./env.ts";
+import { ProviderSnapshots } from "./lib/provider-snapshot/service.ts";
 import { createReporter } from "./lib/reporter.ts";
+import { createVintageCache } from "./lib/vintages.ts";
 
 const log = (entry: LogEntry) => console.log(JSON.stringify(entry));
 
@@ -35,7 +37,13 @@ const { db, close } = connect(env.DATABASE_URL, (error) =>
   log({ event: "database_connection_closed", name: error.name }),
 );
 
+const snapshots = new ProviderSnapshots(db, log);
+const vintages = createVintageCache(db, Date.now, (value) =>
+  snapshots.activate(value),
+);
 const app = createApp({
+  snapshots,
+  vintages,
   db,
   build: { commit: env.RENDER_GIT_COMMIT },
   webOrigins: env.WEB_ORIGINS,
@@ -52,7 +60,10 @@ const hostname = https ? "::" : "0.0.0.0";
 
 const server = serve(
   { fetch: app.fetch, port: env.PORT, hostname, ...https },
-  (address) =>
+  (address) => {
+    void vintages
+      .active()
+      .catch(() => log({ event: "provider_snapshot_startup_failed" }));
     log({
       event: "listening",
       port: address.port,
@@ -60,7 +71,8 @@ const server = serve(
       // Whether only Cloudflare may reach it. Never the secret itself.
       edgeOnly: env.ORIGIN_SECRET !== undefined,
       reportsErrors: env.SENTRY_DSN !== undefined,
-    }),
+    });
+  },
 );
 
 // Render sends SIGTERM before it replaces this version with a new one.
@@ -69,6 +81,7 @@ const server = serve(
 function stop(signal: string) {
   log({ event: "stopping", signal });
   server.close(async () => {
+    await snapshots.close();
     await Promise.all([close(), reporter.close(2000)]);
     process.exit(0);
   });

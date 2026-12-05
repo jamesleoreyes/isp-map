@@ -29,6 +29,15 @@ export const requestLog =
       status: c.req.raw.signal.aborted ? CLIENT_GONE : c.res.status,
       ms: Math.round(performance.now() - started),
       outcome: c.get("outcome"),
+      snapshotMs:
+        timing?.snapshotMs === undefined
+          ? undefined
+          : Math.round(timing.snapshotMs),
+      snapshotWaitMs:
+        timing?.snapshotWaitMs === undefined
+          ? undefined
+          : Math.round(timing.snapshotWaitMs),
+      snapshotFallback: timing?.fallback,
       queueMs: timing && Math.round(timing.queueMs),
       dbMs: timing && Math.round(timing.dbMs),
       buildMs: timing && Math.round(timing.buildMs),

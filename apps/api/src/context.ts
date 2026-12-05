@@ -7,6 +7,7 @@ import type { ByteCache } from "./lib/byte-cache.ts";
 import type { BlockFinder } from "./lib/census.ts";
 import type { GateLimits } from "./lib/gate.ts";
 import type { Lru } from "./lib/lru.ts";
+import type { ProviderSnapshots } from "./lib/provider-snapshot/service.ts";
 import type { Report } from "./lib/reporter.ts";
 import type { VintageCache } from "./lib/vintages.ts";
 import type { Allowances } from "./middleware/limits.ts";
@@ -21,6 +22,8 @@ export type LogEntry = Record<string, string | number | boolean | undefined>;
 export type Build = { commit?: string };
 
 export type AppOptions = {
+  snapshots?: ProviderSnapshots;
+  vintages?: VintageCache;
   db: Db;
   /** What /healthz says is running. */
   build?: Build;
@@ -47,6 +50,7 @@ export type AppOptions = {
 
 /** What the handlers are given. */
 export type Deps = {
+  snapshots?: ProviderSnapshots;
   db: Db;
   log: (entry: LogEntry) => void;
   vintages: VintageCache;

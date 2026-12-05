@@ -4,11 +4,11 @@ import { type Filter, filterQuery, resolutionForZoom } from "@isp-map/core";
 import type { TileParams } from "@isp-map/validation";
 import { type Answer, refusal } from "../answer.ts";
 import type { Deps } from "../context.ts";
-import { buildOnce, refusedAnswer, type Timing, timed } from "../lib/builds.ts";
+import { buildOnce, refusedAnswer, type Timing } from "../lib/builds.ts";
 import { Refused } from "../lib/gate.ts";
 import { encodeCells } from "../lib/mvt.ts";
-import { filterShares } from "../lib/shares.ts";
 import { cellsForTile } from "../lib/tile-geometry.ts";
+import { tileShares } from "../lib/tile-shares.ts";
 import { filterIspIds } from "../lib/vintages.ts";
 
 // On libuv's threads, so a big tile doesn't hold up every other request.
@@ -43,19 +43,23 @@ export async function tile(
   const hit = deps.tiles.get(key);
   if (hit) return { kind: "tile", gzipped: hit, outcome: "cached" };
 
-  const make = () => {
+  const make = async () => {
     const started = performance.now();
-    const cells = cellsForTile(z, x, y, resolutionForZoom(z));
-    const ids = cells.map((cell) => BigInt(`0x${cell}`));
-    return timed(
-      () => filterShares(deps.db, vintage.schema, ids, ispIds, filter),
-      async (shares) => {
-        const bytes = await gzipped(encodeCells(z, x, y, shares));
-        deps.tiles.set(key, bytes);
-        return bytes;
-      },
-      started,
+    const resolution = resolutionForZoom(z);
+    const cells = cellsForTile(z, x, y, resolution);
+    const { shares, timing } = await tileShares(
+      deps,
+      vintage,
+      cells,
+      resolution,
+      ispIds,
+      filter,
     );
+    const value = await gzipped(encodeCells(z, x, y, shares));
+    deps.tiles.set(key, value);
+    const buildMs =
+      performance.now() - started - timing.dbMs - (timing.snapshotWaitMs ?? 0);
+    return { value, ...timing, buildMs };
   };
   try {
     const built = await buildOnce(deps.builds, key, make, signal);

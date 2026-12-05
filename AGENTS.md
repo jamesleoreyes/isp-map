@@ -53,8 +53,10 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   `src/routes` and does its work in a handler in `src/handlers`. Tiles are
   made on request (`src/lib/tile-geometry.ts`, `src/lib/mvt.ts`), gzipped,
   and kept in memory by their address; the ISPs in a view sum the same
-  cells, and are kept the same way. Requests for one tile or view at once
-  share its build, six builds run at a time, and a build whose callers
+  cells, and are kept the same way. Through zoom 5, tiles for two or more
+  providers share a calculation from the active vintage's provider snapshot
+  (`src/lib/provider-snapshot/`) when it is ready. Requests for one tile or
+  view at once share its build, six builds run at a time, and a build whose callers
   have all gone is never started (`src/lib/builds.ts`). A request that
   finds the queue full, or waits 15 seconds, is answered 503 `BUSY` with
   `Retry-After`, which nothing keeps. A lookup places its point in a 2020

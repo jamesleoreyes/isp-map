@@ -11,7 +11,12 @@ import {
 } from "@isp-map/db";
 
 /** A vintage the API can serve: loaded, live now or before. */
-export type Servable = { id: string; schema: string; asOf: string };
+export type Servable = {
+  id: string;
+  schema: string;
+  fingerprint: string;
+  asOf: string;
+};
 
 /** A provider as an answer names it. */
 export type IspRef = { id: number; slug: string; name: string };
@@ -38,7 +43,12 @@ const ACTIVE_FOR_MS = 60_000;
 
 function servable(vintage: Vintage | null): Servable | null {
   if (!vintage || vintage.status === "loading") return null;
-  return { id: vintage.id, schema: vintage.schemaName, asOf: vintage.asOf };
+  return {
+    id: vintage.id,
+    schema: vintage.schemaName,
+    fingerprint: vintage.filesFingerprint,
+    asOf: vintage.asOf,
+  };
 }
 
 function makeNamer(isps: readonly Isp[], brands: readonly IspBrand[]): Namer {
@@ -73,7 +83,11 @@ function keptPerSchema<T>(load: (schema: string) => Promise<T>) {
 }
 
 /** The live vintage, asked for once a minute; a stale one answers while it's asked for again. */
-function liveVintage(db: Db, now: () => number) {
+function liveVintage(
+  db: Db,
+  now: () => number,
+  observed?: (v: Servable | null) => void,
+) {
   let known: { value: Servable | null; until: number } | null = null;
   let asking: Promise<Servable | null> | null = null;
 
@@ -81,6 +95,7 @@ function liveVintage(db: Db, now: () => number) {
     asking ??= activeVintage(db)
       .then((vintage) => {
         const value = servable(vintage);
+        observed?.(value);
         known = { value, until: now() + ACTIVE_FOR_MS };
         return value;
       })
@@ -101,6 +116,7 @@ function liveVintage(db: Db, now: () => number) {
 export function createVintageCache(
   db: Db,
   now: () => number = Date.now,
+  observed?: (v: Servable | null) => void,
 ): VintageCache {
   const found = new Map<string, Servable>();
   const ispsOf = keptPerSchema((schema) => listIsps(db, schema));
@@ -113,7 +129,7 @@ export function createVintageCache(
   );
 
   return {
-    active: liveVintage(db, now),
+    active: liveVintage(db, now, observed),
     async find(id) {
       const known = found.get(id);
       if (known) return known;

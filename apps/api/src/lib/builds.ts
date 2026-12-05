@@ -7,10 +7,17 @@ import { type Gate, Refused } from "./gate.ts";
 import type { SingleFlight } from "./single-flight.ts";
 
 /** How long a build waited for its turn, queried, and took to make its answer, in ms. */
-export type Timing = { queueMs: number; dbMs: number; buildMs: number };
+export type Timing = {
+  queueMs: number;
+  dbMs: number;
+  buildMs: number;
+  snapshotMs?: number;
+  snapshotWaitMs?: number;
+  fallback?: string;
+};
 
 /** What a build makes: its value, and how long its query and the rest took. */
-export type Made<T> = { value: T; dbMs: number; buildMs: number };
+export type Made<T> = { value: T } & Omit<Timing, "queueMs">;
 
 /** A build's value, its timing, and whether this caller waited on another's build. */
 export type Built<T> = { value: T; timing: Timing; shared: boolean };
@@ -35,10 +42,10 @@ export async function buildOnce<T>(
       return builds.gate.run(async () => {
         markStarted();
         const queueMs = performance.now() - asked;
-        const made = await make();
+        const { value, ...timing } = await make();
         return {
-          value: made.value,
-          timing: { queueMs, dbMs: made.dbMs, buildMs: made.buildMs },
+          value,
+          timing: { queueMs, ...timing },
         };
       }, gone);
     },
@@ -60,9 +67,20 @@ export function refusedAnswer(refused: Refused): Answer {
 }
 
 /** A build's timing as a Server-Timing header, for a browser's network panel. */
-export function serverTiming({ queueMs, dbMs, buildMs }: Timing): string {
+export function serverTiming({
+  queueMs,
+  dbMs,
+  buildMs,
+  snapshotMs,
+  snapshotWaitMs,
+}: Timing): string {
   const dur = (ms: number) => ms.toFixed(1);
-  return `queue;dur=${dur(queueMs)}, db;dur=${dur(dbMs)}, build;dur=${dur(buildMs)}`;
+  const extra =
+    (snapshotMs === undefined ? "" : `, snapshot;dur=${dur(snapshotMs)}`) +
+    (snapshotWaitMs === undefined
+      ? ""
+      : `, snapshotWait;dur=${dur(snapshotWaitMs)}`);
+  return `queue;dur=${dur(queueMs)}, db;dur=${dur(dbMs)}, build;dur=${dur(buildMs)}${extra}`;
 }
 
 /**
