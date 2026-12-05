@@ -1,4 +1,3 @@
-import type { Suggestion } from "./geocode";
 import type { Selection } from "./use-selection";
 
 /** The letters the places compared go by, in the panel and on the map. */
@@ -9,29 +8,18 @@ export const LETTERS = ["A", "B", "C"] as const;
  * hexagon, and the letter it goes by, which it keeps for as long as it's
  * compared. Like what's picked, it's kept in the page's memory only.
  */
-export type Pin = (
-  | { kind: "place"; key: string; place: Suggestion }
-  | { kind: "cell"; key: string; h3: string }
-) & { letter: string };
+export type Pin = NonNullable<Selection> & { key: string; letter: string };
 
 /** How many places compare side by side. */
 export const PINS_MAX = LETTERS.length;
 
 /** The pin for what a panel is open for, with no letter until it joins. */
 export function pinOf(selection: NonNullable<Selection>): Pin {
-  return selection.kind === "place"
-    ? {
-        kind: "place",
-        key: `place:${selection.place.id}`,
-        place: selection.place,
-        letter: "",
-      }
-    : {
-        kind: "cell",
-        key: `cell:${selection.h3}`,
-        h3: selection.h3,
-        letter: "",
-      };
+  const key =
+    selection.kind === "place"
+      ? `place:${selection.place.id}`
+      : `cell:${selection.h3}`;
+  return { ...selection, key, letter: "" };
 }
 
 /** The first letter none of the pins goes by, or null once they're all taken. */

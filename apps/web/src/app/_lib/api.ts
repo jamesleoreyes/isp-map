@@ -100,7 +100,7 @@ export const cellQuery = (vintage: string, h3: string, filter: Filter) =>
 
 /**
  * A cell's newest answer in memory, for whatever filter it was asked for:
- * what's shown of it while the answer for a new filter is on its way.
+ * its geometry still locates the comparison pin while a new filter loads.
  */
 export function lastCellAnswer(
   client: QueryClient,

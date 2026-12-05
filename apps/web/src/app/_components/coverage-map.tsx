@@ -10,7 +10,7 @@ import {
 import MapGL, { type MapRef } from "react-map-gl/mapbox";
 import { firstWaterLayer, restyleBasemap } from "../_lib/basemap";
 import { restyleOnce, styleUrl } from "../_lib/basemap-scheme";
-import { type Bounds, ZOOM_LIMITS } from "../_lib/camera";
+import { ZOOM_LIMITS } from "../_lib/camera";
 import { copyIds } from "../_lib/coverage-buffer";
 import type { Focus } from "../_lib/focus";
 import type { Home } from "../_lib/homes";
@@ -99,11 +99,7 @@ type CoverageMapProps = {
   coloring: Coloring;
   onHover: (cell: HoveredCell | null) => void;
   /** A click on a cell, or null for a click anywhere else, and where it landed. */
-  onCellClick: (
-    h3: string | null,
-    at: { lng: number; lat: number },
-    bounds: Bounds | null,
-  ) => void;
+  onCellClick: ClickHandlers["onCellClick"];
   /** The outline of the cell a panel is open for. */
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
@@ -133,47 +129,38 @@ type CoverageMapProps = {
   room: Room;
 };
 
+function useCoveragePointer(props: CoverageMapProps, ready: boolean) {
+  const { mapRef, tiles, coloring } = props;
+  const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
+  const front = {
+    ...copyIds(buffer.front),
+    tiles: buffer.looks[buffer.front]?.tiles ?? "",
+  };
+  const pointer = useMapPointer(mapRef, ready, front, props);
+  return { buffer, front, pointer };
+}
+
 /**
  * The map: Mapbox's light or dark style, in the page's scheme, with the
  * coverage cells under its water, roads and names. It draws again only
  * when what it's given changes, never for the page's other state.
  */
-export const CoverageMap = memo(function CoverageMap({
-  mapRef,
-  tiles,
-  coloring,
-  onHover,
-  onCellClick,
-  selectedCell,
-  marker,
-  you,
-  compared,
-  initial,
-  onReady,
-  onMoveStart,
-  onMoveEnd,
-  onInView,
-  focus,
-  onHomeClick,
-  onDoubleClick,
-  room,
-}: CoverageMapProps) {
+export const CoverageMap = memo(function CoverageMap(props: CoverageMapProps) {
+  const { mapRef, marker, compared, selectedCell, initial, you } = props;
   const { style, colors, beforeIds, onLoad, restyle } = useStyleInfo(
     mapRef,
-    onReady,
+    props.onReady,
   );
-  const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
-  const front = copyIds(buffer.front);
-  const pointer = useMapPointer(mapRef, colors !== null, front, {
-    onHover,
-    onCellClick,
-    onHomeClick,
-    onDoubleClick,
-  });
-  const aim = pointer.aimAt && { mapRef, front, room, aimAt: pointer.aimAt };
-  useMatchesInView(mapRef, front, colors !== null, onInView);
+  const { buffer, front, pointer } = useCoveragePointer(props, colors !== null);
+  const aim = pointer.aimAt && {
+    mapRef,
+    front,
+    room: props.room,
+    aimAt: pointer.aimAt,
+  };
+  useMatchesInView(mapRef, front, colors !== null, props.onInView);
   useArrivalFlash(mapRef, colors !== null, marker, front);
-  const moves = useMoves(onLoad, onMoveStart, onMoveEnd);
+  const moves = useMoves(onLoad, props.onMoveStart, props.onMoveEnd);
   return (
     <MapGL
       ref={mapRef}
@@ -200,7 +187,7 @@ export const CoverageMap = memo(function CoverageMap({
           buffer={buffer}
           colors={colors}
           beforeIds={UNDER_MARKS}
-          focus={focus}
+          focus={props.focus}
         />
       )}
       {colors && selectedCell && (

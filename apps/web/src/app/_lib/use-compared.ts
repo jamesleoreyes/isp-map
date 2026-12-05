@@ -10,8 +10,7 @@ import { cellSummary, placeSummary, type Summary } from "./compare-summary";
 import type { Pin } from "./pins";
 import { cellAreaQuery, middleOf } from "./use-cell-satellite";
 
-/** What's shown of a place's answer: its own, or a hexagon's last while its own is on its way, and why there's none, if it failed. */
-type Shown = { answer: Answer | null; stale: boolean; error: Error | null };
+type Shown = { answer: Answer | null; error: Error | null };
 
 /** A place compared, as the panel shows it and the map marks it. */
 export type Compared = Shown & {
@@ -42,28 +41,17 @@ function answerQuery(pin: Pin, vintage: string, filter: Filter) {
   };
 }
 
-/**
- * What's shown of a pin's answer. While a hexagon's for a new filter is on
- * its way, its last for another stays, as its panel keeps it, so its
- * column and its mark on the map keep their place; if the new one fails,
- * it says so, as its panel does.
- */
+/** Only the current query can supply a pin's provider list and percentage. */
 function shownOf(
   pin: Pin,
   result: { data?: unknown; error: Error | null } | undefined,
-  last: (h3: string) => CellAnswer | undefined,
 ): Shown {
-  const error = result?.error ?? null;
-  if (pin.kind === "place") {
-    const data = result?.data as LookupAnswer | undefined;
-    if (!data) return { answer: null, stale: false, error };
-    return { answer: { kind: "place", data }, stale: false, error: null };
-  }
-  const own = result?.data as CellAnswer | undefined;
-  if (!own && error) return { answer: null, stale: false, error };
-  const data = own ?? last(pin.h3);
-  if (!data) return { answer: null, stale: false, error };
-  return { answer: { kind: "cell", data }, stale: !own, error: null };
+  if (!result?.data) return { answer: null, error: result?.error ?? null };
+  const answer: Answer =
+    pin.kind === "place"
+      ? { kind: "place", data: result.data as LookupAnswer }
+      : { kind: "cell", data: result.data as CellAnswer };
+  return { answer, error: null };
 }
 
 /** An address compared, by its own name. */
@@ -94,21 +82,22 @@ function cellCompared(
   letter: string,
   shown: Shown,
   names: AreaNames | null,
+  cell: CellAnswer["cell"] | undefined,
   filter: Filter,
 ): Compared {
   const data = shown.answer?.kind === "cell" ? shown.answer.data : null;
-  const known = data ? names : null;
-  const resolution = data?.cell.resolution ?? 0;
+  const known = cell ? names : null;
+  const resolution = cell?.resolution ?? 0;
   return {
     ...shown,
     pin,
     letter,
     title: areaTitle(known, resolution),
-    detail: data ? cellDetail(data.cell, known) : null,
+    detail: cell ? cellDetail(cell, known) : null,
     short: areaShort(known, resolution),
     summary: data ? cellSummary(data, filter) : null,
-    point: data ? middleOf(data.cell.boundary) : null,
-    boundary: data?.cell.boundary ?? null,
+    point: cell ? middleOf(cell.boundary) : null,
+    boundary: cell?.boundary ?? null,
   };
 }
 
@@ -141,22 +130,25 @@ function useEachPin(
   const results = useQueries({
     queries: pins.map((pin) => answerQuery(pin, vintage, filter)),
   });
-  const last = (h3: string) => lastCellAnswer(client, vintage, h3);
-  const shown = pins.map((pin, i) => shownOf(pin, results[i], last));
+  const shown = pins.map((pin, i) => shownOf(pin, results[i]));
+  // A cell's geometry and name stay valid across filter changes.
+  const cells = pins.map((pin, i) => {
+    if (pin.kind !== "cell") return undefined;
+    const answer = shown[i]?.answer;
+    return answer?.kind === "cell"
+      ? answer.data.cell
+      : lastCellAnswer(client, vintage, pin.h3)?.cell;
+  });
   const around = useQueries({
-    queries: pins.map((pin, i) => {
-      const answer = shown[i]?.answer;
-      return cellAreaQuery(
-        pin.kind === "cell" ? pin.h3 : "",
-        answer?.kind === "cell" ? answer.data.cell.boundary : undefined,
-      );
-    }),
+    queries: pins.map((pin, i) =>
+      cellAreaQuery(pin.kind === "cell" ? pin.h3 : "", cells[i]?.boundary),
+    ),
   });
   return pins.map((pin, i) => {
     const { letter } = pin;
-    const one = shown[i] ?? { answer: null, stale: false, error: null };
+    const one = shown[i] ?? { answer: null, error: null };
     if (pin.kind === "place") return placeCompared(pin, letter, one, filter);
     const names = around[i]?.data ?? null;
-    return cellCompared(pin, letter, one, names, filter);
+    return cellCompared(pin, letter, one, names, cells[i], filter);
   });
 }

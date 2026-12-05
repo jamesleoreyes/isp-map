@@ -4,7 +4,7 @@ import type { Filter } from "@isp-map/core";
 import type { ReactNode, Ref } from "react";
 import type { Isp, Judged } from "../_lib/compare-entries";
 import type { Compared } from "../_lib/use-compared";
-import { Headline } from "./cell-panel";
+import { CoverageHeadline, Headline } from "./cell-panel";
 import { PanelHeader } from "./panel-parts";
 import { precision, problemOf } from "./place-panel";
 import type { ItemProps } from "./provider-item";
@@ -20,17 +20,11 @@ import { ProviderSkeleton } from "./provider-skeleton";
 export type Column = { place: Compared; aimed: boolean };
 
 // A cell comes in softly, as its place or its row does, and dims while a
-// swap is aimed at its place. What's in it fades while its place's answer
-// is the last one, kept on screen while the new one loads.
+// swap is aimed at its place.
 const CELL =
   "px-3.5 transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 data-[aimed=true]:opacity-35";
 const HEAD =
   "px-3.5 pb-3 transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 data-[aimed=true]:opacity-35";
-const INSIDE =
-  "h-full transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150";
-const LINED =
-  "h-full border-t transition-opacity duration-150 ease-out data-stale:opacity-60 data-stale:delay-150";
-
 /** A place's cell in a row of the comparison, under a line unless it heads its part. */
 export function Cell({
   column: { place, aimed },
@@ -43,12 +37,7 @@ export function Cell({
 }) {
   return (
     <div data-place={place.pin.key} data-aimed={aimed} className={CELL}>
-      <div
-        data-stale={place.stale || undefined}
-        className={line ? LINED : INSIDE}
-      >
-        {children}
-      </div>
+      <div className={line ? "h-full border-t" : "h-full"}>{children}</div>
     </div>
   );
 }
@@ -74,7 +63,7 @@ export function HeadCell({
         letter={place.letter}
         title={place.title}
         detail={place.detail}
-        busy={place.stale}
+        busy={!place.answer && !place.error}
         level="h3"
         closeLabel={`Take ${place.title} out`}
         onClose={() => onRemove(place.pin.key)}
@@ -93,19 +82,27 @@ const NONE = "text-muted-foreground text-sm";
  */
 export function LeadCell({
   place: { pin, answer, error },
+  vintage,
   filter,
   ispNames,
 }: {
   place: Compared;
+  vintage: string;
   filter: Filter;
   ispNames: readonly string[];
 }) {
   if (!answer) {
-    if (!error) {
-      const label =
-        pin.kind === "place" ? "Looking up this address" : "Loading this area";
-      return <ProviderSkeleton label={label} />;
-    }
+    if (pin.kind === "cell" && !error)
+      return (
+        <div className="flex flex-col gap-3 pb-3">
+          <CoverageHeadline
+            tile={pin.tile}
+            {...{ vintage, filter, ispNames }}
+          />
+          <ProviderSkeleton label="Loading providers for this area" />
+        </div>
+      );
+    if (!error) return <ProviderSkeleton label="Looking up this address" />;
     const why =
       pin.kind === "place"
         ? problemOf(error)

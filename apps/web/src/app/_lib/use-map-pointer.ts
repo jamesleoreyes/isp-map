@@ -41,7 +41,7 @@ type Handlers = ClickHandlers & {
 export function useMapPointer(
   mapRef: RefObject<MapRef | null>,
   ready: boolean,
-  front: { source: string; fill: string },
+  front: { source: string; fill: string; tiles: string },
   { onHover, ...clicks }: Handlers,
 ) {
   const street = useStreetZoom(mapRef, ready);
@@ -61,7 +61,7 @@ export function useMapPointer(
     if (!aiming) offCells();
     offHomes();
   }, [aiming, offCells, offHomes]);
-  const onClick = useMapClick(mapRef, front.source, clicks);
+  const onClick = useMapClick(mapRef, front, clicks);
   return {
     street,
     home: homes.home,

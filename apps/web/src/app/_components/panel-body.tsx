@@ -57,7 +57,7 @@ function SelectionBody({
         <CellPanel
           vintage={vintage}
           answer={answer}
-          stale={picked.cell.isPlaceholderData}
+          tile={selection.tile}
           failed={picked.cell.isError}
           filter={filter}
           ispNames={ispNames}
