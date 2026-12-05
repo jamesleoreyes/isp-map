@@ -28,6 +28,7 @@ import type { Room } from "../_lib/use-cell-aim";
 import type { HoveredCell } from "../_lib/use-cell-hover";
 import type { Compared } from "../_lib/use-compared";
 import { useCoverageBuffer } from "../_lib/use-coverage-buffer";
+import { useHoverPrefetch } from "../_lib/use-hover-prefetch";
 import type { ClickHandlers } from "../_lib/use-map-click";
 import { useMapPointer } from "../_lib/use-map-pointer";
 import { useMatchesInView } from "../_lib/use-matches-in-view";
@@ -100,6 +101,7 @@ type CoverageMapProps = {
   onHover: (cell: HoveredCell | null) => void;
   /** A click on a cell, or null for a click anywhere else, and where it landed. */
   onCellClick: ClickHandlers["onCellClick"];
+  prefetchCell: (h3: string) => void;
   /** The outline of the cell a panel is open for. */
   selectedCell: [number, number][] | null;
   /** The address a panel is open for. */
@@ -130,12 +132,17 @@ type CoverageMapProps = {
 };
 
 function useCoveragePointer(props: CoverageMapProps, ready: boolean) {
-  const { mapRef, tiles, coloring } = props;
+  const { mapRef, tiles, coloring, prefetchCell } = props;
   const buffer = useCoverageBuffer(mapRef, { tiles, coloring });
   const front = {
     ...copyIds(buffer.front),
     tiles: buffer.looks[buffer.front]?.tiles ?? "",
   };
+  useHoverPrefetch(
+    mapRef,
+    front.fill,
+    ready && front.tiles === tiles ? prefetchCell : undefined,
+  );
   const pointer = useMapPointer(mapRef, ready, front, props);
   return { buffer, front, pointer };
 }

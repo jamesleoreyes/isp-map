@@ -22,7 +22,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { z } from "zod/mini";
-import { ApiFailure, mayRecover } from "./api-failure";
+import { ApiFailure, mayRecover } from "./api-failure.ts";
 import { API_URL, META_PATH } from "./settings.ts";
 import type { View } from "./view";
 

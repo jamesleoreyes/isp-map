@@ -156,6 +156,7 @@ function MapView({ app }: { app: App }) {
           coloring={app.coloring}
           onHover={app.hover.set}
           onCellClick={picked.pickCell}
+          prefetchCell={picked.prefetchCell}
           onHomeClick={app.pickHome}
           onDoubleClick={app.zoomIn}
           selectedCell={marks.cell}

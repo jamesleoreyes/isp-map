@@ -44,9 +44,11 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   alone, and `/offline` is what it shows when a page can't load. Bump
   `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
   The map page preloads the active release. A clicked hexagon can show
-  matching tile counts while its provider list loads.
-  Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
-  the dev server its script only logs to the console. With
+  matching tile counts while its provider list loads. A mouse resting
+  over the map for 250 ms can start one cell request, shared with a click.
+  Vercel Web Analytics counts visits and, in production, how many of these
+  requests start and how many a selection uses. Review the delay if clicks
+  use fewer than half of starts over a representative period. With
   `NEXT_PUBLIC_SENTRY_DSN` set, errors nothing caught go to Better Stack:
   `src/instrumentation-client.ts` keeps the first before the page
   hydrates, and Sentry's SDK loads once the page is idle

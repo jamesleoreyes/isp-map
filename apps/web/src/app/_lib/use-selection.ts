@@ -1,16 +1,18 @@
 "use client";
 
 import type { Filter } from "@isp-map/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { cellQuery } from "./api";
 import { type Bounds, showPlace } from "./camera";
+import { cellPrefetchFor } from "./cell-prefetch";
 import { clearPlace } from "./clear-pan";
 import { panelCover, roomsOver } from "./cover";
 import type { Suggestion } from "./geocode";
 import type { Move } from "./held-move";
 import { pendingLookup } from "./pending-lookup";
 import type { ClickHandlers } from "./use-map-click";
+import { countPrefetch } from "./visits";
 
 export type TileCounts = { tiles: string; homes: number; matched: number };
 
@@ -55,16 +57,31 @@ function moveToPlace(
   }
 }
 
-function useCellAnswer(
+function useCellRequests(
   vintage: string | undefined,
   filter: Filter,
   selection: Selection,
 ) {
   const h3 = selection?.kind === "cell" ? selection.h3 : "";
-  return useQuery({
+  const client = useQueryClient();
+  const prefetch = cellPrefetchFor(client, countPrefetch);
+  const prefetchCell = useCallback(
+    (id: string) => {
+      if (vintage) void prefetch.start(cellQuery(vintage, id, filter));
+    },
+    [prefetch, vintage, filter],
+  );
+  const selectCell = useCallback(
+    (id: string) => {
+      if (vintage) prefetch.select(cellQuery(vintage, id, filter));
+    },
+    [prefetch, vintage, filter],
+  );
+  const cell = useQuery({
     ...cellQuery(vintage ?? "", h3, filter),
     enabled: !!vintage && !!h3,
   });
+  return { cell, prefetchCell, selectCell };
 }
 
 /** While a panel is open, Escape closes it, unless something inside already took the key. */
@@ -96,7 +113,8 @@ export function useSelection(
     lookup.callOff();
     hold(null);
   }, [lookup, hold]);
-  const cell = useCellAnswer(vintage, filter, selection);
+  const requests = useCellRequests(vintage, filter, selection);
+  const { selectCell } = requests;
 
   // A searched place is flown to, and a home picked on the map, already in
   // view, only kept clear of the panel. While places are compared, an
@@ -122,12 +140,13 @@ export function useSelection(
         hold((map) => clearPlace(map, corners, roomsOver(map, wide)));
       }
       if (picked) {
+        selectCell(picked.h3);
         setSelection({ kind: "cell", h3: picked.h3, tile: picked });
       } else {
         setSelection((current) => (current?.kind === "cell" ? null : current));
       }
     },
-    [wide, cancelPending, comparing, hold],
+    [wide, cancelPending, comparing, hold, selectCell],
   );
   const close = useCallback(() => {
     cancelPending();
@@ -137,7 +156,8 @@ export function useSelection(
 
   return {
     selection,
-    cell,
+    cell: requests.cell,
+    prefetchCell: requests.prefetchCell,
     pickPlace,
     pickCell,
     close,
