@@ -23,6 +23,7 @@ import {
 import { type Duck, openDuck, queryRows, sqlString } from "./duck.ts";
 import { namedIsps } from "./names.ts";
 import { buildDir, duckTempDir, nationalBuildDir } from "./paths.ts";
+import { publishBuildSnapshot } from "./provider-snapshot.ts";
 import { vintageOfFiles } from "./vintage.ts";
 
 /** The big tables, copied straight from Parquet, with speeds narrowed to the database's real. */
@@ -96,16 +97,44 @@ async function writeNames(duck: Duck, db: Db, schema: string, from: string) {
   );
 }
 
+async function buildVintage(build: string) {
+  const meta = JSON.parse(
+    await readFile(path.join(buildDir(build), "build.json"), "utf8"),
+  ) as { states: string[]; files: string[] };
+  const vintage = vintageOfFiles(meta.files);
+  return { meta, vintage };
+}
+
+/** Backfills a finished vintage from its matching saved national build. */
+export async function runSnapshot(build: string) {
+  const { vintage } = await buildVintage(build);
+  const { db, close } = connect(databaseUrl());
+  const duck = await openDuck(duckTempDir(), { h3: false });
+  try {
+    const existing = await findVintage(db, vintage.id);
+    if (
+      !existing ||
+      existing.status === "loading" ||
+      existing.filesFingerprint !== vintage.fingerprint
+    ) {
+      throw new Error(
+        "The saved build must match a finished vintage in this database",
+      );
+    }
+    await publishBuildSnapshot(duck, db, nationalBuildDir(build), vintage);
+  } finally {
+    duck.close();
+    await close();
+  }
+}
+
 /**
  * Loads a build into its vintage's own schema: makes the tables, copies the
  * rows in, then adds keys and statistics. A live vintage is never loaded
  * over; one that isn't live is started over.
  */
 export async function runLoad(build: string): Promise<void> {
-  const meta = JSON.parse(
-    await readFile(path.join(buildDir(build), "build.json"), "utf8"),
-  ) as { states: string[]; files: string[] };
-  const vintage = vintageOfFiles(meta.files);
+  const { meta, vintage } = await buildVintage(build);
   const schema = vintageSchema(vintage.id);
   const url = databaseUrl();
   await runMigrations(url);
@@ -138,6 +167,7 @@ export async function runLoad(build: string): Promise<void> {
       `  keys and statistics in ${((performance.now() - started) / 1000).toFixed(1)}s`,
     );
     const sizes = await vintageSizes(db, schema);
+    await publishBuildSnapshot(duck, db, from, vintage);
     await finishVintage(db, vintage.id, { states: meta.states, sizes });
     console.table(sizes.map((s) => ({ ...s, MB: (s.bytes / 1e6).toFixed(1) })));
     console.log(

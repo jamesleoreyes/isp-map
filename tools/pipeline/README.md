@@ -28,6 +28,16 @@ Everything it writes goes under `data/` (or `PIPELINE_DATA_DIR`), which git
 leaves out: `data/builds/<name>/states/<USPS>/` holds a state's partials and
 `stats.json`, and `data/builds/<name>/national/` the tables to load.
 
+## Provider tiles
+
+`pnpm pipeline load` publishes an exact provider snapshot for H3 resolutions
+3 and 4 before marking the vintage loaded. To backfill an existing release,
+apply the public database migration and point the pipeline at the matching
+saved build and target database. For the national June 2026 build, run
+`pnpm pipeline snapshot --name us-2026-06`. The command checks the FCC file
+fingerprint and publishes the manifest and compressed chunks in one
+transaction. Repeating it with the same contents is safe.
+
 ## What the first build measured
 
 RI, NC and SC from the June 2025 release (6.9M locations, 43M residential

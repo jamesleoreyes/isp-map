@@ -298,6 +298,7 @@ Run these from the root.
 | `pnpm pipeline build --states RI,NC --zips <dir>` | Build states from zips already on disk         |
 | `pnpm pipeline report`                            | Print a build's sizes and checks               |
 | `pnpm pipeline load`                              | Load a build into its vintage's schema         |
+| `pnpm pipeline snapshot --name us-2026-06`        | Backfill provider data from the matching build |
 | `pnpm pipeline activate --vintage 2025-06`        | Make a loaded vintage the live one             |
 | `node --test "tooling/*.test.mjs"`                | Test the deploy workflow's gates               |
 
