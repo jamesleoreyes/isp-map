@@ -43,6 +43,7 @@ reports there. The data is the FCC's Broadband Data Collection (BDC).
   plain JavaScript with no build step, registered by production builds
   alone, and `/offline` is what it shows when a page can't load. Bump
   `VERSION` in `sw.js` when `/offline` or what the worker keeps changes.
+  The map page preloads the active release.
   Vercel Web Analytics counts visits (`_components/count-visits.tsx`); on
   the dev server its script only logs to the console. With
   `NEXT_PUBLIC_SENTRY_DSN` set, errors nothing caught go to Better Stack:

@@ -23,7 +23,7 @@ import {
 } from "@tanstack/react-query";
 import { z } from "zod/mini";
 import { ApiFailure, mayRecover } from "./api-failure";
-import { API_URL } from "./settings";
+import { API_URL, META_PATH } from "./settings.ts";
 import type { View } from "./view";
 
 /** Reads an answer through its schema, so a newer or older API can't break the page. */
@@ -46,7 +46,7 @@ async function read<S extends z.core.$ZodType>(
  */
 export const metaQuery = queryOptions<MetaAnswer>({
   queryKey: ["meta"],
-  queryFn: () => read("/v1/meta", metaAnswer),
+  queryFn: () => read(META_PATH, metaAnswer),
   retry: (_count, error) => mayRecover(error),
   retryDelay: (attempt) => Math.min(30_000, 1000 * 2 ** attempt),
 });
